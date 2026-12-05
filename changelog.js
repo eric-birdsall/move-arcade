@@ -3,6 +3,17 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-05T16:31:41-07:00',
+    title: 'New game: Toy Tidy-Up',
+    items: [
+      'A playful puppy keeps dropping toys around the room. Put each toy away in the box with the same colour, on the other side of the room.',
+      'Close your hand on a toy to pick it up (or hold your hand on it), then walk it over and open your hand to drop it in.',
+      'A box only opens when you are standing next to it, so you have to walk across the room, not just reach.',
+      'Little kids: ten toys, no clock, and the toy drops in by itself over the right box.',
+      'Grown-ups: put away as many toys as you can in 75 seconds. Later on there are two toys at once.',
+    ],
+  },
+  {
     time: '2026-12-05T15:25:15-07:00',
     title: 'New game: Jungle Run',
     items: [

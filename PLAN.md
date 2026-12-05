@@ -121,3 +121,12 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **No-fail:** bumping an obstacle knocks it over and slows the monkey for a moment; mud only slows. The frog runs a bit slower than a clean run and is kept within reach, so it only wins after several trips near the end. Results: gold or silver medal + banana count; Next race / Race again, Main menu.
 - **Helper:** before an obstacle the race slows, then stops, with a bouncing JUMP! until you jump. Every obstacle in little-kids mode (which is also 15% slower); the first three of race 1 otherwise. Gaps are wider than a tap game so a real jump has time to land.
 - Bananas follow the arc of a well-timed jump. A small mirrored self view sits bottom right (hidden when the camera picture is off). Engine hand glows are hidden while racing.
+
+## Toy Tidy-Up
+
+`games/tidy-up/tidy-up.js`. A puppy drops toys on one side of the room; each toy goes in the toy box of its colour on the other side (red box with a star on the left, blue box with a heart on the right). Built to get players walking from one side of the screen to the other.
+- **Body position, not reach:** a box's lid opens only while the player's shoulder midpoint is in that side's zone (outer 34% of the screen; 38% in little-kids mode). A toy lying in a side zone can only be picked up from that side. Footprints and a floor arrow show where to walk; a glow on the floor marks where you stand.
+- **Pick up:** `grab` (fist) on a toy, or hold a hand on it (0.45 s; 0.35 s kids). **Put down:** open the hand over the right open box to drop it in; open it anywhere else and the toy falls to the floor. Without hand shapes, hold the toy over the open box. Losing the hand for 0.7 s drops the toy.
+- **Little kids:** 10 toys, no clock, bigger toys; toys alternate sides; holding a toy over the right box drops it in even with a fist. Ends with three stars.
+- **Normal:** 75 s, count the toys; after 25 s two toys are out at once (one per side, one per hand). Stars at 10 / 16; top score saved with `saveResult('tidy-up', …)`.
+- Mouse / touch: drag a toy into its box (no walking needed). In `?sim=1`, step with ← / →.

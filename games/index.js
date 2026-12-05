@@ -26,6 +26,13 @@ export const GAMES = [
     load: () => import('./jungle-run/jungle-run.js').then((m) => m.jungleRun),
   },
   {
+    id: 'tidy-up',
+    title: 'Toy Tidy-Up',
+    thumb: 'games/tidy-up/thumb.jpg',
+    say: 'Toy tidy up',
+    load: () => import('./tidy-up/tidy-up.js').then((m) => m.tidyUp),
+  },
+  {
     id: 'playground',
     title: 'Bubble Playground',
     thumb: 'games/playground/thumb.jpg',
