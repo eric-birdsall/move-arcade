@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fruit Swipe</title>
+</head>
+<body>
+<script type="module">
+  import { Engine } from './engine/engine.js';
+  import { fruitSwipe } from './games/fruit-swipe/fruit-swipe.js';
+  window.engine = new Engine({ title: 'Fruit Swipe', game: fruitSwipe });
+</script>
+</body>
+</html>

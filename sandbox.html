@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tracking Sandbox</title>
+<style>
+  :root {
+    --bg: #05070d;
+    --panel: rgba(12, 16, 28, 0.82);
+    --line: rgba(255, 255, 255, 0.12);
+    --text: #e8ecf6;
+    --muted: #8b93a8;
+    --accent: #3ee6ff;
+    --ok: #4ade80;
+    --off: #475069;
+    --warn: #fbbf24;
+    --bad: #f87171;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 15px/1.4 ui-rounded, system-ui, -apple-system, sans-serif; overflow: hidden; }
+  #view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  video { display: none; }
+
+  .panel { position: fixed; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 12px 14px; backdrop-filter: blur(8px); }
+  #stats { top: 16px; left: 16px; min-width: 250px; }
+  #stats h2, #controls h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .row { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; }
+  .row b { font-weight: 600; }
+  .good { color: var(--ok); } .meh { color: var(--warn); } .poor { color: var(--bad); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-width: 260px; }
+  .chip { padding: 3px 9px; border-radius: 999px; font-size: 12px; background: var(--off); color: #c9cfdd; }
+  .chip.on { background: var(--ok); color: #052e14; font-weight: 600; }
+
+  #controls { top: 16px; right: 16px; width: 250px; display: grid; gap: 10px; }
+  #controls label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+  #controls .check { display: flex; align-items: center; gap: 8px; color: var(--text); }
+  select, button { font: inherit; color: var(--text); background: #1a2135; border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 8px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  .hint { font-size: 12px; color: var(--muted); }
+  .hidden { display: none !important; }
+
+  #overlay { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(5, 7, 13, 0.9); }
+  #overlay .card { text-align: center; max-width: 520px; padding: 32px; }
+  #overlay h1 { margin: 0 0 8px; font-size: 32px; }
+  #overlay p { color: var(--muted); }
+  #startBtn { font-size: 22px; padding: 16px 36px; border-radius: 999px; background: var(--accent);
+    color: #04202a; border: 0; font-weight: 700; }
+  #status { margin-top: 16px; min-height: 1.4em; }
+  #camDot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--bad);
+    margin-right: 6px; box-shadow: 0 0 8px var(--bad); }
+</style>
+</head>
+<body>
+<video id="video" playsinline muted></video>
+<canvas id="view"></canvas>
+
+<div id="stats" class="panel hidden">
+  <h2><span id="camDot"></span>Tracking</h2>
+  <div class="row"><span>Camera</span><b id="sCam">–</b></div>
+  <div class="row"><span>Screen FPS</span><b id="sRender">–</b></div>
+  <div class="row"><span>Tracking FPS</span><b id="sPose">–</b></div>
+  <div class="row"><span>Inference</span><b id="sInfer">–</b></div>
+  <div class="row"><span>Model</span><b id="sModel">–</b></div>
+  <div class="row"><span>Bodies</span><b id="sBodies">–</b></div>
+  <div class="row"><span>Shoulder width</span><b id="sSize">–</b></div>
+  <div class="row"><span>Distance (est.)</span><b id="sDist">–</b></div>
+  <div class="chips" id="chips"></div>
+</div>
+
+<div id="controls" class="panel hidden">
+  <h2>Sandbox settings</h2>
+  <label>Camera <select id="cCam"></select></label>
+  <label>Model
+    <select id="cModel">
+      <option value="lite">Lite (fastest)</option>
+      <option value="full">Full</option>
+      <option value="heavy">Heavy (most accurate)</option>
+    </select>
+  </label>
+  <label>Max bodies
+    <select id="cBodies"><option>1</option><option>2</option><option>3</option></select>
+  </label>
+  <label>Camera feed
+    <select id="cFeed">
+      <option value="dim">Dimmed</option>
+      <option value="full">Full brightness</option>
+      <option value="off">Hidden</option>
+    </select>
+  </label>
+  <label>Framing
+    <select id="cFit">
+      <option value="contain">Whole camera frame</option>
+      <option value="cover">Fill screen (crops edges)</option>
+    </select>
+  </label>
+  <label class="check"><input type="checkbox" id="cSkeleton"> Skeleton</label>
+  <label class="check"><input type="checkbox" id="cHands"> Hand glow + trails</label>
+  <button id="fsBtn">Full screen</button>
+  <div class="hint">Keys: H hide panels · S skeleton · F full screen</div>
+</div>
+
+<div id="overlay">
+  <div class="card">
+    <h1>Tracking Sandbox</h1>
+    <p>Checks that the webcam can follow your body. Stand back so your upper body (or whole body) is in view.
+      Video stays on this computer; nothing is recorded or sent.</p>
+    <button id="startBtn">Start camera</button>
+    <div id="status"></div>
+  </div>
+</div>
+
+<script type="module" src="./sandbox.js"></script>
+</body>
+</html>

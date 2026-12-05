@@ -1,0 +1,93 @@
+# Move Arcade — Plan
+
+A Kinect-style motion game engine for the browser, played with one ordinary webcam,
+plus a set of small mini-games. First game: **Fruit Swipe** (an original slicing game).
+
+## Decisions
+
+| Area | Decision |
+|---|---|
+| Audience | Kids **and** adults. Engine exposes a `kidMode` flag every game reads. |
+| Device | Develop on laptop (near, ~1 m); play on TV (far, 1.5–3 m). One webcam. |
+| Distance | Auto-fit from a 3 s "stand in the box" calibration (shoulder width / torso height → body-relative play space). Settings override: Near/Far preset + reach slider. Near allows upper-body-only mode; games declare which joints they need. |
+| Players | `players[]` API from day one; v1 ships single-player lock-on (central/largest body, sticky by position + size). |
+| Navigation | Hover-and-hold (1.5 s ring) for menus, labels spoken on hover. Reserved in-game pause gesture: both hands above head for 1 s (games may not use it). Mouse/keyboard/touch always work. |
+| Tech | Plain static files: HTML + ES modules, no build step. MediaPipe Tasks Vision (Pose Landmarker), WASM + models stored in `vendor/`. Local dev server now; static hosting later for sharing. |
+| Rendering | Canvas 2D, layered canvases (a game may add three.js later). |
+| Self view | Setting; default = mirrored, dimmed camera feed + glowing hand blades. Silhouette mode later. |
+| Persistence | Local top-5 high scores per game (pick a picture, no typing). Games report `result {score, stars, duration}`. Storage designed for profiles later. |
+| Tracking loss | 3 s grace period (game keeps running, gentle spoken "come back!"), then auto-pause; resume with 3-2-1. Partial visibility → arrow hint + "step back a little". Low FPS (<20) → auto switch to lite model + light tip. |
+| Privacy | Nothing recorded or sent; all on-device. "Camera on" indicator; camera off on home screen when idle. |
+| Body signals | All in v1: hands (position + velocity), lean, jump/squat (hip height vs standing baseline), pose matcher (joint angles + tolerance). Finger tracking (Hand Landmarker) is an optional add-on games can request. |
+| Audio | Synthesized Web Audio SFX. Voice = pre-generated Kokoro clips (`af_heart` / `am_puck`, chosen in Settings) per repo CLAUDE.md; engine owns `say()`; each game contributes phrases to one shared generator; `speechSynthesis` fallback. |
+| Kid rules | No child names in lines; every prompt spoken and replayable; big targets; no-fail feedback. |
+
+## Fruit Swipe
+
+- **Round:** 60 s timed in both modes.
+- **Kid mode:** slower, bigger fruit; no bombs — "silly" items (sock, rubber duck) bounce off harmlessly; low swipe-speed threshold + big hitboxes; slices celebrated/spoken; ends with stars.
+- **Normal mode:** bombs = −10 points and −3 s (not game over); multi-fruit combos; special fruit (freeze, frenzy); real swipe required; fruit splits along swipe angle.
+- **Slicing:** both hands are blades (pose wrist/hand points), glowing trails, swept segment-vs-circle hit test between frames.
+- **Art:** fruit drawn in code (gradients, visible insides, juice spray), cut cleanly along any angle.
+
+## Structure
+
+```
+move-arcade/
+  index.html            hub (game picker, settings, high scores)
+  engine/               camera, pose, calibration, player lock, body signals,
+                        hover-select UI, pause gesture, audio/voice, storage, loader
+  games/fruit-swipe/    one module per game
+  vendor/mediapipe/     WASM runtime + pose models
+  voice/                Kokoro sprites + phrase list
+  tools/                make_voice.py, dev server script
+```
+
+## Milestone 1 findings (dev laptop)
+
+- Webcam delivers 30 fps max → tracking runs at 30 fps (one inference per real camera frame, via `requestVideoFrameCallback`).
+- Inference: Lite ≈ Full ≈ 12 ms; Heavy ≈ 30 ms (too slow). **Default model: Full**; auto-drop to Lite on slow machines; hide Heavy.
+- Hand tracking is smooth with no visible jitter; full-arm slashes stay tracked. Start with light smoothing.
+- Body-part visibility at laptop distance is good.
+- Milestone 2 to-dos: interpolate the blade trail between 30 fps samples for 60/120 Hz screens; move inference to a Web Worker only if the main thread stutters.
+
+## Running it
+
+`tools/serve.sh` (no-cache local server), then open `http://localhost:8123/` (main menu). `fruit-swipe.html` and `playground.html` still run one game on their own; `index.html?game=fruit-swipe` skips the menu.
+Add `?sim=1` to drive a fake body with the mouse (no camera): mouse = right hand, L = left hand up,
+P = both hands up (pause), J = jump, C = squat, ←/→ = step, , / . = lean, A = leave/return, [ / ] = closer/further.
+Keys everywhere: Esc pause/resume, D debug view, F full screen.
+
+## Engine API (milestone 2)
+
+A game is a plain object: `{ title, start(engine), update(dt, input), render(ctx, input), onPause(), onResume(), drawsHands }`.
+`input = { t, dt, W, H, hands: {left, right}, signals, player, view, kidMode, events, state }`.
+- Hands: screen px `x,y`, last frame `px,py` (swept segment — use `segmentHitsCircle`), `vx,vy`, `speed` (screen heights/s), `visible`, `trail`.
+- Signals: `lean` (−1..1), `height` (+jump/−squat in body units), `jumping`, `squatting`, `events` ('jump','land','squat','stand'), `poses` / `bestPose`, `handsAboveHead` (reserved for pause).
+- Game buttons go in `engine.ui.gameLayer` as `.ma-btn[data-hover]` — hidden automatically when not playing.
+- The camera feed is cropped to the play box, so hand glows sit on the real hands at any distance.
+
+## Fruit Swipe (milestone 3)
+
+`fruit-swipe.html` · code in `games/fruit-swipe/` (`fruit-swipe.js` game, `art.js` code-drawn fruit).
+Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.js` (top 5 per game, kid/normal tables).
+- +1 per fruit; combo of 3+ fruit by one hand within 0.3 s → bonus = combo size.
+- Bomb: −10 points, −3 s. Frost berry (+2): fruit slows, clock stops 4 s. Gold star (+2): 3 s fruit frenzy from the sides.
+- Stars: 1 / 2 at 25 / 3 at 50 (kid: 12 / 25).
+- Played with the real camera on the dev laptop (Dec 2026): working well, no tuning changes needed.
+- Feedback round 1: bombs made easier to spot (sparking fuse, pulsing red ring, bigger); a bomb hit now shows a fireball, shockwave, red flash and edges, brief slow motion, and a big BOOM!
+
+## Main menu (pulled forward from milestone 5)
+
+`index.html` → Start → spot check → **main menu**: one big hover card per game, a Little-kids switch, and Settings. The camera stays on between games.
+- Game list: `games/index.js` (`id, title, icon, say, load()`); adding a game = new folder + one entry.
+- Engine: `new Engine({ games })` adds a `menu` state, `selectGame(id)`, `toMenu()`; games may add `stop()`. The pause menu and the Fruit Swipe end screen have a Main menu button.
+
+## Milestones
+
+1. **Tracking sandbox** — camera, pose, mirrored feed, skeleton debug, FPS readout.
+2. **Engine core** — calibration/auto-fit, Near/Far, player lock, grace + pause, hover-select + mouse fallback, body signals + debug panel.
+3. **Fruit Swipe (normal)** — spawning/physics, swipe slicing, combos, bombs, 60 s round, high scores.
+4. **Kid mode + polish** — silly items, stars, SFX, Kokoro voice.
+5. **Hub + settings** — game picker ✓ (done early); still to do: per-game high-score view, voice choice, "how to add a game" doc.
+6. **Later** — silhouette mode, profiles, 2-player, hosting for sharing.

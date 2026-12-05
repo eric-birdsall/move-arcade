@@ -1,0 +1,33 @@
+// Grown-up settings, remembered per browser.
+
+const KEY = 'moveArcade.settings';
+
+export const DEFAULTS = {
+  distance: 'auto', // auto | near (laptop) | far (TV)
+  reach: 1, // >1 = bigger movements needed, <1 = smaller movements
+  kidMode: false,
+  feed: 'dim', // dim | full | off
+  model: 'full', // full | lite
+  voice: true,
+  debug: false,
+  deviceId: '',
+};
+
+export const settings = { ...DEFAULTS };
+try {
+  Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}'));
+} catch {}
+
+const listeners = new Set();
+
+export function setSetting(key, value) {
+  if (settings[key] === value) return;
+  settings[key] = value;
+  try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {}
+  listeners.forEach((fn) => fn(key, value));
+}
+
+export function onSettingChange(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}

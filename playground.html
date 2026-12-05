@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engine Playground</title>
+</head>
+<body>
+<script type="module">
+  import { Engine } from './engine/engine.js';
+  import { playground } from './games/playground/playground.js';
+  window.engine = new Engine({ title: 'Engine Playground', game: playground });
+</script>
+</body>
+</html>

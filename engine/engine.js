@@ -1,0 +1,597 @@
+// Move Arcade engine: camera → body tracking → player lock → play space → body signals → game.
+//
+// Game interface (all optional except update/render):
+//   { title, start(engine), update(dt, input), render(ctx, input), onPause(), onResume(), stop(), drawsHands }
+// Two ways to run: `new Engine({ game })` plays one game; `new Engine({ games })` opens the main menu
+// (games/index.js) and loads the picked game without restarting the camera.
+// input = { t, dt, W, H, hands: {left, right}, signals, player, view, kidMode, events, state }
+
+import { listCameras, startCamera, describeCameraError } from './camera.js';
+import { PoseTracker } from './pose.js';
+import { PlayerManager } from './players.js';
+import { PlaySpace } from './view.js';
+import { Signals } from './signals.js';
+import { HoverSelect } from './hover.js';
+import { say, setVoiceEnabled } from './voice.js';
+import { settings, setSetting, onSettingChange } from './settings.js';
+import { CONNECTIONS, LM } from './skeleton.js';
+import { buildUI } from './ui.js';
+import { SimBody } from './sim.js';
+
+const GRACE_S = 3; // player missing: game keeps running this long before auto-pause
+const PAUSE_HOLD_S = 1; // both hands above head this long = pause
+const CAL_HOLD_S = 2; // hold still this long to finish the "stand in the box" check
+const RETURN_HOLD_S = 1; // after auto-pause: visible this long before the countdown
+const COUNT_STEP_S = 0.8;
+const NUM_POSES = 2; // detect a second body so passers-by don't steal the lock
+const HAND_COLORS = { left: '#ff5ad1', right: '#3ee6ff' };
+
+function ensureStyles() {
+  if (document.querySelector('link[data-ma-ui]')) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = new URL('./ui.css', import.meta.url).href;
+  link.dataset.maUi = '';
+  document.head.appendChild(link);
+}
+
+export class Engine {
+  constructor({ root = document.body, title = 'Move Arcade', game = null, games = null } = {}) {
+    ensureStyles();
+    this.root = root;
+    this.game = game;
+    this.games = games;
+    this.hasMenu = !!games;
+    const params = new URLSearchParams(location.search);
+    this.simMode = params.has('sim');
+    this._autoGame = params.get('game'); // ?game=fruit-swipe skips the menu once
+
+    this.video = document.createElement('video');
+    this.video.playsInline = true;
+    this.video.muted = true;
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'ma-canvas';
+    root.append(this.canvas);
+    this.ctx = this.canvas.getContext('2d');
+
+    this.ui = buildUI(root, { title, games });
+    this.tracker = new PoseTracker();
+    this.playerManager = new PlayerManager({ maxPlayers: 1 });
+    this.view = new PlaySpace();
+    this.signals = new Signals();
+    this.hover = new HoverSelect(this.ui.root, {
+      onEnter: (el) => say(el.dataset.say || el.textContent.trim()),
+    });
+
+    this.state = 'boot';
+    this.stateT = 0;
+    this.t = 0;
+    this.cal = null;
+    this.started = false;
+    this.pauseReason = null;
+    this._calProgress = 0;
+    this._calPrev = null;
+    this._returnHold = 0;
+    this.stats = { tick: 0, samples: 0, frames: 0, camFrames: 0, lastSerial: 0, trackFps: 0, camFps: 0, inferMs: 0, slowFor: 0, darkFor: 0, warnedDark: false };
+
+    setVoiceEnabled(settings.voice);
+    this._resize();
+    addEventListener('resize', () => this._resize());
+    addEventListener('keydown', (e) => this._key(e));
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && (this.state === 'running' || this.state === 'grace')) this.pause('menu');
+    });
+    onSettingChange((k, v) => this._settingChanged(k, v));
+
+    this.ui.startBtn.addEventListener('click', () => this._begin());
+    this.ui.resumeBtn.addEventListener('click', () => this.resume());
+    this.ui.recalBtn.addEventListener('click', () => this.recalibrate());
+    this.ui.homeBtn.addEventListener('click', () => this.toMenu());
+    this.ui.onPickGame((id) => this.selectGame(id));
+    this.ui.onAction('recal', () => this.recalibrate());
+    this.ui.onAction('fullscreen', () => this._fullscreen());
+    this.ui.cameraSelect.addEventListener('change', () => setSetting('deviceId', this.ui.cameraSelect.value));
+    if (location.protocol === 'file:') {
+      this.ui.status('Open this through the local server (tools/serve.sh), not as a file.', true);
+      this.ui.startBtn.disabled = true;
+    }
+    if (this.simMode) this.ui.status('Simulator mode: mouse = right hand, P = pause gesture, J jump, C squat, A leave.');
+  }
+
+  // ---------- public API ----------
+  get players() { return this.playerManager.players; }
+  get player() { return this.playerManager.primary; }
+  get hands() { return this.signals.hands; }
+
+  pause(reason = 'menu') {
+    if (this.state === 'paused' || this.state === 'boot' || this.state === 'menu' || !this.game) return;
+    this.pauseReason = reason;
+    this._returnHold = 0;
+    this.game?.onPause?.();
+    this.ui.prompt(null);
+    this.ui.count(0);
+    const msg = reason === 'lost' ? 'Come back and stand where the camera can see you!' : 'Take a break!';
+    this.ui.showPause(true, msg, true);
+    say(msg);
+    this._go('paused');
+  }
+
+  resume() {
+    if (this.state !== 'paused') return;
+    this.ui.showPause(false);
+    this.hover.reset();
+    this._go('countdown');
+  }
+
+  recalibrate() {
+    if (this.state === 'boot') return;
+    this.ui.showPause(false);
+    this.ui.count(0);
+    if (this.started && this.state !== 'paused') this.game?.onPause?.();
+    this._go('calibrating');
+  }
+
+  // Main menu → load a game and start it with a 3-2-1.
+  async selectGame(id) {
+    const entry = this.games?.find((g) => g.id === id);
+    if (!entry || this._loadingGame) return;
+    if (this.state === 'boot') { this._autoGame = id; return this._begin(); }
+    this._loadingGame = true;
+    try {
+      const game = await entry.load();
+      this._clearGame();
+      this.game = game;
+      this.gameId = id;
+      this.started = false;
+      this.ui.showMenu(false);
+      this.ui.showPause(false);
+      if (this.cal) this._go('countdown');
+      else this._go('calibrating');
+    } catch (err) {
+      console.error(err);
+      this.ui.toast(`Couldn't load that game: ${err.message}`);
+    } finally {
+      this._loadingGame = false;
+    }
+  }
+
+  // Back to the main menu (only when the engine was made with a game list).
+  toMenu() {
+    if (!this.hasMenu || this.state === 'boot') return;
+    if (this.started && (this.state === 'running' || this.state === 'grace')) this.game?.onPause?.();
+    this._clearGame();
+    this.ui.showPause(false);
+    this.ui.count(0);
+    this._go(this.cal ? 'menu' : 'calibrating');
+  }
+
+  _clearGame() {
+    this.game?.stop?.();
+    this.ui.gameLayer.innerHTML = '';
+    this.game = null;
+    this.gameId = null;
+    this.started = false;
+  }
+
+  // ---------- startup ----------
+  async _begin() {
+    this.ui.startBtn.disabled = true;
+    try {
+      if (this.simMode) {
+        this.sim = new SimBody(this);
+      } else {
+        this.ui.status('Starting camera…');
+        await this._openCamera();
+        this.ui.status('Loading body tracker…');
+        await this.tracker.load(settings.model, NUM_POSES);
+      }
+      this.ui.start.classList.add('ma-hidden');
+      this._go('calibrating');
+      requestAnimationFrame((now) => this._frame(now));
+    } catch (err) {
+      console.error(err);
+      this.ui.status(err instanceof DOMException ? describeCameraError(err) : `Body tracker failed to load: ${err.message}`, true);
+      this.ui.startBtn.disabled = false;
+    }
+  }
+
+  async _openCamera() {
+    try {
+      await startCamera(this.video, { deviceId: settings.deviceId || undefined, fps: 60 });
+    } catch (err) {
+      if (!settings.deviceId) throw err;
+      setSetting('deviceId', ''); // remembered camera is gone
+      await startCamera(this.video, { fps: 60 });
+    }
+    this.ui.camera(true);
+    const cams = await listCameras();
+    const sel = this.ui.cameraSelect;
+    sel.innerHTML = '';
+    cams.forEach((c, i) => sel.add(new Option(c.label || `Camera ${i + 1}`, c.deviceId)));
+    const current = this.video.srcObject?.getVideoTracks()[0]?.getSettings().deviceId;
+    if (current) sel.value = current;
+  }
+
+  // ---------- state machine ----------
+  _go(state) {
+    this.state = state;
+    this.stateT = this.t;
+    this.ui.gameLayer.classList.toggle('ma-hidden', !(state === 'running' || state === 'grace'));
+    this.ui.showMenu(state === 'menu');
+    if (state === 'menu') this.ui.prompt('Pick a game!');
+    else if (this._wasMenu) this.ui.prompt(null);
+    this._wasMenu = state === 'menu';
+    this.hover.reset();
+    if (state === 'calibrating') {
+      this.cal = null;
+      this._calProgress = 0;
+      this._calPrev = null;
+      this.playerManager.release();
+    }
+  }
+
+  _updateState(t, dt, p) {
+    const present = !!p?.present;
+    switch (this.state) {
+      case 'calibrating':
+        this._calibrateStep(t, dt, p);
+        break;
+      case 'countdown': {
+        const n = 3 - Math.floor((t - this.stateT) / COUNT_STEP_S);
+        if (n > 0) {
+          this.ui.count(n);
+        } else {
+          this.ui.count(0);
+          this._go('running');
+          if (!this.started) { this.started = true; this.game?.start?.(this); }
+          else this.game?.onResume?.();
+        }
+        break;
+      }
+      case 'running':
+        if (!present) {
+          this._go('grace');
+          this.ui.prompt('Come back!');
+        } else if (this.signals.handsAboveHead >= PAUSE_HOLD_S) {
+          this.pause('menu');
+        }
+        break;
+      case 'grace':
+        if (present) {
+          this.ui.prompt(null);
+          this._go('running');
+        } else if (t - this.stateT > GRACE_S) {
+          this.pause('lost');
+        }
+        break;
+      case 'paused':
+        if (this.pauseReason === 'lost') {
+          this._returnHold = present ? this._returnHold + dt : 0;
+          if (this._returnHold >= RETURN_HOLD_S) this.resume();
+        }
+        break;
+    }
+  }
+
+  _calibrateStep(t, dt, p) {
+    const m = p?.present ? p.metrics : null;
+    const vw = this.view.vw;
+    let msg, ok = false;
+    if (!m) {
+      msg = 'Stand where the camera can see you!';
+    } else {
+      const frac = m.shoulderWidth / vw;
+      const near = settings.distance === 'near' || (settings.distance === 'auto' && frac > 0.2);
+      const head = p.lm[LM.nose];
+      const motion = this._calPrev ? Math.hypot(m.shoulderMid.x - this._calPrev.x, m.shoulderMid.y - this._calPrev.y) / Math.max(dt, 1e-3) / m.scale : 0;
+      this._calPrev = m.shoulderMid;
+      const offCentre = Math.abs(m.shoulderMid.x / vw - 0.5);
+      if (frac > 0.45 || head.v < 0.5 || head.y < 0) msg = 'Step back a little!';
+      else if (!near && !m.hipsOk) msg = 'Step back a little!';
+      else if (offCentre > 0.3) msg = 'Move to the middle!';
+      else if (motion > 0.8) msg = 'Now stand still!';
+      else { ok = true; msg = 'Hold still…'; }
+      if (ok) this._calNear = near;
+    }
+    this._calProgress = Math.max(0, Math.min(CAL_HOLD_S, this._calProgress + (ok ? dt : -2 * dt)));
+    this.ui.prompt(this._calProgress > 0.15 && !ok ? 'Hold still…' : msg);
+
+    if (this._calProgress >= CAL_HOLD_S) {
+      this.cal = {
+        mode: this._calNear ? 'near' : 'far',
+        scale: m.scale,
+        useHips: m.hipsOk,
+        refY: m.hipsOk ? m.hipMid.y : m.shoulderMid.y,
+      };
+      this.view.setScale(m.scale);
+      this.signals.calibrate(this.cal);
+      this.ui.prompt(null);
+      say('Great!', { force: true });
+      if (this.game) this._go('countdown');
+      else if (this._autoGame) { const id = this._autoGame; this._autoGame = null; this.selectGame(id); }
+      else this._go('menu');
+    }
+  }
+
+  // ---------- main loop ----------
+  _frame(now) {
+    requestAnimationFrame((n) => this._frame(n));
+    const t = now / 1000;
+    const dt = this.t ? Math.min(0.1, t - this.t) : 1 / 60;
+    this.t = t;
+
+    let res = null;
+    if (this.sim) {
+      if (!this._simLast || now - this._simLast >= 33) { this._simLast = now; res = this.sim.detect(t); }
+    } else {
+      res = this.tracker.detect(this.video, now);
+    }
+    const vw = this.sim ? this.sim.vw : this.video.videoWidth || 1280;
+    const vh = this.sim ? this.sim.vh : this.video.videoHeight || 720;
+    if (res) {
+      this.stats.samples++;
+      this.stats.inferMs = this.stats.inferMs ? this.stats.inferMs * 0.9 + res.ms * 0.1 : res.ms;
+      this.playerManager.update(res.landmarks, t, vw, vh);
+    }
+    const p = this.player;
+
+    this.view.update({
+      player: p, vw, vh, W: this.W, H: this.H, dt,
+      full: !this.cal,
+      reach: settings.reach,
+      maxZoom: this.cal?.mode === 'near' ? 1.25 : 3,
+    });
+    this.signals.update(p, this.view, t, dt, !!res);
+    this._updateState(t, dt, p);
+
+    this.input = {
+      t, dt, W: this.W, H: this.H,
+      hands: this.signals.hands,
+      signals: this.signals,
+      player: p,
+      view: this.view,
+      kidMode: settings.kidMode,
+      events: this.signals.events,
+      state: this.state,
+    };
+    if (this.game && this.started && (this.state === 'running' || this.state === 'grace')) {
+      this.game.update?.(dt, this.input);
+    }
+
+    this._render();
+
+    const pts = Object.values(this.signals.hands).filter((h) => h.visible).map((h) => ({ x: h.x, y: h.y }));
+    this.hover.update(pts, dt);
+    this._updateStats(now, t, dt);
+  }
+
+  _updateStats(now, t, dt) {
+    const s = this.stats;
+    s.frames++;
+    if (now - s.tick < 1000) return;
+    const secs = (now - s.tick) / 1000;
+    s.trackFps = s.samples / secs;
+    const serial = this.tracker.frameSerial || 0;
+    s.camFps = (serial - s.lastSerial) / secs;
+    s.lastSerial = serial;
+    s.renderFps = s.frames / secs;
+    s.samples = 0;
+    s.frames = 0;
+    s.tick = now;
+    if (this.sim) return;
+    // Slow computer → faster model.
+    s.slowFor = s.inferMs > 25 ? s.slowFor + secs : 0;
+    if (s.slowFor > 3 && settings.model === 'full') {
+      setSetting('model', 'lite');
+      this.ui.toast('Switched to fast tracking for this computer.');
+    }
+    // Cameras drop their frame rate in dim rooms.
+    s.darkFor = this.state !== 'boot' && s.camFps > 0 && s.camFps < 20 ? s.darkFor + secs : 0;
+    if (s.darkFor > 3 && !s.warnedDark) {
+      s.warnedDark = true;
+      this.ui.toast('Tip: more light in the room helps the camera see you.', 6000);
+    }
+  }
+
+  // ---------- drawing ----------
+  _resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.W = innerWidth;
+    this.H = innerHeight;
+    this.canvas.width = Math.round(this.W * dpr);
+    this.canvas.height = Math.round(this.H * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  _render() {
+    const { ctx, W, H } = this;
+    ctx.fillStyle = '#05070d';
+    ctx.fillRect(0, 0, W, H);
+    if (settings.feed !== 'off' && this.view.box) {
+      this.view.drawFeed(ctx, this.video);
+      if (settings.feed === 'dim') {
+        ctx.fillStyle = 'rgba(5, 7, 13, 0.45)';
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+    if (this.sim) this._drawSimBackdrop();
+    if (this.game && this.started) this.game.render?.(ctx, this.input);
+    if (settings.debug || this.sim) this._drawSkeleton();
+    if (this.state === 'calibrating') this._drawCalibration();
+    if (!this.game?.drawsHands) this.drawHands(ctx);
+    if (settings.debug) this._drawMinimap();
+    this.ui.debug(settings.debug ? this._debugText() : null);
+  }
+
+  // Glowing hand blades with trails. Games may call this themselves (set drawsHands: true).
+  drawHands(ctx, { radius = Math.max(10, this.H / 45) } = {}) {
+    for (const h of Object.values(this.signals.hands)) {
+      if (!h.visible || !h.trail.length) continue;
+      const color = HAND_COLORS[h.side];
+      const now = this.t;
+      ctx.lineCap = 'round';
+      for (let i = 1; i < h.trail.length; i++) {
+        const a = h.trail[i - 1], b = h.trail[i];
+        const age = (now - b.t) / 0.22;
+        ctx.globalAlpha = Math.max(0, 1 - age) * 0.9;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = radius * 0.9 * (1 - age) + 1;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, radius * 2);
+      g.addColorStop(0, 'rgba(255,255,255,0.95)');
+      g.addColorStop(0.35, color);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, radius * 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  _drawSkeleton() {
+    const p = this.player;
+    if (!p?.lm) return;
+    const { ctx } = this;
+    const pts = p.lm.map((q) => ({ ...this.view.toScreen(q), v: q.v }));
+    ctx.strokeStyle = p.present ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.15)';
+    ctx.lineWidth = Math.max(2, this.H / 250);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const [a, b] of CONNECTIONS) {
+      if (pts[a].v < 0.5 || pts[b].v < 0.5) continue;
+      ctx.moveTo(pts[a].x, pts[a].y);
+      ctx.lineTo(pts[b].x, pts[b].y);
+    }
+    ctx.stroke();
+  }
+
+  _drawSimBackdrop() {
+    const { ctx, W, H } = this;
+    // Floor line + grid so camera zoom/pan is visible without a real feed.
+    const b = this.view.box;
+    if (!b) return;
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= 1280; x += 80) {
+      const s = this.view.toScreen({ x, y: 0 });
+      ctx.beginPath(); ctx.moveTo(s.x, 0); ctx.lineTo(s.x, H); ctx.stroke();
+    }
+    for (let y = 0; y <= 720; y += 80) {
+      const s = this.view.toScreen({ x: 0, y });
+      ctx.beginPath(); ctx.moveTo(0, s.y); ctx.lineTo(W, s.y); ctx.stroke();
+    }
+  }
+
+  _drawCalibration() {
+    const { ctx, W, H } = this;
+    const w = Math.min(W * 0.36, H * 0.55), h = H * 0.86;
+    const x = (W - w) / 2, y = H * 0.1;
+    const k = this._calProgress / CAL_HOLD_S;
+    ctx.save();
+    ctx.setLineDash([18, 14]);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = k > 0 ? '#4ade80' : 'rgba(255,255,255,0.6)';
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 40);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (k > 0) {
+      ctx.fillStyle = 'rgba(74, 222, 128, 0.18)';
+      ctx.beginPath();
+      ctx.roundRect(x, y + h * (1 - k), w, h * k, 40);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawMinimap() {
+    const { ctx, H } = this;
+    const mw = 240, mh = (mw * this.view.vh) / this.view.vw;
+    const ox = 14, oy = H - mh - 14;
+    const sx = mw / this.view.vw;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(ox, oy, mw, mh);
+    if (this.video.readyState >= 2) {
+      ctx.globalAlpha = 0.5;
+      ctx.translate(ox + mw, oy);
+      ctx.scale(-1, 1);
+      ctx.drawImage(this.video, 0, 0, mw, mh);
+      ctx.setTransform(this.canvas.width / this.W, 0, 0, this.canvas.height / this.H, 0, 0);
+      ctx.globalAlpha = 1;
+    }
+    const b = this.view.box;
+    if (b) {
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(ox + b.x * sx, oy + b.y * sx, b.w * sx, b.h * sx);
+    }
+    const p = this.player;
+    if (p?.lm) {
+      ctx.fillStyle = p.present ? '#3ee6ff' : '#475069';
+      for (const q of p.lm) if (q.v > 0.5) ctx.fillRect(ox + q.x * sx - 1.5, oy + q.y * sx - 1.5, 3, 3);
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.strokeRect(ox, oy, mw, mh);
+    ctx.restore();
+  }
+
+  _debugText() {
+    const s = this.stats, sig = this.signals, p = this.player;
+    const bar = (v, n = 10) => {
+      const i = Math.round(((Math.max(-1, Math.min(1, v)) + 1) / 2) * n * 2);
+      return '[' + Array.from({ length: n * 2 + 1 }, (_, k) => (k === n ? '|' : k === i ? '●' : '·')).join('') + ']';
+    };
+    const pose = sig.bestPose ? `${sig.bestPose} (${sig.poses[sig.bestPose].score.toFixed(2)})` : '–';
+    const hand = (h) => (h.visible ? `${h.speed.toFixed(1)} H/s` : 'hidden');
+    return [
+      `state      ${this.state}${this.pauseReason && this.state === 'paused' ? ` (${this.pauseReason})` : ''}`,
+      `calibrated ${this.cal ? `${this.cal.mode}, ${this.cal.useHips ? 'full body' : 'upper body'}` : 'no'}   zoom ${this.view.zoom.toFixed(2)}x`,
+      `tracking   ${s.trackFps?.toFixed(0) ?? '–'} fps  camera ${this.sim ? 'sim' : s.camFps?.toFixed(0)} fps  screen ${s.renderFps?.toFixed(0) ?? '–'} fps`,
+      `inference  ${s.inferMs.toFixed(1)} ms  model ${this.sim ? 'sim' : `${this.tracker.model} ${this.tracker.delegate}`}`,
+      `player     ${p ? (p.present ? 'locked' : 'missing') : 'none'}   other bodies ${this.playerManager.others}`,
+      `lean       ${bar(sig.lean)} ${sig.lean >= 0 ? '+' : ''}${sig.lean.toFixed(2)}`,
+      `height     ${bar(sig.height)} ${sig.height >= 0 ? '+' : ''}${sig.height.toFixed(2)}`,
+      `jumps ${sig.counts.jump}  squats ${sig.counts.squat}  ${sig.jumping ? 'JUMPING' : sig.squatting ? 'SQUATTING' : ''}`,
+      `hands      L ${hand(sig.hands.left)}   R ${hand(sig.hands.right)}`,
+      `pose       ${pose}`,
+      `pause hold ${sig.handsAboveHead.toFixed(1)} s`,
+    ].join('\n');
+  }
+
+  // ---------- input & settings ----------
+  _key(e) {
+    if (e.target.closest?.('input, select, textarea')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'escape') {
+      if (this.state === 'running' || this.state === 'grace') this.pause('menu');
+      else if (this.state === 'paused') this.resume();
+    }
+    if (k === 'd') setSetting('debug', !settings.debug);
+    if (k === 'f') this._fullscreen();
+  }
+
+  _fullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen?.();
+  }
+
+  async _settingChanged(key, value) {
+    if (key === 'voice') setVoiceEnabled(value);
+    this.ui.syncSettings();
+    if (key === 'model' && !this.sim && this.tracker.ready) {
+      await this.tracker.load(value, NUM_POSES);
+      this.stats.slowFor = 0;
+    }
+    if (key === 'deviceId' && !this.sim && this.state !== 'boot') {
+      await this._openCamera();
+      this.recalibrate();
+    }
+    if (key === 'distance' && this.state !== 'boot') this.recalibrate();
+  }
+}
