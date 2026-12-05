@@ -2,6 +2,7 @@
 
 import { settings, setSetting } from './settings.js';
 import { say } from './voice.js';
+import { buildSettingsScreen } from './settings-screen.js';
 
 const h = (tag, attrs = {}, html = '') => {
   const el = document.createElement(tag);
@@ -30,6 +31,7 @@ export function buildUI(root, { title, games = null }) {
       <div class="ma-menu">
         <button class="ma-btn ma-primary" data-hover data-say="Keep playing" id="ma-resume"><span class="ma-icon">▶</span><span>Keep playing</span></button>
         <button class="ma-btn" data-hover data-say="Check my spot" id="ma-recal"><span class="ma-icon">🧍</span><span>Check my spot</span></button>
+        <button class="ma-btn" data-hover data-say="Settings" data-settings><span class="ma-icon">⚙</span><span>Settings</span></button>
         <button class="ma-btn${games ? '' : ' ma-hidden'}" data-hover data-say="Main menu" id="ma-home"><span class="ma-icon">🏠</span><span>Main menu</span></button>
       </div>
     </div>`);
@@ -82,7 +84,8 @@ export function buildUI(root, { title, games = null }) {
 
   // Games put their own buttons here; it sits under engine menus and is hidden unless playing.
   const gameLayer = h('div', { class: 'ma-game-layer ma-hidden' });
-  ui.append(gameLayer, menu, prompt, count, pause, toast, camdot, gear, panel, debug, start);
+  const big = buildSettingsScreen({ cameraSelect: panel.querySelector('[data-camera]') });
+  ui.append(gameLayer, menu, prompt, count, pause, big.el, toast, camdot, gear, panel, debug, start);
 
   // Settings wiring
   for (const el of panel.querySelectorAll('[data-key]')) {
@@ -100,8 +103,8 @@ export function buildUI(root, { title, games = null }) {
     });
   }
   gear.addEventListener('click', () => panel.classList.toggle('ma-hidden'));
-  // Opens only (never toggles), so a hand resting on the button can't flick the panel shut again.
-  menu.querySelector('[data-settings]').addEventListener('click', () => panel.classList.remove('ma-hidden'));
+  // Menu and pause screens open the big hand-friendly settings screen.
+  ui.querySelectorAll('[data-settings]').forEach((b) => b.addEventListener('click', () => big.open()));
 
   let promptText = '';
   prompt.addEventListener('click', () => say(promptText, { force: true }));
@@ -149,7 +152,10 @@ export function buildUI(root, { title, games = null }) {
       menu.querySelectorAll('[data-game]').forEach((b) => b.addEventListener('click', () => fn(b.dataset.game)));
     },
     // Keep every control in step when a setting changes from somewhere else.
+    bigSettings: big,
     syncSettings() {
+      big.sync();
+      panel.querySelector('[data-reach]').textContent = `${Math.round(settings.reach * 100)}%`;
       for (const el of panel.querySelectorAll('[data-key]')) {
         const v = settings[el.dataset.key];
         if (el.type === 'checkbox') el.checked = !!v;
@@ -160,7 +166,7 @@ export function buildUI(root, { title, games = null }) {
     panel,
     cameraSelect: panel.querySelector('[data-camera]'),
     onAction(name, fn) {
-      panel.querySelector(`[data-action="${name}"]`).addEventListener('click', fn);
+      ui.querySelectorAll(`[data-action="${name}"]`).forEach((b) => b.addEventListener('click', fn));
     },
     camera(on) {
       camdot.classList.toggle('off', !on);

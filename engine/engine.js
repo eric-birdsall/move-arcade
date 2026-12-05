@@ -92,8 +92,12 @@ export class Engine {
     this.ui.resumeBtn.addEventListener('click', () => this.resume());
     this.ui.recalBtn.addEventListener('click', () => this.recalibrate());
     this.ui.homeBtn.addEventListener('click', () => this.toMenu());
+    this.ui.bigSettings.onClose = () => {
+      // Distance/camera changes wait until the settings screen closes, then re-check the spot.
+      if (this._recalAfterSettings) { this._recalAfterSettings = false; this.recalibrate(); }
+    };
     this.ui.onPickGame((id) => this.selectGame(id));
-    this.ui.onAction('recal', () => this.recalibrate());
+    this.ui.onAction('recal', () => { this._recalAfterSettings = false; this.ui.bigSettings.close(); this.recalibrate(); });
     this.ui.onAction('fullscreen', () => this._fullscreen());
     this.ui.cameraSelect.addEventListener('change', () => setSetting('deviceId', this.ui.cameraSelect.value));
     if (location.protocol === 'file:') {
@@ -215,6 +219,7 @@ export class Engine {
     cams.forEach((c, i) => sel.add(new Option(c.label || `Camera ${i + 1}`, c.deviceId)));
     const current = this.video.srcObject?.getVideoTracks()[0]?.getSettings().deviceId;
     if (current) sel.value = current;
+    this.ui.syncSettings();
   }
 
   // ---------- state machine ----------
@@ -270,7 +275,7 @@ export class Engine {
         }
         break;
       case 'paused':
-        if (this.pauseReason === 'lost') {
+        if (this.pauseReason === 'lost' && !this.ui.bigSettings.isOpen) {
           this._returnHold = present ? this._returnHold + dt : 0;
           if (this._returnHold >= RETURN_HOLD_S) this.resume();
         }
@@ -576,6 +581,7 @@ export class Engine {
   _key(e) {
     if (e.target.closest?.('input, select, textarea')) return;
     const k = e.key.toLowerCase();
+    if (k === 'escape' && this.ui.bigSettings.isOpen) return this.ui.bigSettings.close();
     if (k === 'escape') {
       if (this.state === 'running' || this.state === 'grace') this.pause('menu');
       else if (this.state === 'paused') this.resume();
@@ -586,7 +592,7 @@ export class Engine {
 
   _fullscreen() {
     if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen?.();
+    else document.documentElement.requestFullscreen?.().catch(() => this.ui.toast('Full screen needs a mouse click or the F key.'));
   }
 
   async _settingChanged(key, value) {
@@ -598,8 +604,13 @@ export class Engine {
     }
     if (key === 'deviceId' && !this.sim && this.state !== 'boot') {
       await this._openCamera();
-      this.recalibrate();
+      this._recalSoon();
     }
-    if (key === 'distance' && this.state !== 'boot') this.recalibrate();
+    if (key === 'distance' && this.state !== 'boot') this._recalSoon();
+  }
+
+  _recalSoon() {
+    if (this.ui.bigSettings.isOpen) this._recalAfterSettings = true;
+    else this.recalibrate();
   }
 }

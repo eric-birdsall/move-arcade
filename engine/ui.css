@@ -75,6 +75,23 @@ html, body { margin: 0; height: 100%; background: var(--ma-bg); color: var(--ma-
 .ma-debug { position: fixed; top: 14px; left: 14px; padding: 10px 14px; border-radius: 12px; background: var(--ma-panel);
   border: 1px solid var(--ma-line); font: 12px/1.45 ui-monospace, Menlo, monospace; white-space: pre; pointer-events: none !important; }
 
+/* Big settings screen (hands) */
+.ma-big-settings { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(5, 7, 13, 0.96); overflow: auto; }
+.ma-bs-inner { width: min(1200px, 94vw); text-align: center; padding: 2vh 0; }
+.ma-big-settings h2 { font-size: clamp(30px, 5vh, 48px); margin: 0 0 2vh; }
+.ma-bs-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2vh 2vw; }
+.ma-bs-btn, .ma-bs-reach { min-height: clamp(90px, 16vh, 150px); }
+.ma-bs-btn { min-width: 0; justify-content: flex-start; text-align: left; padding: 12px 22px; }
+.ma-bs-text { display: grid; gap: 2px; }
+.ma-bs-label { font-size: clamp(15px, 2.1vh, 20px); font-weight: 600; color: var(--ma-muted); }
+.ma-bs-value { font-size: clamp(22px, 3.4vh, 32px); }
+.ma-bs-btn.ma-on { border-color: var(--ma-ok); }
+.ma-bs-reach { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 8px;
+  border-radius: 28px; border: 3px solid rgba(255,255,255,0.12); background: rgba(20, 28, 48, 0.6); }
+.ma-bs-reach .ma-bs-text { text-align: center; }
+.ma-bs-step { min-width: 0; width: clamp(80px, 12vh, 120px); min-height: 0; height: calc(100% - 16px); padding: 0; font-size: 48px; }
+.ma-bs-back { margin-top: 3vh; }
+
 /* Main menu */
 .ma-hub { position: fixed; inset: 0; display: grid; place-items: center; text-align: center;
   background: rgba(5, 7, 13, 0.55); }

@@ -15,7 +15,9 @@ export class HoverSelect {
   }
 
   _targets() {
-    return [...this.root.querySelectorAll('[data-hover]')].filter(
+    // An open [data-modal] screen (e.g. settings) owns the hands: buttons behind it can't be picked.
+    const modal = [...this.root.querySelectorAll('[data-modal]')].find((m) => !m.closest('.ma-hidden'));
+    return [...(modal || this.root).querySelectorAll('[data-hover]')].filter(
       (el) => !el.disabled && el.offsetParent !== null && !el.closest('.ma-hidden'),
     );
   }
