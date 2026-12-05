@@ -91,6 +91,21 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 1. **Tracking sandbox** — camera, pose, mirrored feed, skeleton debug, FPS readout.
 2. **Engine core** — calibration/auto-fit, Near/Far, player lock, grace + pause, hover-select + mouse fallback, body signals + debug panel.
 3. **Fruit Swipe (normal)** — spawning/physics, swipe slicing, combos, bombs, 60 s round, high scores.
-4. **Kid mode + polish** — silly items, stars, SFX, Kokoro voice.
-5. **Hub + settings** — game picker ✓ (done early); still to do: per-game high-score view, voice choice, "how to add a game" doc.
-6. **Later** — silhouette mode, profiles, 2-player, hosting for sharing.
+4. **Kid mode + polish** — skipped for now (Dec 2026): silly items, kid celebrations, SFX, Kokoro voice.
+5. **Hub + settings** — game picker, hand-friendly settings, Last Updated + change log ✓; still to do: per-game high-score view, "how to add a game" doc (voice choice waits on milestone 4).
+6. **Later** — silhouette mode, profiles, 2-player. Hosting ✓ (GitHub Pages).
+
+## Fist to select
+
+`engine/grip.js`: MediaPipe Hand Landmarker (IMAGE mode, ~8 MB model) on a 224 px crop around one hand per camera frame, alternating sides, so it works from TV distance. Fist = 3+ fingers curled (tip-to-wrist ÷ knuckle-to-wrist < 1.25); open = 3+ straight (> 1.55); needs 2 matching reads. Games read `hands[side].grip` ('open' | 'fist' | null).
+- Hover-select: a hand that was open within the last second closing into a fist over a button picks it at once; the 1.5 s hold still works. A fist dragged onto a button does nothing.
+- Setting `fistSelect` (on by default); auto-off if a hand check averages over 20 ms for 3 s. Debug view (D) shows both crops and finger ratios. Sim: hold G = right-hand fist.
+- Laptop GPU (M5 Pro): ~3.6 ms per check.
+
+## Air Paint
+
+`games/air-paint/air-paint.js`. Freeform painting, no score or timer.
+- Each hand is a brush with its own colour. Eight paint pots (four per side, reach out sideways): red, orange, yellow, green, blue, purple, pink, rainbow. Hold a hand on a pot 0.35 s to take its colour; a mouse click gives it to both hands.
+- Brush up: a hand hanging by your side (wrist > 1.05 body units below the shoulders and within 1 unit of the body's middle), or over a pot or button. Brush cursors replace the engine's hand glows while playing (`drawsHands` is a getter, so pause screens still get glows).
+- Top buttons (hover-and-hold): Clear (Undo for 8 s), brush size (3), Paper / See me. Painting is kept while the arcade stays open.
+- Mouse/touch paint with the right hand's colour (off in `?sim=1`, where the mouse is the hand).

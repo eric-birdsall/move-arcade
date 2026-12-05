@@ -3,6 +3,27 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-05T14:40:22-07:00',
+    title: 'Make a fist to pick a button',
+    items: [
+      'Open your hand over a button, then close it into a fist: the button is picked straight away.',
+      'Holding a hand on a button still works too.',
+      'Turn it on or off with "Fist to select" in Settings.',
+      'Bubble Playground shows "open" or "FIST" under each hand, to try it out.',
+    ],
+  },
+  {
+    time: '2026-12-05T14:32:34-07:00',
+    title: 'New game: Air Paint',
+    items: [
+      'Paint in the air with your hands. Each hand is its own brush.',
+      'Touch a paint pot at the side of the screen to give that hand its colour. Rainbow paint changes colour as you go.',
+      'Put a hand down by your side to stop painting with it.',
+      'Buttons along the top: Clear (with Undo), brush size, and Paper or See me.',
+      'A mouse or a finger on a touch screen can paint too.',
+    ],
+  },
+  {
     time: '2026-12-05T14:26:01-07:00',
     title: 'No more emojis',
     items: [
