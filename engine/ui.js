@@ -40,7 +40,6 @@ export function buildUI(root, { title, games = null, changelog = null }) {
   const menu = h('div', { class: 'ma-hub ma-hidden' }, `
     <div class="ma-hub-inner">
       <h1>${title}</h1>
-      ${changelog?.length ? `<button class="ma-updated" data-whatsnew title="What's new">Updated ${formatTime(changelog[0].time)}</button>` : ''}
       <div class="ma-hub-games">
         ${(games || []).map((g) => `
           <button class="ma-btn ma-game-card" data-hover data-say="${g.say || g.title}" data-game="${g.id}">
@@ -48,8 +47,10 @@ export function buildUI(root, { title, games = null, changelog = null }) {
           </button>`).join('')}
       </div>
       <div class="ma-hub-row">
-        <button class="ma-btn" data-hover data-say="Settings" data-settings><span class="ma-icon">⚙</span><span>Settings</span></button>
-        ${changelog?.length ? `<button class="ma-btn" data-hover data-say="What's new" data-whatsnew><span class="ma-icon">📰</span><span>What's new</span></button>` : ''}
+        <button class="ma-btn" data-hover data-say="Settings" data-settings><span>Settings</span></button>
+        ${changelog?.length ? `<button class="ma-btn ma-updated-btn" data-hover data-say="What's new" data-whatsnew>
+          <span class="ma-bs-text"><span class="ma-bs-label">Last Updated</span><span class="ma-updated-time">${formatTime(changelog[0].time)}</span></span>
+        </button>` : ''}
       </div>
     </div>`);
   const toast = h('div', { class: 'ma-toast ma-hidden' });

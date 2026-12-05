@@ -105,9 +105,8 @@ html, body { margin: 0; height: 100%; background: var(--ma-bg); color: var(--ma-
 .ma-cl-nav .ma-btn { min-height: clamp(80px, 13vh, 120px); }
 .ma-cl-nav .ma-btn:disabled { opacity: .3; cursor: default; }
 .ma-cl-page { font-size: 24px; color: var(--ma-muted); }
-.ma-updated { display: block; margin: -18px auto 24px; padding: 4px 12px; border: 0; background: none; cursor: pointer;
-  color: var(--ma-muted); font: inherit; font-size: clamp(15px, 2.2vh, 20px); }
-.ma-updated:hover { color: var(--ma-text); text-decoration: underline; }
+.ma-updated-btn .ma-bs-text { text-align: center; }
+.ma-updated-time { font-size: 24px; }
 
 /* Main menu */
 .ma-hub { position: fixed; inset: 0; display: grid; place-items: center; text-align: center;

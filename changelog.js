@@ -3,6 +3,14 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-05T14:22:01-07:00',
+    title: 'Last Updated button',
+    items: [
+      'The change log button on the main menu now reads "Last Updated" with the date and time below it.',
+      'Hold a hand on it to see what changed.',
+    ],
+  },
+  {
     time: '2026-12-05T14:18:54-07:00',
     title: 'Update time and change log',
     items: [
