@@ -8,6 +8,7 @@ Pick a game by holding your hand over it. Pause any time by holding both hands a
 
 Games:
 - **Fruit Swipe** — swipe the fruit with your hands; avoid the bombs. Little-kids mode: bigger, slower fruit and no bombs.
+- **Air Paint** — paint in the air with your hands; touch a paint pot to change a hand's colour. No score, no timer.
 - **Bubble Playground** — an engine test area for popping bubbles, jumps, squats and poses.
 
 ## Run locally

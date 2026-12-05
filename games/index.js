@@ -12,6 +12,13 @@ export const GAMES = [
     load: () => import('./fruit-swipe/fruit-swipe.js').then((m) => m.fruitSwipe),
   },
   {
+    id: 'air-paint',
+    title: 'Air Paint',
+    thumb: 'games/air-paint/thumb.jpg',
+    say: 'Air Paint',
+    load: () => import('./air-paint/air-paint.js').then((m) => m.airPaint),
+  },
+  {
     id: 'playground',
     title: 'Bubble Playground',
     thumb: 'games/playground/thumb.jpg',
