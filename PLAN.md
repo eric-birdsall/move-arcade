@@ -11,7 +11,7 @@ plus a set of small mini-games. First game: **Fruit Swipe** (an original slicing
 | Device | Develop on laptop (near, ~1 m); play on TV (far, 1.5–3 m). One webcam. |
 | Distance | Auto-fit from a 3 s "stand in the box" calibration (shoulder width / torso height → body-relative play space). Settings override: Near/Far preset + reach slider. Near allows upper-body-only mode; games declare which joints they need. |
 | Players | `players[]` API from day one; v1 ships single-player lock-on (central/largest body, sticky by position + size). |
-| Navigation | Hover-and-hold (1.5 s ring) for menus, labels spoken on hover. Reserved in-game pause gesture: both hands above head for 1 s (games may not use it). Mouse/keyboard/touch always work. |
+| Navigation | Hover-and-hold (1.5 s ring) for menus, labels spoken on hover. Reserved in-game pause gesture: forearms crossed in an X for 1 s (games may not use it). Mouse/keyboard/touch always work. |
 | Tech | Plain static files: HTML + ES modules, no build step. MediaPipe Tasks Vision (Pose Landmarker), WASM + models stored in `vendor/`. Local dev server now; static hosting later for sharing. |
 | Rendering | Canvas 2D, layered canvases (a game may add three.js later). |
 | Self view | Setting; default = mirrored, dimmed camera feed + glowing hand blades. Silhouette mode later. |
@@ -56,7 +56,7 @@ move-arcade/
 
 `tools/serve.sh` (no-cache local server), then open `http://localhost:8123/` (main menu). `fruit-swipe.html` and `playground.html` still run one game on their own; `index.html?game=fruit-swipe` skips the menu.
 Add `?sim=1` to drive a fake body with the mouse (no camera): mouse = right hand, L = left hand up,
-P = both hands up (pause), J = jump, C = squat, ←/→ = step, , / . = lean, A = leave/return, [ / ] = closer/further.
+P = arms crossed in an X (pause), J = jump, C = squat, ←/→ = step, , / . = lean, A = leave/return, [ / ] = closer/further.
 Keys everywhere: Esc pause/resume, D debug view, F full screen.
 
 ## Engine API (milestone 2)
@@ -64,9 +64,9 @@ Keys everywhere: Esc pause/resume, D debug view, F full screen.
 A game is a plain object: `{ title, start(engine), update(dt, input), render(ctx, input), onPause(), onResume(), drawsHands }`.
 `input = { t, dt, W, H, hands: {left, right}, signals, player, view, kidMode, events, state }`.
 - Hands: screen px `x,y`, last frame `px,py` (swept segment — use `segmentHitsCircle`), `vx,vy`, `speed` (screen heights/s), `visible`, `trail`.
-- Signals: `lean` (−1..1), `height` (+jump/−squat in body units), `jumping`, `squatting`, `events` ('jump','land','squat','stand'), `poses` / `bestPose`, `handsAboveHead` (reserved for pause).
+- Signals: `lean` (−1..1), `height` (+jump/−squat in body units), `jumping`, `squatting`, `events` ('jump','land','squat','stand'), `poses` / `bestPose`, `armsCrossed` (seconds of forearms crossed in an X; reserved for pause).
 - Game buttons go in `engine.ui.gameLayer` as `.ma-btn[data-hover]` — hidden automatically when not playing.
-- The camera feed is cropped to the play box, so hand glows sit on the real hands at any distance.
+- The camera feed is cropped to the play box, so hand glows sit on the real hands at any distance. The box is fixed at calibration (no live follow/zoom), so the background never moves during play; re-check the spot to re-frame.
 
 ## Fruit Swipe (milestone 3)
 
@@ -98,14 +98,17 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 ## Fist to select
 
 `engine/grip.js`: MediaPipe Hand Landmarker (IMAGE mode, ~8 MB model) on a 224 px crop around one hand per camera frame, alternating sides, so it works from TV distance. Fist = 3+ fingers curled (tip-to-wrist ÷ knuckle-to-wrist < 1.25); open = 3+ straight (> 1.55); needs 2 matching reads. Games read `hands[side].grip` ('open' | 'fist' | null).
-- Hover-select: a hand that was open within the last second closing into a fist over a button picks it at once; the 1.5 s hold still works. A fist dragged onto a button does nothing.
-- Setting `fistSelect` (on by default); auto-off if a hand check averages over 20 ms for 3 s. Debug view (D) shows both crops and finger ratios. Sim: hold G = right-hand fist.
+- Each hand also gets `grab` (closed into a fist, open within the last second) and `release` (fist → open) for this frame; `input.gripOn` says hand shapes are live (setting on and tracker loaded, or sim). The grip is computed before `game.update`, so games see this frame's shape.
+- Hover-select: a hand that was open within the last second closing into a fist over a button picks it at once; the 1.5 s hold still works, but only for a hand that isn't a fist, so a fist dragged across a button does nothing.
+- Games: Air Paint paints only with a fist (see below); Playground catches a bubble on `grab` and lets go on open; Fruit Swipe slices with an open hand and smashes (burst, bigger splat, small shake) with a fist, same points.
+- Setting `fistSelect`, shown as "Fist moves" (on by default); auto-off if a hand check averages over 20 ms for 3 s. Debug view (D) shows both crops and finger ratios. Sim: hold G = right-hand fist, H = left-hand fist.
 - Laptop GPU (M5 Pro): ~3.6 ms per check.
 
 ## Air Paint
 
 `games/air-paint/air-paint.js`. Freeform painting, no score or timer.
 - Each hand is a brush with its own colour. Eight paint pots (four per side, reach out sideways): red, orange, yellow, green, blue, purple, pink, rainbow. Hold a hand on a pot 0.35 s to take its colour; a mouse click gives it to both hands.
-- Brush up: a hand hanging by your side (wrist > 1.05 body units below the shoulders and within 1 unit of the body's middle), or over a pot or button. Brush cursors replace the engine's hand glows while playing (`drawsHands` is a getter, so pause screens still get glows).
+- With hand shapes on (`input.gripOn`): brush down only while the hand is a fist (held 0.3 s through tracker drop-outs), up when open. Closing a hand on a pot picks it at once; a painting fist sliding over a pot doesn't pick it. Without hand shapes, every raised hand paints.
+- Brush up (either mode): a hand hanging by your side (wrist > 1.05 body units below the shoulders and within 1 unit of the body's middle), or over a pot or button. Brush cursors replace the engine's hand glows while playing (`drawsHands` is a getter, so pause screens still get glows).
 - Top buttons (hover-and-hold): Clear (Undo for 8 s), brush size (3), Paper / See me. Painting is kept while the arcade stays open.
 - Mouse/touch paint with the right hand's colour (off in `?sim=1`, where the mouse is the hand).

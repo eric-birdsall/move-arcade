@@ -232,7 +232,9 @@ export const fruitSwipe = {
     it.dead = true;
     if (it.kind === 'bomb') return this._bomb(it);
     const ang = Math.atan2(h.vy, h.vx);
-    this._cut(it, ang, h);
+    // Open hand = blade (clean cut in two); fist = punch (the fruit bursts). Same points either way.
+    if (h.grip === 'fist') this._smash(it, h);
+    else this._cut(it, ang, h);
     let pts = 1;
     if (it.kind === 'frost') {
       this.frozen = 4;
@@ -289,6 +291,18 @@ export const fruitSwipe = {
     }
     if (this.splats.length > 25) this.splats.shift();
     this.splats.push({ x: it.x, y: it.y, r: it.r * 1.5, color: juice, life: 3, seed: Math.random() * 100 });
+  },
+
+  _smash(it, h) {
+    const juice = it.def.juice || '#fff';
+    for (let i = 0; i < 30; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = this.H * (0.25 + Math.random() * 0.75);
+      this.drops.push({ x: it.x, y: it.y, vx: Math.cos(a) * s + h.vx * 0.08, vy: Math.sin(a) * s - this.H * 0.15 + h.vy * 0.08, r: it.r * (0.07 + Math.random() * 0.12), life: 0.5 + Math.random() * 0.5, color: juice });
+    }
+    if (this.splats.length > 25) this.splats.shift();
+    this.splats.push({ x: it.x, y: it.y, r: it.r * 2.3, color: juice, life: 3, seed: Math.random() * 100 });
+    this.shake = Math.max(this.shake, 0.15);
   },
 
   _bomb(it) {

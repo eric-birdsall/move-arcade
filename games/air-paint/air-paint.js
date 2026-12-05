@@ -1,6 +1,8 @@
 // Air Paint: freeform painting with your hands. No score, no timer, no way to fail.
 // Each hand is a brush. Touch a paint pot at the side of the screen to give that hand its colour.
-// Lower a hand to your side to lift the brush; raise it to paint again.
+// With hand shapes on (the "Fist moves" setting): make a fist to paint, open your hand to stop, and close
+// your hand into a fist on a paint pot to dip the brush in it at once.
+// Without them: every raised hand paints; lower a hand to your side to lift the brush.
 // Buttons along the top (hover-and-hold): Clear (with Undo), brush size, Paper / See me.
 // Mouse and touch paint too (with the right hand's colour), except in ?sim=1 where the mouse is the hand.
 
@@ -8,6 +10,7 @@ import { say } from '../../engine/voice.js';
 import { LM } from '../../engine/skeleton.js';
 
 const PICK_S = 0.35; // hold a hand on a paint pot this long to take its colour
+const GRIP_HOLD_S = 0.3; // keep painting this long when the hand tracker briefly loses the fist (fast moves)
 const REST_BELOW = 1.05; // wrist this many body-scale units below the shoulders…
 const REST_SIDE = 1.0; // …and within this far of the body's middle = hand resting, brush up
 const MAX_JUMP = 0.25; // a hand that moved more than this (screen heights) in one frame doesn't paint
@@ -82,8 +85,8 @@ export const airPaint = {
     this.paper ??= false;
     this.sizeIdx ??= kid ? 2 : 1;
     this.brush = {
-      left: { color: 6, hue: 300, wasDown: false, dwell: 0, pot: null },
-      right: { color: 4, hue: 200, wasDown: false, dwell: 0, pot: null },
+      left: { color: 6, hue: 300, wasDown: false, dwell: 0, pot: null, fistT: -9 },
+      right: { color: 4, hue: 200, wasDown: false, dwell: 0, pot: null, fistT: -9 },
     };
     this.sparks = [];
     this.inked = this.inked ?? 0; // how much has been painted (screen heights of stroke)
@@ -94,8 +97,19 @@ export const airPaint = {
     this.promptT = 5;
     this._buildUI();
     this._syncPots();
-    engine.ui.prompt('Paint with your hands!', { speak: false });
-    say('Paint with your hands! Touch a colour to change it.');
+    this.fistMode = null; // set on the first update; the hand tracker may still be loading
+  },
+
+  // Says how to paint. Called at the start, and again if fist painting turns on or off mid-game.
+  _intro(fist) {
+    this.promptT = 5;
+    if (fist) {
+      this.engine.ui.prompt('Make a fist to paint! Open your hand to stop.', { speak: false });
+      say('Make a fist to paint! Open your hand to stop. Squeeze a colour to change it.', { force: true });
+    } else {
+      this.engine.ui.prompt('Paint with your hands!', { speak: false });
+      say('Paint with your hands! Touch a colour to change it.', { force: true });
+    }
   },
 
   stop() {
@@ -322,10 +336,14 @@ export const airPaint = {
   },
 
   update(dt, input) {
-    const { W, H, hands, player } = input;
+    const { W, H, hands, player, t } = input;
     this.W = W;
     this.H = H;
     this.elapsed += dt;
+    if (input.gripOn !== this.fistMode) {
+      this.fistMode = input.gripOn;
+      this._intro(this.fistMode);
+    }
     this._fitCanvases(W, H);
 
     const potRects = this.pots.map((p) => ({ p, r: p.getBoundingClientRect() }));
@@ -342,12 +360,14 @@ export const airPaint = {
         overPot = potRects.find(({ r }) => inside(r, h.x, h.y, H * 0.04))?.p || null;
         overBtn = btnRects.some((r) => inside(r, h.x, h.y, 14));
       }
-      // Choosing a colour: hold the hand on a pot for a moment.
+      // Choosing a colour: close the hand into a fist on a pot (instant), or hold the hand on it for a moment.
       if (overPot !== b.pot) { b.pot = overPot; b.dwell = 0; }
       if (overPot) {
         touched.add(overPot);
         const idx = +overPot.dataset.idx;
-        if (b.color === idx) b.dwell = PICK_S;
+        if (h.grab) { b.dwell = PICK_S; this._pick(side, idx, b.color !== idx); }
+        else if (b.color === idx) b.dwell = PICK_S;
+        else if (this.fistMode && h.grip === 'fist') b.dwell = 0; // a painting fist sliding over a pot doesn't pick it
         else {
           b.dwell += dt;
           if (b.dwell >= PICK_S) this._pick(side, idx);
@@ -355,8 +375,12 @@ export const airPaint = {
         overPot.style.setProperty('--fill', Math.min(1, b.dwell / PICK_S).toFixed(3));
       }
 
+      // Brush down: a fist (held through short tracker drop-outs), or any raised hand without hand shapes.
+      if (h.grip === 'fist') b.fistT = t;
+      else if (h.grip === 'open') b.fistT = -9;
       b.resting = h.visible && this._resting(side, player);
-      const down = h.visible && !b.resting && !overPot && !overBtn;
+      const wantsPaint = this.fistMode ? t - b.fistT < GRIP_HOLD_S : !b.resting;
+      const down = h.visible && wantsPaint && !overPot && !overBtn;
       if (down) {
         const jump = Math.hypot(h.x - h.px, h.y - h.py) / H;
         if (b.wasDown && jump < MAX_JUMP) this._stroke(h.px, h.py, h.x, h.y, b);
@@ -383,7 +407,7 @@ export const airPaint = {
     // Gentle nudge if nothing has been painted after a while (e.g. hands stayed down).
     if (!this.hinted && this.elapsed > 8 && this.inked < 0.2) {
       this.hinted = true;
-      say('Lift your hand up and wave it to paint!');
+      say(this.fistMode ? 'Squeeze your hand into a fist, then move it to paint!' : 'Lift your hand up and wave it to paint!');
     }
   },
 

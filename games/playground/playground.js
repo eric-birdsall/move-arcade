@@ -1,5 +1,6 @@
 // Engine playground: exercises every engine feature. Not a real game.
-// Bubbles test swept hand hits, the labels under each hand test open hand vs fist, the corner buttons test hover-select, and the banner shows
+// Bubbles test swept hand hits; closing a hand into a fist on a bubble catches it and opening the hand lets it go;
+// the labels under each hand test open hand vs fist, the corner buttons test hover-select, and the banner shows
 // jumps, squats, poses and lean.
 
 import { segmentHitsCircle } from '../../engine/signals.js';
@@ -22,6 +23,7 @@ export const playground = {
     this.banner = null;
     this.bannerT = 0;
     this.lastPose = null;
+    this.held = { left: null, right: null };
 
     const bar = document.createElement('div');
     // Buttons at the sides: reaching out sideways is deliberate, unlike lowering a hand.
@@ -51,12 +53,33 @@ export const playground = {
       });
     }
 
+    // Catch: close a hand into a fist on a bubble to hold it; open the hand (or lose it) to let go.
+    for (const side of ['left', 'right']) {
+      const h = hands[side];
+      let b = this.held[side];
+      if (b && (!h.visible || h.grip === 'open' || b.dead)) {
+        b.held = null;
+        b = this.held[side] = null;
+      }
+      if (!b && h.grab) {
+        const near = this.bubbles.filter((q) => !q.dead && !q.held && Math.hypot(q.x - h.x, q.y - h.y) < q.r * 1.5)
+          .sort((p, q) => Math.hypot(p.x - h.x, p.y - h.y) - Math.hypot(q.x - h.x, q.y - h.y))[0];
+        if (near) {
+          near.held = side;
+          this.held[side] = near;
+          this._show('Caught!');
+          say('Caught it!', { force: true });
+        }
+      }
+      if (this.held[side]) Object.assign(this.held[side], { x: h.x, y: h.y });
+    }
+
     // Swept hits: a hand pops a bubble if its path this frame crossed it fast enough.
     const minSpeed = kidMode ? 0.15 : 0.8; // screen heights per second
     for (const h of Object.values(hands)) {
       if (!h.visible || h.speed < minSpeed) continue;
       for (const b of this.bubbles) {
-        if (!b.dead && segmentHitsCircle(h.px, h.py, h.x, h.y, b.x, b.y, b.r)) {
+        if (!b.dead && b.held !== h.side && segmentHitsCircle(h.px, h.py, h.x, h.y, b.x, b.y, b.r)) {
           b.dead = true;
           this.pops++;
           for (let i = 0; i < 14; i++) {
@@ -68,6 +91,7 @@ export const playground = {
     }
 
     for (const b of this.bubbles) {
+      if (b.held) continue;
       b.y += b.vy * dt;
       b.x += Math.sin(t * 2 + b.wob) * 20 * dt;
     }
@@ -107,6 +131,11 @@ export const playground = {
       ctx.beginPath();
       ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
       ctx.fill();
+      if (b.held) {
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = Math.max(3, b.r * 0.08);
+        ctx.stroke();
+      }
     }
     for (const p of this.bits) {
       ctx.globalAlpha = Math.max(0, p.life / 0.6);

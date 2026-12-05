@@ -4,12 +4,12 @@ Motion-controlled mini-games for the browser, played with an ordinary webcam —
 Body tracking runs on your device with [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker); the video is never recorded or sent anywhere.
 
 **Play:** open the GitHub Pages site, press Start, allow the camera, and stand where it can see you.
-Pick a game by holding your hand over it. Pause any time by holding both hands above your head.
+Pick a game by holding an open hand over it, or closing your hand into a fist over it. Pause any time by crossing your forearms in an X.
 
 Games:
-- **Fruit Swipe** — swipe the fruit with your hands; avoid the bombs. Little-kids mode: bigger, slower fruit and no bombs.
-- **Air Paint** — paint in the air with your hands; touch a paint pot to change a hand's colour. No score, no timer.
-- **Bubble Playground** — an engine test area for popping bubbles, jumps, squats and poses.
+- **Fruit Swipe** — swipe the fruit with an open hand to slice it, or punch it with a fist to smash it; avoid the bombs. Little-kids mode: bigger, slower fruit and no bombs.
+- **Air Paint** — make a fist to paint in the air, open your hand to stop; close your hand on a paint pot to change that hand's colour. No score, no timer.
+- **Bubble Playground** — an engine test area for popping and catching bubbles (close your hand on one), jumps, squats and poses.
 
 ## Run locally
 

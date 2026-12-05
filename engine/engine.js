@@ -20,7 +20,7 @@ import { SimBody } from './sim.js';
 import { GripTracker } from './grip.js';
 
 const GRACE_S = 3; // player missing: game keeps running this long before auto-pause
-const PAUSE_HOLD_S = 1; // both hands above head this long = pause
+const PAUSE_HOLD_S = 1; // forearms crossed in an X this long = pause
 const CAL_HOLD_S = 2; // hold still this long to finish the "stand in the box" check
 const RETURN_HOLD_S = 1; // after auto-pause: visible this long before the countdown
 const COUNT_STEP_S = 0.8;
@@ -107,7 +107,7 @@ export class Engine {
       this.ui.status('Open this through the local server (tools/serve.sh), not as a file.', true);
       this.ui.startBtn.disabled = true;
     }
-    if (this.simMode) this.ui.status('Simulator mode: mouse = right hand, P = pause gesture, J jump, C squat, A leave.');
+    if (this.simMode) this.ui.status('Simulator mode: mouse = right hand, P = arms X (pause), J jump, C squat, A leave.');
   }
 
   // ---------- public API ----------
@@ -213,12 +213,17 @@ export class Engine {
     if (this.sim || this.grip.ready) return;
     this.grip.load()?.catch((err) => {
       console.error(err);
-      this.ui.toast("Fist select couldn't start; holding a hand on a button still works.");
+      this.ui.toast("Fist moves couldn't start; holding an open hand on a button still works.");
     });
   }
 
-  // Sets hands[side].grip ('open' | 'fist' | null) and returns hover points with `grab` =
-  // the hand just closed into a fist (it was open within the last second).
+  // Hand shapes are in use: the setting is on and the hand tracker is running (always, in sim).
+  get gripOn() {
+    return !!settings.fistSelect && (!!this.sim || this.grip.ready);
+  }
+
+  // Sets on each hand: grip ('open' | 'fist' | null), grab (just closed into a fist after being open
+  // within the last second) and release (just opened from a fist). Returns hover points.
   _updateGrip(t, newSample, p) {
     const on = settings.fistSelect;
     if (on && newSample && !this.sim && this.grip.ready) this.grip.update(this.video, p, this.view);
@@ -227,12 +232,13 @@ export class Engine {
       const h = this.signals.hands[side];
       const g = this._grip[side];
       let state = null;
-      if (on) state = this.sim ? (side === 'right' && this.sim.grab ? 'fist' : 'open') : this.grip.state(side);
+      if (on) state = this.sim ? (this.sim.fist[side] ? 'fist' : 'open') : this.grip.state(side);
       h.grip = h.visible ? state : null;
       if (h.grip === 'open') g.openAt = t;
-      const grab = h.grip === 'fist' && g.prev !== 'fist' && t - g.openAt < 1;
+      h.grab = h.grip === 'fist' && g.prev !== 'fist' && t - g.openAt < 1;
+      h.release = h.grip === 'open' && g.prev === 'fist';
       g.prev = h.grip;
-      if (h.visible) pts.push({ x: h.x, y: h.y, grab });
+      if (h.visible) pts.push({ x: h.x, y: h.y, grab: h.grab, fist: h.grip === 'fist' });
     }
     return pts;
   }
@@ -295,7 +301,7 @@ export class Engine {
         if (!present) {
           this._go('grace');
           this.ui.prompt('Come back!');
-        } else if (this.signals.handsAboveHead >= PAUSE_HOLD_S) {
+        } else if (this.signals.armsCrossed >= PAUSE_HOLD_S) {
           this.pause('menu');
         }
         break;
@@ -346,7 +352,7 @@ export class Engine {
         useHips: m.hipsOk,
         refY: m.hipsOk ? m.hipMid.y : m.shoulderMid.y,
       };
-      this.view.setScale(m.scale);
+      this.view.lock(m);
       this.signals.calibrate(this.cal);
       this.ui.prompt(null);
       say('Great!', { force: true });
@@ -386,6 +392,7 @@ export class Engine {
     });
     this.signals.update(p, this.view, t, dt, !!res);
     this._updateState(t, dt, p);
+    const hoverPts = this._updateGrip(t, !!res, p);
 
     this.input = {
       t, dt, W: this.W, H: this.H,
@@ -394,6 +401,7 @@ export class Engine {
       player: p,
       view: this.view,
       kidMode: settings.kidMode,
+      gripOn: this.gripOn,
       events: this.signals.events,
       state: this.state,
     };
@@ -403,7 +411,7 @@ export class Engine {
 
     this._render();
 
-    this.hover.update(this._updateGrip(t, !!res, p), dt);
+    this.hover.update(hoverPts, dt);
     this._updateStats(now, t, dt);
   }
 
@@ -427,11 +435,11 @@ export class Engine {
       setSetting('model', 'lite');
       this.ui.toast('Switched to fast tracking for this computer.');
     }
-    // Fist select is a nice-to-have: switch it off rather than slow the game down.
+    // Fist moves are a nice-to-have: switch it off rather than slow the game down.
     s.gripSlowFor = settings.fistSelect && this.grip.ms > 20 ? (s.gripSlowFor || 0) + secs : 0;
     if (s.gripSlowFor > 3) {
       setSetting('fistSelect', false);
-      this.ui.toast('Fist select was too slow on this computer, so it is off. Holding a hand on a button still works.', 6000);
+      this.ui.toast('Fist moves were too slow on this computer, so they are off. Holding a hand on a button still works.', 6000);
     }
     // Cameras drop their frame rate in dim rooms.
     s.darkFor = this.state !== 'boot' && s.camFps > 0 && s.camFps < 20 ? s.darkFor + secs : 0;
@@ -647,8 +655,8 @@ export class Engine {
       `jumps ${sig.counts.jump}  squats ${sig.counts.squat}  ${sig.jumping ? 'JUMPING' : sig.squatting ? 'SQUATTING' : ''}`,
       `hands      L ${hand(sig.hands.left)}   R ${hand(sig.hands.right)}`,
       `pose       ${pose}`,
-      `pause hold ${sig.handsAboveHead.toFixed(1)} s`,
-      `hands      L ${sig.hands.left.grip ?? '–'}   R ${sig.hands.right.grip ?? '–'}   ${!settings.fistSelect ? '(fist select off)' : this.sim ? '(sim: hold G)' : this.grip.ready ? `${this.grip.ms.toFixed(1)} ms` : this.grip.failed ? 'failed' : 'loading…'}`,
+      `pause X    ${sig.armsCrossed.toFixed(1)} s`,
+      `hands      L ${sig.hands.left.grip ?? '–'}   R ${sig.hands.right.grip ?? '–'}   ${!settings.fistSelect ? '(fist moves off)' : this.sim ? '(sim: hold G / H)' : this.grip.ready ? `${this.grip.ms.toFixed(1)} ms` : this.grip.failed ? 'failed' : 'loading…'}`,
     ].join('\n');
   }
 

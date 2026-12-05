@@ -12,6 +12,9 @@ const HAND_TAU = 0.03; // display smoothing between 30 fps camera samples
 const JUMP_UP = 0.3, JUMP_DOWN = 0.12;
 const SQUAT_DOWN = -0.4, SQUAT_UP = -0.18;
 
+// Pause X: each wrist this far (body units) above its elbow; brief tracking dropouts are forgiven.
+const X_RISE = 0.15, X_DROPOUT_S = 0.25;
+
 export class HandState {
   constructor(side) {
     this.side = side;
@@ -35,7 +38,8 @@ export class Signals {
     this.counts = { jump: 0, squat: 0 };
     this.poses = {}; // name -> { score, matched }
     this.bestPose = null;
-    this.handsAboveHead = 0; // seconds both hands have been above the head
+    this.armsCrossed = 0; // seconds the forearms have been crossed in an X (pause gesture)
+    this._xMiss = 0;
     this.events = []; // this frame's events: 'jump' | 'land' | 'squat' | 'stand'
     this.cal = null;
     this.baselineY = null;
@@ -53,7 +57,7 @@ export class Signals {
     const lm = player?.present ? player.lm : null;
     this._updateHands(lm, view, t, dt, newSample);
     if (!lm) {
-      this.handsAboveHead = 0;
+      this.armsCrossed = 0;
       return;
     }
     const m = player.metrics;
@@ -69,10 +73,28 @@ export class Signals {
       }
       this.bestPose = best;
     }
-    // Reserved pause gesture: both wrists clearly above the nose.
-    const nose = lm[LM.nose], lw = lm[LM.leftWrist], rw = lm[LM.rightWrist];
-    const above = (w) => w.v > 0.5 && w.y < nose.y - 0.25 * scale;
-    this.handsAboveHead = nose.v > 0.3 && above(lw) && above(rw) ? this.handsAboveHead + dt : 0;
+    // Reserved pause gesture: forearms crossed in an X in front of the body.
+    // The wrists have swapped sides (each past the other, relative to the shoulders) while the
+    // elbows have not, and both forearms point upwards, so the two forearms cross.
+    // Folded arms (forearms flat) and arms hanging down don't count.
+    if (this._crossed(lm, scale)) {
+      this.armsCrossed += dt;
+      this._xMiss = 0;
+    } else if ((this._xMiss += dt) > X_DROPOUT_S) {
+      this.armsCrossed = 0;
+    }
+  }
+
+  _crossed(lm, scale) {
+    const ls = lm[LM.leftShoulder], rs = lm[LM.rightShoulder];
+    const le = lm[LM.leftElbow], re = lm[LM.rightElbow];
+    const lw = lm[LM.leftWrist], rw = lm[LM.rightWrist];
+    if ([le, re, lw, rw].some((p) => p.v < 0.5)) return false;
+    const dir = Math.sign(ls.x - rs.x); // which way "left" is in this frame
+    const elbowsApart = (le.x - re.x) * dir > 0;
+    const wristsSwapped = (lw.x - rw.x) * dir < -0.05 * scale;
+    const up = (w, e) => w.y < e.y - X_RISE * scale;
+    return elbowsApart && wristsSwapped && up(lw, le) && up(rw, re);
   }
 
   _updateHands(lm, view, t, dt, newSample) {

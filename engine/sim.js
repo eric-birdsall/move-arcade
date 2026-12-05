@@ -1,7 +1,7 @@
 // Mouse-driven fake body, for developing without a camera (open any page with ?sim=1).
-// Mouse = right hand.  Hold L = left hand up too.  P = both hands up (pause gesture).
+// Mouse = right hand.  Hold L = left hand up too.  P = cross forearms in an X (pause gesture).
 // J = jump.  C (hold) = squat.  ←/→ = step sideways.  , / . = lean.  A = leave / come back.
-// [ / ] = step closer / further away.  G (hold) = right hand makes a fist.
+// [ / ] = step closer / further away.  G (hold) = right hand makes a fist.  H (hold) = left hand makes a fist.
 
 const VW = 1280, VH = 720;
 
@@ -17,7 +17,8 @@ export class SimBody {
     this.jumpT = -1;
     this.squat = false;
     this.leftUp = false;
-    this.bothUp = false;
+    this.fist = { left: false, right: false };
+    this.armsX = false;
     this.mouse = null; // screen px
     this.serial = 0;
     addEventListener('mousemove', (e) => { this.mouse = { x: e.clientX, y: e.clientY }; });
@@ -29,9 +30,10 @@ export class SimBody {
     if (e.target.closest?.('input, select, textarea')) return;
     const k = e.key.toLowerCase();
     if (k === 'l') this.leftUp = down;
-    if (k === 'p') this.bothUp = down;
+    if (k === 'p') this.armsX = down;
     if (k === 'c') this.squat = down;
-    if (k === 'g') this.grab = down;
+    if (k === 'g') this.fist.right = down;
+    if (k === 'h') this.fist.left = down;
     if (!down) return;
     if (k === 'j') this.jumpT = performance.now() / 1000;
     if (k === 'a') this.absent = !this.absent;
@@ -85,12 +87,24 @@ export class SimBody {
     const up = (S) => ({ x: S.x, y: S.y - s * 2 });
     const down = (S, side) => ({ x: S.x + side * s * 0.15, y: S.y + s * 2 });
     let rightHand;
-    if (this.bothUp) rightHand = up(P[12]);
-    else if (this.mouse && this.engine.view.box) rightHand = this.engine.view.toFrame(this.mouse);
+    if (this.mouse && this.engine.view.box) rightHand = this.engine.view.toFrame(this.mouse);
     else rightHand = down(P[12], 1);
-    const leftHand = this.bothUp || this.leftUp ? up(P[11]) : down(P[11], -1);
+    const leftHand = this.leftUp ? up(P[11]) : down(P[11], -1);
     arm(11, 13, 15, 17, 19, 21, leftHand);
     arm(12, 14, 16, 18, 20, 22, rightHand);
+    if (this.armsX) {
+      // Forearms crossed in an X in front of the chest: elbows low at the sides, wrists past each other.
+      const mid = (P[11].x + P[12].x) / 2;
+      const side = Math.sign(P[12].x - P[11].x); // +1: right shoulder is to the right in this frame
+      for (const [el, wr, pk, ix, th, sd] of [[13, 15, 17, 19, 21, -1], [14, 16, 18, 20, 22, 1]]) {
+        put(el, mid + sd * side * s * 0.4, sy + s * 0.7);
+        const wx = mid - sd * side * s * 0.35, wy = sy - s * 0.1;
+        put(wr, wx, wy);
+        put(pk, wx - sd * side * s * 0.1, wy - s * 0.15);
+        put(ix, wx - sd * side * s * 0.05, wy - s * 0.18);
+        put(th, wx, wy - s * 0.12);
+      }
+    }
 
     const landmarks = [];
     for (let i = 0; i < 33; i++) {

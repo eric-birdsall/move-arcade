@@ -1,8 +1,7 @@
-// The play space: a screen-shaped box in the camera frame that follows the player and is sized
-// to their reach. The camera feed is drawn cropped to this box and hands are mapped through it,
-// so your on-screen hand glow sits exactly on your real hand at any distance.
-
-import { approach } from './filters.js';
+// The play space: a screen-shaped box in the camera frame, placed and sized once when the player
+// checks their spot (calibration), then held still: it does not follow the player around, so the
+// background never pans or zooms during play. The camera feed is drawn cropped to this box and
+// hands are mapped through it, so your on-screen hand glow sits exactly on your real hand.
 
 // Box height in units of body scale (≈ shoulder width). Arms-out reaches the sides,
 // hands straight up reach near the top, hands resting low drop below the bottom.
@@ -12,7 +11,8 @@ const BOX_RAISE = 0.2; // centre the box a little above the shoulders
 export class PlaySpace {
   constructor() {
     this.box = null; // {x, y, w, h} in mirrored frame px
-    this.scale = null; // smoothed body scale
+    this.scale = null; // body scale at calibration
+    this.anchor = null; // shoulder midpoint at calibration (frame px)
     this.vw = 1280;
     this.vh = 720;
     this.W = 1;
@@ -28,43 +28,31 @@ export class PlaySpace {
     return { x: (this.vw - w) / 2, y: (this.vh - h) / 2, w, h };
   }
 
-  setScale(scale) {
-    this.scale = scale;
+  // Fix the box around where the player stood when calibrated. Called once per spot check.
+  lock(metrics) {
+    this.scale = metrics.scale;
+    this.anchor = { ...metrics.shoulderMid };
   }
 
-  update({ player, vw, vh, W, H, dt, full, reach = 1, maxZoom = 3 }) {
+  // No live tracking: the box depends only on the calibration lock and settings, never on where
+  // the player is this frame. It snaps (no animated pan/zoom).
+  update({ vw, vh, W, H, full, reach = 1, maxZoom = 3 }) {
     this.vw = vw; this.vh = vh; this.W = W; this.H = H; this.full = full;
-    let target;
-    const m = player?.present ? player.metrics : null;
-    if (full || !this.scale) {
-      target = this.fullBox();
-    } else if (m) {
-      // Body scale adapts slowly (e.g. the player steps closer or further back).
-      this.scale = approach(this.scale, m.scale, dt, 1.5);
-      const fb = this.fullBox();
-      let h = BOX_HEIGHT * this.scale * reach;
-      h = Math.min(Math.max(h, fb.h / maxZoom), fb.h);
-      const w = h * (W / H);
-      const cx = m.shoulderMid.x;
-      const cy = m.shoulderMid.y - BOX_RAISE * this.scale;
-      target = {
-        x: Math.min(Math.max(cx - w / 2, 0), vw - w),
-        y: Math.min(Math.max(cy - h / 2, 0), vh - h),
-        w, h,
-      };
-    } else {
-      target = this.box || this.fullBox();
+    if (full || !this.scale || !this.anchor) {
+      this.box = this.fullBox();
+      return;
     }
-
-    if (!this.box) {
-      this.box = { ...target };
-    } else {
-      // Size changes gently; position follows a bit faster.
-      this.box.w = approach(this.box.w, target.w, dt, 0.8);
-      this.box.h = approach(this.box.h, target.h, dt, 0.8);
-      this.box.x = approach(this.box.x, target.x, dt, 0.35);
-      this.box.y = approach(this.box.y, target.y, dt, 0.35);
-    }
+    const fb = this.fullBox();
+    let h = BOX_HEIGHT * this.scale * reach;
+    h = Math.min(Math.max(h, fb.h / maxZoom), fb.h);
+    const w = h * (W / H);
+    const cx = this.anchor.x;
+    const cy = this.anchor.y - BOX_RAISE * this.scale;
+    this.box = {
+      x: Math.min(Math.max(cx - w / 2, 0), vw - w),
+      y: Math.min(Math.max(cy - h / 2, 0), vh - h),
+      w, h,
+    };
   }
 
   get zoom() {

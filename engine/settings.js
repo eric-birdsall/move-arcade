@@ -10,7 +10,7 @@ export const DEFAULTS = {
   model: 'full', // full | lite
   voice: true,
   debug: false,
-  fistSelect: true, // hand tracker: make a fist over a button to pick it at once
+  fistSelect: true, // hand tracker: open hand vs fist (fist picks buttons, paints, grabs, smashes)
   deviceId: '',
 };
 

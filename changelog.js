@@ -3,6 +3,35 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-05T14:52:46-07:00',
+    title: 'Open hand or fist: it matters now',
+    items: [
+      'Air Paint: make a fist to paint and open your hand to stop. Close your hand on a paint pot to dip your brush in it.',
+      'Bubble Playground: close your hand on a bubble to catch it, and open it to let the bubble go.',
+      'Fruit Swipe: swipe with an open hand to slice fruit in two, or punch with a fist to smash it.',
+      'Buttons: hold an open hand on a button, or close your hand over it. A fist moving across a button no longer picks it by accident.',
+      'The setting is now called "Fist moves". With it off, everything works the old way.',
+    ],
+  },
+  {
+    time: '2026-12-05T14:45:39-07:00',
+    title: 'The picture stays still',
+    items: [
+      'The camera picture no longer follows you around or zooms in and out while you play.',
+      'It is framed once, when you check your spot, and then stays exactly the same.',
+      'If you move to a new place, use "Check my spot" to frame it again.',
+    ],
+  },
+  {
+    time: '2026-12-05T14:42:00-07:00',
+    title: 'New pause move: cross your arms',
+    items: [
+      'To pause a game, cross your forearms in an X in front of you and hold it for a second.',
+      'Putting both hands up no longer pauses, so games can use hands-up moves.',
+      'Esc still pauses too.',
+    ],
+  },
+  {
     time: '2026-12-05T14:40:22-07:00',
     title: 'Make a fist to pick a button',
     items: [

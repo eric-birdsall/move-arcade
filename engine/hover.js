@@ -1,6 +1,7 @@
 // Hover-and-hold buttons: hold either hand over any visible [data-hover] element to select it.
 // The element gets a `--dwell` CSS variable (0..1) to draw progress, and `.ma-hover` while hovered.
-// Making a fist over a button selects it straight away (when the hand tracker is on).
+// Closing an open hand into a fist over a button selects it straight away (when the hand tracker is on).
+// A hand that is already a fist doesn't dwell, so painting or swiping with a fist never picks a button by accident.
 // Mouse clicks and taps still work normally because these are ordinary buttons.
 
 const PAD = 14; // forgiving hit area around buttons (px)
@@ -33,9 +34,10 @@ export class HoverSelect {
     return null;
   }
 
-  // points: visible hands in CSS px: { x, y, grab } — grab = the hand just closed into a fist.
+  // points: visible hands in CSS px: { x, y, grab, fist } — grab = the hand just closed into a fist.
   update(points, dt) {
     this.cooldown = Math.max(0, this.cooldown - dt);
+    points = points.filter((p) => p.grab || !p.fist);
     const hit = points.length ? this._hit(points) : null;
     const el = hit?.el || null;
     // A fist closing over a button: select now, no waiting.
