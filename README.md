@@ -9,6 +9,7 @@ Pick a game by holding an open hand over it, or closing your hand into a fist ov
 Games:
 - **Fruit Swipe** — swipe the fruit with an open hand to slice it, or punch it with a fist to smash it; avoid the bombs. Little-kids mode: bigger, slower fruit and no bombs.
 - **Air Paint** — make a fist to paint in the air, open your hand to stop; close your hand on a paint pot to change that hand's colour. No score, no timer.
+- **Jungle Run** — a hurdles-style race against a frog: the monkey runs by itself, and you jump for real to jump the logs, hurdles, rocks, mud and crocodile. No-fail; little-kids mode waits for your jump before each obstacle.
 - **Bubble Playground** — an engine test area for popping and catching bubbles (close your hand on one), jumps, squats and poses.
 
 ## Run locally

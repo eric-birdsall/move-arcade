@@ -3,6 +3,17 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-05T15:25:15-07:00',
+    title: 'New game: Jungle Run',
+    items: [
+      'Race the frog through the jungle. The monkey runs by itself: jump up for real to make it jump.',
+      'Jump over logs, bamboo hurdles, rocks, mud and a sleepy crocodile, and catch bananas in the air.',
+      'Bumping into something is fine: it falls over and you keep running.',
+      'Little kids: the race waits before each log until you jump.',
+      'Space, the up arrow or a tap also jump.',
+    ],
+  },
+  {
     time: '2026-12-05T14:52:46-07:00',
     title: 'Open hand or fist: it matters now',
     items: [

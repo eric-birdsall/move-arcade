@@ -19,6 +19,13 @@ export const GAMES = [
     load: () => import('./air-paint/air-paint.js').then((m) => m.airPaint),
   },
   {
+    id: 'jungle-run',
+    title: 'Jungle Run',
+    thumb: 'games/jungle-run/thumb.jpg',
+    say: 'Jungle Run',
+    load: () => import('./jungle-run/jungle-run.js').then((m) => m.jungleRun),
+  },
+  {
     id: 'playground',
     title: 'Bubble Playground',
     thumb: 'games/playground/thumb.jpg',

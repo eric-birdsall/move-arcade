@@ -112,3 +112,12 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - Brush up (either mode): a hand hanging by your side (wrist > 1.05 body units below the shoulders and within 1 unit of the body's middle), or over a pot or button. Brush cursors replace the engine's hand glows while playing (`drawsHands` is a getter, so pause screens still get glows).
 - Top buttons (hover-and-hold): Clear (Undo for 8 s), brush size (3), Paper / See me. Painting is kept while the arcade stays open.
 - Mouse/touch paint with the right hand's colour (off in `?sim=1`, where the mouse is the hand).
+
+## Jungle Run
+
+`games/jungle-run/jungle-run.js`. A side-scrolling race against a frog, drawn in code (monkey, frog, jungle parallax, obstacles).
+- **Control:** the monkey runs by itself; a body jump (`signals` 'jump' event) makes it jump. Space / up arrow / a tap also jump (in `?sim=1` use J or Space).
+- **Obstacles:** race 1 logs + bamboo hurdles; race 2 adds rocks and mud; race 3+ adds a sleeping crocodile. Each won race adds two obstacles and speed (level kept in `moveArcade.jungleRun.level`).
+- **No-fail:** bumping an obstacle knocks it over and slows the monkey for a moment; mud only slows. The frog runs a bit slower than a clean run and is kept within reach, so it only wins after several trips near the end. Results: gold or silver medal + banana count; Next race / Race again, Main menu.
+- **Helper:** before an obstacle the race slows, then stops, with a bouncing JUMP! until you jump. Every obstacle in little-kids mode (which is also 15% slower); the first three of race 1 otherwise. Gaps are wider than a tap game so a real jump has time to land.
+- Bananas follow the arc of a well-timed jump. A small mirrored self view sits bottom right (hidden when the camera picture is off). Engine hand glows are hidden while racing.
