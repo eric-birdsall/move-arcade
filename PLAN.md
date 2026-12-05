@@ -79,7 +79,7 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 
 ## Main menu (pulled forward from milestone 5)
 
-`index.html` → Start → spot check → **main menu**: one big hover card per game, a Little-kids switch, and Settings. The camera stays on between games.
+`index.html` → Start → spot check → **main menu**: one big hover card per game (with a screenshot) and a big Settings button. Little-kids mode lives in Settings. Hand glows draw on a top canvas, above menus and buttons. The camera stays on between games.
 - Game list: `games/index.js` (`id, title, icon, say, load()`); adding a game = new folder + one entry.
 - Engine: `new Engine({ games })` adds a `menu` state, `selectGame(id)`, `toMenu()`; games may add `stop()`. The pause menu and the Fruit Swipe end screen have a Main menu button.
 

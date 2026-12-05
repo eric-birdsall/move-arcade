@@ -55,6 +55,11 @@ export class Engine {
     this.ctx = this.canvas.getContext('2d');
 
     this.ui = buildUI(root, { title, games });
+    // Hand glows get their own canvas on top of everything, so they show over menus and buttons.
+    this.handCanvas = document.createElement('canvas');
+    this.handCanvas.className = 'ma-canvas ma-hands';
+    root.append(this.handCanvas);
+    this.hctx = this.handCanvas.getContext('2d');
     this.tracker = new PoseTracker();
     this.playerManager = new PlayerManager({ maxPlayers: 1 });
     this.view = new PlaySpace();
@@ -398,9 +403,11 @@ export class Engine {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.W = innerWidth;
     this.H = innerHeight;
-    this.canvas.width = Math.round(this.W * dpr);
-    this.canvas.height = Math.round(this.H * dpr);
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const [c, x] of [[this.canvas, this.ctx], [this.handCanvas, this.hctx]]) {
+      c.width = Math.round(this.W * dpr);
+      c.height = Math.round(this.H * dpr);
+      x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
   }
 
   _render() {
@@ -418,7 +425,8 @@ export class Engine {
     if (this.game && this.started) this.game.render?.(ctx, this.input);
     if (settings.debug || this.sim) this._drawSkeleton();
     if (this.state === 'calibrating') this._drawCalibration();
-    if (!this.game?.drawsHands) this.drawHands(ctx);
+    this.hctx.clearRect(0, 0, W, H);
+    if (!this.game?.drawsHands) this.drawHands(this.hctx);
     if (settings.debug) this._drawMinimap();
     this.ui.debug(settings.debug ? this._debugText() : null);
   }

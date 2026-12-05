@@ -33,19 +33,18 @@ export function buildUI(root, { title, games = null }) {
         <button class="ma-btn${games ? '' : ' ma-hidden'}" data-hover data-say="Main menu" id="ma-home"><span class="ma-icon">🏠</span><span>Main menu</span></button>
       </div>
     </div>`);
-  // Main menu: one big card per game, plus the little-kid switch and grown-ups settings.
+  // Main menu: one big card per game (with a screenshot), plus a big Settings button.
   const menu = h('div', { class: 'ma-hub ma-hidden' }, `
     <div class="ma-hub-inner">
       <h1>${title}</h1>
       <div class="ma-hub-games">
         ${(games || []).map((g) => `
           <button class="ma-btn ma-game-card" data-hover data-say="${g.say || g.title}" data-game="${g.id}">
-            <span class="ma-game-icon">${g.icon}</span><span>${g.title}</span>
+            ${g.thumb ? `<img class="ma-game-thumb" src="${g.thumb}" alt="">` : `<span class="ma-game-icon">${g.icon}</span>`}<span>${g.title}</span>
           </button>`).join('')}
       </div>
       <div class="ma-hub-row">
-        <button class="ma-btn ma-kid-toggle" data-hover data-kid><span class="ma-icon">🧸</span><span data-kid-label></span></button>
-        <button class="ma-btn ma-small" data-settings><span class="ma-icon">⚙</span><span>Settings</span></button>
+        <button class="ma-btn" data-hover data-say="Settings" data-settings><span class="ma-icon">⚙</span><span>Settings</span></button>
       </div>
     </div>`);
   const toast = h('div', { class: 'ma-toast ma-hidden' });
@@ -101,18 +100,8 @@ export function buildUI(root, { title, games = null }) {
     });
   }
   gear.addEventListener('click', () => panel.classList.toggle('ma-hidden'));
-  menu.querySelector('[data-settings]').addEventListener('click', () => panel.classList.toggle('ma-hidden'));
-  const kidBtn = menu.querySelector('[data-kid]');
-  const syncKid = () => {
-    kidBtn.querySelector('[data-kid-label]').textContent = settings.kidMode ? 'Little kids: on' : 'Little kids: off';
-    kidBtn.dataset.say = settings.kidMode ? 'Little kids mode is on' : 'Little kids mode is off';
-    kidBtn.classList.toggle('ma-on', !!settings.kidMode);
-  };
-  syncKid();
-  kidBtn.addEventListener('click', () => {
-    setSetting('kidMode', !settings.kidMode);
-    say(settings.kidMode ? 'Little kids mode is on' : 'Little kids mode is off', { force: true });
-  });
+  // Opens only (never toggles), so a hand resting on the button can't flick the panel shut again.
+  menu.querySelector('[data-settings]').addEventListener('click', () => panel.classList.remove('ma-hidden'));
 
   let promptText = '';
   prompt.addEventListener('click', () => say(promptText, { force: true }));
@@ -161,7 +150,6 @@ export function buildUI(root, { title, games = null }) {
     },
     // Keep every control in step when a setting changes from somewhere else.
     syncSettings() {
-      syncKid();
       for (const el of panel.querySelectorAll('[data-key]')) {
         const v = settings[el.dataset.key];
         if (el.type === 'checkbox') el.checked = !!v;
