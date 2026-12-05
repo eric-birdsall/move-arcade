@@ -3,6 +3,17 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-05T16:44:56-07:00',
+    title: 'New game: Shape Gate',
+    items: [
+      'Walls roll toward you with a body-shaped hole in them. Make the same shape and you pass right through.',
+      'Shapes: a T, reach up tall, a big star, strong arms, squat low, jump through, a flamingo on one leg, and more.',
+      'The shape in the hole lights up green, part by part, as your body matches it.',
+      'Little kids: eight easy shapes, and each wall waits until you make the shape.',
+      'Grown-ups: fifteen walls that get faster. Miss one and it just bumps you gently: boing!',
+    ],
+  },
+  {
     time: '2026-12-05T16:31:41-07:00',
     title: 'New game: Toy Tidy-Up',
     items: [

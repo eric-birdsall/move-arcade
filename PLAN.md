@@ -130,3 +130,12 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **Little kids:** 10 toys, no clock, bigger toys; toys alternate sides; holding a toy over the right box drops it in even with a fist. Ends with three stars.
 - **Normal:** 75 s, count the toys; after 25 s two toys are out at once (one per side, one per hand). Stars at 10 / 16; top score saved with `saveResult('tidy-up', …)`.
 - Mouse / touch: drag a toy into its box (no walking needed). In `?sim=1`, step with ← / →.
+
+## Shape Gate
+
+`games/shape-gate/shape-gate.js`. Walls with a body-shaped hole come toward the player (perspective scale about the player's position); make the shape to pass through. Exercise: holding poses, squats, one-leg balance, jumps, side leans.
+- **Shapes** (`SHAPES`): T, reach up tall, star (feet wide), strong arms, squat with arms out, jump through, flamingo (one knee up), Y, one up / one out, side lean, star jump, squat with arms up. The first seven are the little-kids set. One-sided shapes (`mirror`) count on either side.
+- **Matching:** arm directions with `limbAngle` (tolerance 32°, kids 42°), feet apart = ankles > 1.45 shoulder widths, knee up = knee near hip height and well above the other knee, squat = `signals.squatting`, lean = `signals.lean`, jump = a 'jump' event in the last 0.8 s. Leg checks are skipped when the camera can't see the legs. Hold the shape 0.3 s once the wall is close.
+- **Drawing:** the hole and the guide figure inside it are sized to fit the screen feet included (the camera framing puts the hips near the bottom edge), lined up with where the player stands. Guide limbs turn green when matched and yellow when not; the part still wrong is spoken as a hint.
+- **No-fail:** little kids: the wall stops at the gate and waits (repeating the shape every 6 s). Normal: it waits 1.4 s, then bumps ("boing") and rolls on with no point. 15 gates, walls speed up from 5 s to 3.2 s; stars at 8 / 12; best score saved.
+- `?sim=1`: hold M to pretend the body matches (the sim body can only raise its arms, squat, jump and lean). Space jumps when not in sim.

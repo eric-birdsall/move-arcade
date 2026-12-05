@@ -33,6 +33,13 @@ export const GAMES = [
     load: () => import('./tidy-up/tidy-up.js').then((m) => m.tidyUp),
   },
   {
+    id: 'shape-gate',
+    title: 'Shape Gate',
+    thumb: 'games/shape-gate/thumb.jpg',
+    say: 'Shape gate',
+    load: () => import('./shape-gate/shape-gate.js').then((m) => m.shapeGate),
+  },
+  {
     id: 'playground',
     title: 'Bubble Playground',
     thumb: 'games/playground/thumb.jpg',
