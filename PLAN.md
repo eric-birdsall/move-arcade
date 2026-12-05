@@ -21,6 +21,7 @@ plus a set of small mini-games. First game: **Fruit Swipe** (an original slicing
 | Body signals | All in v1: hands (position + velocity), lean, jump/squat (hip height vs standing baseline), pose matcher (joint angles + tolerance). Finger tracking (Hand Landmarker) is an optional add-on games can request. |
 | Audio | Synthesized Web Audio SFX. Voice = pre-generated Kokoro clips (`af_heart` / `am_puck`, chosen in Settings) per repo CLAUDE.md; engine owns `say()`; each game contributes phrases to one shared generator; `speechSynthesis` fallback. |
 | Kid rules | No child names in lines; every prompt spoken and replayable; big targets; no-fail feedback. |
+| Look | No emojis anywhere in the UI: text buttons, art drawn in code (`games/fruit-swipe/animals.js`, `art.js`), real screenshots. |
 
 ## Fruit Swipe
 

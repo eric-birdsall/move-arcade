@@ -27,8 +27,8 @@ export const playground = {
     // Buttons at the sides: reaching out sideways is deliberate, unlike lowering a hand.
     bar.style.cssText = 'position:fixed;left:0;right:0;top:45vh;display:flex;justify-content:space-between;padding:0 2vw;pointer-events:none';
     bar.innerHTML = `
-      <button class="ma-btn" data-hover data-say="Change colour" style="pointer-events:auto"><span class="ma-icon">🎨</span><span>Colour</span></button>
-      <button class="ma-btn" data-hover data-say="Check my spot" style="pointer-events:auto"><span class="ma-icon">🧍</span><span>My spot</span></button>`;
+      <button class="ma-btn" data-hover data-say="Change colour" style="pointer-events:auto"><span>Colour</span></button>
+      <button class="ma-btn" data-hover data-say="Check my spot" style="pointer-events:auto"><span>My spot</span></button>`;
     const [colourBtn, spotBtn] = bar.querySelectorAll('button');
     colourBtn.addEventListener('click', () => { this.tint = (this.tint + 1) % TINTS.length; });
     spotBtn.addEventListener('click', () => engine.recalibrate());
@@ -122,7 +122,18 @@ export const playground = {
     ctx.font = `700 ${H / 14}px ui-rounded, system-ui, sans-serif`;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';
-    ctx.fillText(`🫧 ${this.pops}`, W - 80, 20);
+    ctx.fillText(String(this.pops), W - 80, 20);
+    // Little drawn bubble next to the count
+    const br = H / 40, bx = W - 80 - ctx.measureText(String(this.pops)).width - br * 1.8, by = 20 + H / 28;
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = Math.max(2, br * 0.18);
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.arc(bx - br * 0.35, by - br * 0.35, br * 0.22, 0, Math.PI * 2);
+    ctx.fill();
 
     // Lean meter
     const mw = W * 0.3, mx = (W - mw) / 2, my = H * 0.86;

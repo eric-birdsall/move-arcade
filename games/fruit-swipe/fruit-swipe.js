@@ -6,11 +6,16 @@ import { segmentHitsCircle } from '../../engine/signals.js';
 import { say } from '../../engine/voice.js';
 import { topScores, qualifies, saveResult } from '../../engine/storage.js';
 import { FRUITS, SPECIALS, drawFruit, drawHalf, drawBomb } from './art.js';
+import { ANIMALS, ANIMAL_NAMES, animalId, animalImage } from './animals.js';
 
 const ID = 'fruit-swipe';
 const ROUND_S = 60;
 const COMBO_GAP_S = 0.3; // slices closer together than this chain into a combo
-const ICONS = ['🦊', '🐼', '🐸', '🦁', '🐙', '🦄'];
+const HUD_FRUIT = FRUITS.find((f) => f.id === 'melon');
+const STAR_PATH = Array.from({ length: 10 }, (_, i) => {
+  const ang = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 0.42 : 0.95;
+  return `${i ? 'L' : 'M'}${(Math.cos(ang) * r).toFixed(3)} ${(Math.sin(ang) * r).toFixed(3)}`;
+}).join(' ') + 'Z';
 
 const MODES = {
   normal: { minSpeed: 0.9, gravity: 1.5, sizeK: 0.062, bombs: true, specials: true, gap: [1.7, 0.85], wave: [1.6, 4.6], stars: [25, 50] },
@@ -25,11 +30,15 @@ const STYLE = `
 .fs-results h2 { font-size: 52px; margin: 0; }
 .fs-score { font-size: 120px; font-weight: 800; line-height: 1; margin: 8px 0 0; text-shadow: 0 0 30px #3ee6ff; }
 .fs-stars { font-size: 64px; letter-spacing: 8px; margin: 4px 0; }
-.fs-stars .off { opacity: .2; }
+.fs-stars { display: flex; justify-content: center; gap: 14px; }
+.fs-stars svg { width: 72px; height: 72px; fill: #ffd34d; filter: drop-shadow(0 0 10px #ffb80080); }
+.fs-stars .off { opacity: .2; filter: none; }
 .fs-sub { font-size: 26px; color: var(--ma-muted); margin-bottom: 20px; }
 .fs-sub.best { color: var(--ma-warn); font-weight: 700; }
 .fs-icons { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin: 12px 0 24px; }
-.fs-icons .ma-btn { min-width: 130px; min-height: 130px; padding: 0; font-size: 72px; }
+.fs-icons .ma-btn { min-width: 130px; min-height: 130px; padding: 0; }
+.fs-icons .ma-btn img { width: 104px; height: 104px; }
+.fs-board img { width: 40px; height: 40px; vertical-align: middle; margin-left: 6px; }
 .fs-board { list-style: none; padding: 0; margin: 0 auto 24px; display: grid; gap: 6px; width: min(420px, 80vw); font-size: 30px; }
 .fs-board li { display: flex; justify-content: space-between; padding: 6px 20px; border-radius: 14px; background: rgba(255,255,255,0.06); }
 .fs-board li.me { background: color-mix(in srgb, var(--ma-accent) 30%, transparent); font-weight: 800; }
@@ -335,14 +344,14 @@ export const fruitSwipe = {
         <div class="fs-sub"></div>
         <div class="fs-pick">
           <div class="fs-sub">Pick your picture!</div>
-          <div class="fs-icons">${ICONS.map((i) => `<button class="ma-btn" data-hover data-say="This one" data-icon="${i}">${i}</button>`).join('')}</div>
+          <div class="fs-icons">${ANIMALS.map((a) => `<button class="ma-btn" data-hover data-say="${ANIMAL_NAMES[a]}" data-icon="${a}"><img src="${animalImage(a)}" alt="${ANIMAL_NAMES[a]}"></button>`).join('')}</div>
         </div>
         <ol class="fs-board"></ol>
         <div class="ma-menu fs-actions">
-          <button class="ma-btn ma-primary" data-hover data-say="Play again" data-act="again"><span class="ma-icon">↻</span><span>Play again</span></button>
+          <button class="ma-btn ma-primary" data-hover data-say="Play again" data-act="again"><span>Play again</span></button>
           ${this.engine.hasMenu
-            ? '<button class="ma-btn" data-hover data-say="Main menu" data-act="home"><span class="ma-icon">🏠</span><span>Main menu</span></button>'
-            : '<button class="ma-btn" data-hover data-say="Check my spot" data-act="spot"><span class="ma-icon">🧍</span><span>My spot</span></button>'}
+            ? '<button class="ma-btn" data-hover data-say="Main menu" data-act="home"><span>Main menu</span></button>'
+            : '<button class="ma-btn" data-hover data-say="Check my spot" data-act="spot"><span>My spot</span></button>'}
         </div>
       </div>`;
     el.querySelectorAll('[data-icon]').forEach((b) => b.addEventListener('click', () => this._pickIcon(b.dataset.icon)));
@@ -361,7 +370,7 @@ export const fruitSwipe = {
     const best = topScores(ID, this.kid)[0]?.score ?? 0;
     const newBest = this.score > best;
     el.querySelector('.fs-score').textContent = this.score;
-    el.querySelector('.fs-stars').innerHTML = [1, 2, 3].map((i) => `<span class="${i <= stars ? '' : 'off'}">★</span>`).join('');
+    el.querySelector('.fs-stars').innerHTML = [1, 2, 3].map((i) => `<svg class="${i <= stars ? '' : 'off'}" viewBox="-1 -1 2 2"><path d="${STAR_PATH}"/></svg>`).join('');
     const sub = el.querySelector('.fs-sub');
     sub.textContent = newBest ? 'New best score!' : `Best: ${best}`;
     sub.classList.toggle('best', newBest);
@@ -386,7 +395,7 @@ export const fruitSwipe = {
   _renderBoard(rank) {
     const list = topScores(ID, this.kid);
     this.resultsEl.querySelector('.fs-board').innerHTML = list
-      .map((e, i) => `<li class="${i === rank ? 'me' : ''}"><span>${i + 1}. ${e.icon || '⭐'}</span><span>${e.score}</span></li>`)
+      .map((e, i) => `<li class="${i === rank ? 'me' : ''}"><span>${i + 1}.<img src="${animalImage(animalId(e.icon))}" alt=""></span><span>${e.score}</span></li>`)
       .join('');
   },
 
@@ -520,7 +529,13 @@ export const fruitSwipe = {
     const hurtK = Math.min(1, this.hurt);
     ctx.font = font((H / 11) * (1 + hurtK * 0.25));
     ctx.fillStyle = hurtK > 0 ? '#ff6b6b' : '#fff';
-    ctx.fillText(`🍉 ${this.score}`, W * 0.03, H * 0.08);
+    const fr = H * 0.034;
+    ctx.save();
+    ctx.translate(W * 0.03 + fr, H * 0.08);
+    ctx.rotate(-0.3);
+    drawFruit(ctx, HUD_FRUIT, fr, t);
+    ctx.restore();
+    ctx.fillText(String(this.score), W * 0.03 + fr * 2 + H * 0.02, H * 0.08);
 
     const cx = W / 2, cy = H * 0.085, rr = H * 0.06;
     const frac = Math.max(0, this.timeLeft / ROUND_S);

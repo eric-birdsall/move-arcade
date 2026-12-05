@@ -3,6 +3,16 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-05T14:26:01-07:00',
+    title: 'No more emojis',
+    items: [
+      'Buttons are now clean text.',
+      'High-score pictures are six drawn animals: fox, panda, frog, lion, octopus and unicorn. Older scores keep their animal.',
+      'Fruit Swipe shows a drawn watermelon by the score and drawn stars at the end.',
+      'The tap-to-hear-again speaker and the settings gear are drawn too.',
+    ],
+  },
+  {
     time: '2026-12-05T14:22:01-07:00',
     title: 'Last Updated button',
     items: [

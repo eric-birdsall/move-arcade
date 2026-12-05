@@ -18,11 +18,11 @@ export function buildChangelogScreen(entries) {
       <h2>What's new</h2>
       <div class="ma-cl-entry"></div>
       <div class="ma-cl-nav">
-        <button class="ma-btn" data-hover data-say="Newer" data-cl="-1"><span class="ma-icon">◀</span><span>Newer</span></button>
+        <button class="ma-btn" data-hover data-say="Newer" data-cl="-1"><span>Newer</span></button>
         <span class="ma-cl-page"></span>
-        <button class="ma-btn" data-hover data-say="Older" data-cl="1"><span>Older</span><span class="ma-icon">▶</span></button>
+        <button class="ma-btn" data-hover data-say="Older" data-cl="1"><span>Older</span></button>
       </div>
-      <button class="ma-btn ma-primary" data-hover data-say="Done" data-cl-close><span class="ma-icon">✓</span><span>Done</span></button>
+      <button class="ma-btn ma-primary" data-hover data-say="Done" data-cl-close><span>Done</span></button>
     </div>`;
 
   let page = 0;

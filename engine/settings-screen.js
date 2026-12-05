@@ -1,16 +1,16 @@
 // Full-screen settings made for hands: every control is a big hover-and-hold button.
 // Holding a button steps to the next choice and says the new value out loud.
-// (The small ⚙ panel in the corner has the same settings for mouse users, plus Debug.)
+// (The small gear panel in the corner has the same settings for mouse users, plus Debug.)
 
 import { settings, setSetting } from './settings.js';
 import { say } from './voice.js';
 
 const CHOICES = [
-  { key: 'kidMode', label: 'Little kids', icon: '🧸', values: [false, true], names: ['Off', 'On'] },
-  { key: 'voice', label: 'Talking', icon: '🔊', values: [true, false], names: ['On', 'Off'] },
-  { key: 'distance', label: 'Distance', icon: '📏', values: ['auto', 'near', 'far'], names: ['Auto', 'Near (laptop)', 'Far (TV)'] },
-  { key: 'feed', label: 'Camera picture', icon: '🎥', values: ['dim', 'full', 'off'], names: ['Dimmed', 'Bright', 'Hidden'] },
-  { key: 'model', label: 'Tracking', icon: '🎯', values: ['full', 'lite'], names: ['Accurate', 'Fast'] },
+  { key: 'kidMode', label: 'Little kids', values: [false, true], names: ['Off', 'On'] },
+  { key: 'voice', label: 'Talking', values: [true, false], names: ['On', 'Off'] },
+  { key: 'distance', label: 'Distance', values: ['auto', 'near', 'far'], names: ['Auto', 'Near (laptop)', 'Far (TV)'] },
+  { key: 'feed', label: 'Camera picture', values: ['dim', 'full', 'off'], names: ['Dimmed', 'Bright', 'Hidden'] },
+  { key: 'model', label: 'Tracking', values: ['full', 'lite'], names: ['Accurate', 'Fast'] },
 ];
 const REACH = { min: 0.7, max: 1.4, step: 0.1 };
 
@@ -26,11 +26,11 @@ export function buildSettingsScreen({ cameraSelect }) {
       <div class="ma-bs-grid">
         ${CHOICES.map((c) => `
           <button class="ma-btn ma-bs-btn" data-hover data-choice="${c.key}">
-            <span class="ma-icon">${c.icon}</span>
+            
             <span class="ma-bs-text"><span class="ma-bs-label">${c.label}</span><span class="ma-bs-value"></span></span>
           </button>`).join('')}
         <button class="ma-btn ma-bs-btn" data-hover data-camera-cycle>
-          <span class="ma-icon">📷</span>
+          
           <span class="ma-bs-text"><span class="ma-bs-label">Camera</span><span class="ma-bs-value"></span></span>
         </button>
         <div class="ma-bs-reach">
@@ -39,13 +39,13 @@ export function buildSettingsScreen({ cameraSelect }) {
           <button class="ma-btn ma-bs-step" data-hover data-say="Bigger moves" data-reach="1">+</button>
         </div>
         <button class="ma-btn ma-bs-btn" data-hover data-say="Check my spot" data-action="recal">
-          <span class="ma-icon">🧍</span><span class="ma-bs-text"><span class="ma-bs-value">Check my spot</span></span>
+          <span class="ma-bs-text"><span class="ma-bs-value">Check my spot</span></span>
         </button>
         <button class="ma-btn ma-bs-btn" data-hover data-say="Full screen" data-action="fullscreen">
-          <span class="ma-icon">⛶</span><span class="ma-bs-text"><span class="ma-bs-value">Full screen</span></span>
+          <span class="ma-bs-text"><span class="ma-bs-value">Full screen</span></span>
         </button>
       </div>
-      <button class="ma-btn ma-primary ma-bs-back" data-hover data-say="Done" data-close><span class="ma-icon">✓</span><span>Done</span></button>
+      <button class="ma-btn ma-primary ma-bs-back" data-hover data-say="Done" data-close><span>Done</span></button>
     </div>`;
 
   const cameras = () => [...cameraSelect.options].map((o) => ({ id: o.value, name: o.textContent }));

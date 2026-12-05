@@ -5,6 +5,17 @@ import { say } from './voice.js';
 import { buildSettingsScreen } from './settings-screen.js';
 import { buildChangelogScreen, formatTime } from './changelog-screen.js';
 
+// Small gear drawn as SVG (no emoji).
+const GEAR_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${(() => {
+  let d = '';
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2, w = 0.32;
+    const p = (r, t) => `${(12 + Math.cos(t) * r).toFixed(2)} ${(12 + Math.sin(t) * r).toFixed(2)}`;
+    d += `${i ? 'L' : 'M'}${p(8, a - w)} L${p(10.5, a - w * 0.6)} L${p(10.5, a + w * 0.6)} L${p(8, a + w)} `;
+  }
+  return `${d}Z M12 8.6 A3.4 3.4 0 1 0 12.01 8.6 Z`;
+})()}"/></svg>`;
+
 const h = (tag, attrs = {}, html = '') => {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
@@ -20,7 +31,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     <div class="ma-card">
       <h1>${title}</h1>
       <p>Uses your webcam to see you move. Video stays on this computer; nothing is recorded or sent.</p>
-      <button class="ma-btn ma-primary" id="ma-startBtn"><span class="ma-icon">▶</span><span>Start</span></button>
+      <button class="ma-btn ma-primary" id="ma-startBtn"><span>Start</span></button>
       <div class="ma-status"></div>
     </div>`);
   const prompt = h('div', { class: 'ma-prompt ma-hidden', role: 'status' });
@@ -30,10 +41,10 @@ export function buildUI(root, { title, games = null, changelog = null }) {
       <h2>Paused</h2>
       <div class="ma-pause-msg"></div>
       <div class="ma-menu">
-        <button class="ma-btn ma-primary" data-hover data-say="Keep playing" id="ma-resume"><span class="ma-icon">▶</span><span>Keep playing</span></button>
-        <button class="ma-btn" data-hover data-say="Check my spot" id="ma-recal"><span class="ma-icon">🧍</span><span>Check my spot</span></button>
-        <button class="ma-btn" data-hover data-say="Settings" data-settings><span class="ma-icon">⚙</span><span>Settings</span></button>
-        <button class="ma-btn${games ? '' : ' ma-hidden'}" data-hover data-say="Main menu" id="ma-home"><span class="ma-icon">🏠</span><span>Main menu</span></button>
+        <button class="ma-btn ma-primary" data-hover data-say="Keep playing" id="ma-resume"><span>Keep playing</span></button>
+        <button class="ma-btn" data-hover data-say="Check my spot" id="ma-recal"><span>Check my spot</span></button>
+        <button class="ma-btn" data-hover data-say="Settings" data-settings><span>Settings</span></button>
+        <button class="ma-btn${games ? '' : ' ma-hidden'}" data-hover data-say="Main menu" id="ma-home"><span>Main menu</span></button>
       </div>
     </div>`);
   // Main menu: one big card per game (with a screenshot), plus a big Settings button.
@@ -43,7 +54,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
       <div class="ma-hub-games">
         ${(games || []).map((g) => `
           <button class="ma-btn ma-game-card" data-hover data-say="${g.say || g.title}" data-game="${g.id}">
-            ${g.thumb ? `<img class="ma-game-thumb" src="${g.thumb}" alt="">` : `<span class="ma-game-icon">${g.icon}</span>`}<span>${g.title}</span>
+            ${g.thumb ? `<img class="ma-game-thumb" src="${g.thumb}" alt="">` : ''}<span>${g.title}</span>
           </button>`).join('')}
       </div>
       <div class="ma-hub-row">
@@ -55,7 +66,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     </div>`);
   const toast = h('div', { class: 'ma-toast ma-hidden' });
   const camdot = h('div', { class: 'ma-camdot off', title: 'Camera on' });
-  const gear = h('button', { class: 'ma-gear', title: 'Grown-ups settings', 'aria-label': 'Settings' }, '⚙');
+  const gear = h('button', { class: 'ma-gear', title: 'Grown-ups settings', 'aria-label': 'Settings' }, GEAR_SVG);
   const panel = h('div', { class: 'ma-settings ma-hidden' }, `
     <h3>Grown-ups settings</h3>
     <label>Distance from camera
