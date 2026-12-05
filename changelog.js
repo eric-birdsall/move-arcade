@@ -1,0 +1,42 @@
+// What's new, newest first. The main menu shows the first entry's time as "Updated …".
+// Add an entry for every update you publish: { time: ISO time with offset, title, items: [...] }.
+
+export const CHANGELOG = [
+  {
+    time: '2026-12-05T14:18:54-07:00',
+    title: 'Update time and change log',
+    items: [
+      'The main menu shows when the arcade was last updated.',
+      'New "What\'s new" button on the main menu opens this change log.',
+    ],
+  },
+  {
+    time: '2026-12-05T14:16:53-07:00',
+    title: 'Settings you can use with your hands',
+    items: [
+      'Settings is now a full-screen menu of big buttons: hold a hand on one to change it.',
+      'Settings can also be opened from the pause screen.',
+      'Changes to distance or camera re-check your spot when you press Done.',
+    ],
+  },
+  {
+    time: '2026-12-05T14:14:02-07:00',
+    title: 'Main menu polish',
+    items: [
+      'Game cards show a screenshot of each game.',
+      'Your glowing hands now show on top of buttons.',
+      'Settings is a big button; Little-kids mode moved into Settings.',
+    ],
+  },
+  {
+    time: '2026-12-05T14:04:28-07:00',
+    title: 'First release',
+    items: [
+      'Webcam motion engine: body tracking, spot check, pause by raising both hands.',
+      'Main menu: pick a game by holding your hand over it.',
+      'Fruit Swipe: 60-second rounds, combos, frost berry, gold-star frenzy, top-5 scores.',
+      'Bombs are easier to spot and hitting one is unmistakable.',
+      'Bubble Playground for trying out moves.',
+    ],
+  },
+];

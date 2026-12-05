@@ -36,7 +36,7 @@ function ensureStyles() {
 }
 
 export class Engine {
-  constructor({ root = document.body, title = 'Move Arcade', game = null, games = null } = {}) {
+  constructor({ root = document.body, title = 'Move Arcade', game = null, games = null, changelog = null } = {}) {
     ensureStyles();
     this.root = root;
     this.game = game;
@@ -54,7 +54,7 @@ export class Engine {
     root.append(this.canvas);
     this.ctx = this.canvas.getContext('2d');
 
-    this.ui = buildUI(root, { title, games });
+    this.ui = buildUI(root, { title, games, changelog });
     // Hand glows get their own canvas on top of everything, so they show over menus and buttons.
     this.handCanvas = document.createElement('canvas');
     this.handCanvas.className = 'ma-canvas ma-hands';
@@ -582,6 +582,7 @@ export class Engine {
     if (e.target.closest?.('input, select, textarea')) return;
     const k = e.key.toLowerCase();
     if (k === 'escape' && this.ui.bigSettings.isOpen) return this.ui.bigSettings.close();
+    if (k === 'escape' && this.ui.changelog.isOpen) return this.ui.changelog.close();
     if (k === 'escape') {
       if (this.state === 'running' || this.state === 'grace') this.pause('menu');
       else if (this.state === 'paused') this.resume();

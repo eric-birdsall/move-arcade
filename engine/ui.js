@@ -3,6 +3,7 @@
 import { settings, setSetting } from './settings.js';
 import { say } from './voice.js';
 import { buildSettingsScreen } from './settings-screen.js';
+import { buildChangelogScreen, formatTime } from './changelog-screen.js';
 
 const h = (tag, attrs = {}, html = '') => {
   const el = document.createElement(tag);
@@ -11,7 +12,7 @@ const h = (tag, attrs = {}, html = '') => {
   return el;
 };
 
-export function buildUI(root, { title, games = null }) {
+export function buildUI(root, { title, games = null, changelog = null }) {
   const ui = h('div', { class: 'ma-ui' });
   root.appendChild(ui);
 
@@ -39,6 +40,7 @@ export function buildUI(root, { title, games = null }) {
   const menu = h('div', { class: 'ma-hub ma-hidden' }, `
     <div class="ma-hub-inner">
       <h1>${title}</h1>
+      ${changelog?.length ? `<button class="ma-updated" data-whatsnew title="What's new">Updated ${formatTime(changelog[0].time)}</button>` : ''}
       <div class="ma-hub-games">
         ${(games || []).map((g) => `
           <button class="ma-btn ma-game-card" data-hover data-say="${g.say || g.title}" data-game="${g.id}">
@@ -47,6 +49,7 @@ export function buildUI(root, { title, games = null }) {
       </div>
       <div class="ma-hub-row">
         <button class="ma-btn" data-hover data-say="Settings" data-settings><span class="ma-icon">⚙</span><span>Settings</span></button>
+        ${changelog?.length ? `<button class="ma-btn" data-hover data-say="What's new" data-whatsnew><span class="ma-icon">📰</span><span>What's new</span></button>` : ''}
       </div>
     </div>`);
   const toast = h('div', { class: 'ma-toast ma-hidden' });
@@ -85,7 +88,8 @@ export function buildUI(root, { title, games = null }) {
   // Games put their own buttons here; it sits under engine menus and is hidden unless playing.
   const gameLayer = h('div', { class: 'ma-game-layer ma-hidden' });
   const big = buildSettingsScreen({ cameraSelect: panel.querySelector('[data-camera]') });
-  ui.append(gameLayer, menu, prompt, count, pause, big.el, toast, camdot, gear, panel, debug, start);
+  const news = buildChangelogScreen(changelog || []);
+  ui.append(gameLayer, menu, prompt, count, pause, big.el, news.el, toast, camdot, gear, panel, debug, start);
 
   // Settings wiring
   for (const el of panel.querySelectorAll('[data-key]')) {
@@ -105,6 +109,7 @@ export function buildUI(root, { title, games = null }) {
   gear.addEventListener('click', () => panel.classList.toggle('ma-hidden'));
   // Menu and pause screens open the big hand-friendly settings screen.
   ui.querySelectorAll('[data-settings]').forEach((b) => b.addEventListener('click', () => big.open()));
+  ui.querySelectorAll('[data-whatsnew]').forEach((b) => b.addEventListener('click', () => news.open()));
 
   let promptText = '';
   prompt.addEventListener('click', () => say(promptText, { force: true }));
@@ -153,6 +158,7 @@ export function buildUI(root, { title, games = null }) {
     },
     // Keep every control in step when a setting changes from somewhere else.
     bigSettings: big,
+    changelog: news,
     syncSettings() {
       big.sync();
       panel.querySelector('[data-reach]').textContent = `${Math.round(settings.reach * 100)}%`;

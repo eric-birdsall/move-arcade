@@ -9,7 +9,8 @@
 <script type="module">
   import { Engine } from './engine/engine.js';
   import { GAMES } from './games/index.js';
-  window.engine = new Engine({ title: 'Move Arcade', games: GAMES });
+  import { CHANGELOG } from './changelog.js';
+  window.engine = new Engine({ title: 'Move Arcade', games: GAMES, changelog: CHANGELOG });
 </script>
 </body>
 </html>
