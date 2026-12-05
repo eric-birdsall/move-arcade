@@ -1,7 +1,7 @@
 // Mouse-driven fake body, for developing without a camera (open any page with ?sim=1).
 // Mouse = right hand.  Hold L = left hand up too.  P = both hands up (pause gesture).
 // J = jump.  C (hold) = squat.  ←/→ = step sideways.  , / . = lean.  A = leave / come back.
-// [ / ] = step closer / further away.
+// [ / ] = step closer / further away.  G (hold) = right hand makes a fist.
 
 const VW = 1280, VH = 720;
 
@@ -31,6 +31,7 @@ export class SimBody {
     if (k === 'l') this.leftUp = down;
     if (k === 'p') this.bothUp = down;
     if (k === 'c') this.squat = down;
+    if (k === 'g') this.grab = down;
     if (!down) return;
     if (k === 'j') this.jumpT = performance.now() / 1000;
     if (k === 'a') this.absent = !this.absent;

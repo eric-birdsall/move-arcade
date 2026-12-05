@@ -17,6 +17,7 @@ import { settings, setSetting, onSettingChange } from './settings.js';
 import { CONNECTIONS, LM } from './skeleton.js';
 import { buildUI } from './ui.js';
 import { SimBody } from './sim.js';
+import { GripTracker } from './grip.js';
 
 const GRACE_S = 3; // player missing: game keeps running this long before auto-pause
 const PAUSE_HOLD_S = 1; // both hands above head this long = pause
@@ -64,6 +65,8 @@ export class Engine {
     this.playerManager = new PlayerManager({ maxPlayers: 1 });
     this.view = new PlaySpace();
     this.signals = new Signals();
+    this.grip = new GripTracker();
+    this._grip = { left: { prev: null, openAt: -9 }, right: { prev: null, openAt: -9 } };
     this.hover = new HoverSelect(this.ui.root, {
       onEnter: (el) => say(el.dataset.say || el.textContent.trim()),
     });
@@ -193,6 +196,7 @@ export class Engine {
         await this._openCamera();
         this.ui.status('Loading body tracker…');
         await this.tracker.load(settings.model, NUM_POSES);
+        if (settings.fistSelect) this._loadGrip();
       }
       this.ui.start.classList.add('ma-hidden');
       this._go('calibrating');
@@ -202,6 +206,35 @@ export class Engine {
       this.ui.status(err instanceof DOMException ? describeCameraError(err) : `Body tracker failed to load: ${err.message}`, true);
       this.ui.startBtn.disabled = false;
     }
+  }
+
+  // The hand tracker is optional: it loads in the background and the game never waits for it.
+  _loadGrip() {
+    if (this.sim || this.grip.ready) return;
+    this.grip.load()?.catch((err) => {
+      console.error(err);
+      this.ui.toast("Fist select couldn't start; holding a hand on a button still works.");
+    });
+  }
+
+  // Sets hands[side].grip ('open' | 'fist' | null) and returns hover points with `grab` =
+  // the hand just closed into a fist (it was open within the last second).
+  _updateGrip(t, newSample, p) {
+    const on = settings.fistSelect;
+    if (on && newSample && !this.sim && this.grip.ready) this.grip.update(this.video, p, this.view);
+    const pts = [];
+    for (const side of ['left', 'right']) {
+      const h = this.signals.hands[side];
+      const g = this._grip[side];
+      let state = null;
+      if (on) state = this.sim ? (side === 'right' && this.sim.grab ? 'fist' : 'open') : this.grip.state(side);
+      h.grip = h.visible ? state : null;
+      if (h.grip === 'open') g.openAt = t;
+      const grab = h.grip === 'fist' && g.prev !== 'fist' && t - g.openAt < 1;
+      g.prev = h.grip;
+      if (h.visible) pts.push({ x: h.x, y: h.y, grab });
+    }
+    return pts;
   }
 
   async _openCamera() {
@@ -370,8 +403,7 @@ export class Engine {
 
     this._render();
 
-    const pts = Object.values(this.signals.hands).filter((h) => h.visible).map((h) => ({ x: h.x, y: h.y }));
-    this.hover.update(pts, dt);
+    this.hover.update(this._updateGrip(t, !!res, p), dt);
     this._updateStats(now, t, dt);
   }
 
@@ -394,6 +426,12 @@ export class Engine {
     if (s.slowFor > 3 && settings.model === 'full') {
       setSetting('model', 'lite');
       this.ui.toast('Switched to fast tracking for this computer.');
+    }
+    // Fist select is a nice-to-have: switch it off rather than slow the game down.
+    s.gripSlowFor = settings.fistSelect && this.grip.ms > 20 ? (s.gripSlowFor || 0) + secs : 0;
+    if (s.gripSlowFor > 3) {
+      setSetting('fistSelect', false);
+      this.ui.toast('Fist select was too slow on this computer, so it is off. Holding a hand on a button still works.', 6000);
     }
     // Cameras drop their frame rate in dim rooms.
     s.darkFor = this.state !== 'boot' && s.camFps > 0 && s.camFps < 20 ? s.darkFor + secs : 0;
@@ -432,7 +470,7 @@ export class Engine {
     if (this.state === 'calibrating') this._drawCalibration();
     this.hctx.clearRect(0, 0, W, H);
     if (!this.game?.drawsHands) this.drawHands(this.hctx);
-    if (settings.debug) this._drawMinimap();
+    if (settings.debug) { this._drawMinimap(); this._drawGripCrops(); }
     this.ui.debug(settings.debug ? this._debugText() : null);
   }
 
@@ -455,6 +493,17 @@ export class Engine {
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
+      if (h.grip === 'fist') {
+        // Closed hand: a tight, solid knob with a white ring.
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, radius * 1.05, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(3, radius * 0.3);
+        ctx.stroke();
+        continue;
+      }
       const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, radius * 2);
       g.addColorStop(0, 'rgba(255,255,255,0.95)');
       g.addColorStop(0.35, color);
@@ -522,6 +571,31 @@ export class Engine {
     ctx.restore();
   }
 
+  // Debug: the zoomed hand crops the fist detector sees, with what it decided.
+  _drawGripCrops() {
+    if (this.sim || !this.grip.ready) return;
+    const { ctx, W, H } = this;
+    const size = 120;
+    ['left', 'right'].forEach((side, i) => {
+      const s = this.grip.sides[side];
+      const x = W - (2 - i) * (size + 10), y = H - size - 34;
+      ctx.save();
+      ctx.translate(x + size, y);
+      ctx.scale(-1, 1); // mirror, like the screen
+      ctx.drawImage(s.canvas, 0, 0, size, size);
+      ctx.restore();
+      ctx.strokeStyle = s.state === 'fist' ? '#fbbf24' : s.state === 'open' ? '#4ade80' : 'rgba(255,255,255,0.3)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x, y, size, size);
+      ctx.fillStyle = '#fff';
+      ctx.font = '600 13px ui-monospace, Menlo, monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      const r = s.ratios ? s.ratios.map((v) => v.toFixed(1)).join(' ') : '';
+      ctx.fillText(`${side[0].toUpperCase()} ${s.state ?? (s.found ? '?' : 'no hand')} ${r}`, x, y + size + 4);
+    });
+  }
+
   _drawMinimap() {
     const { ctx, H } = this;
     const mw = 240, mh = (mw * this.view.vh) / this.view.vw;
@@ -574,6 +648,7 @@ export class Engine {
       `hands      L ${hand(sig.hands.left)}   R ${hand(sig.hands.right)}`,
       `pose       ${pose}`,
       `pause hold ${sig.handsAboveHead.toFixed(1)} s`,
+      `hands      L ${sig.hands.left.grip ?? '–'}   R ${sig.hands.right.grip ?? '–'}   ${!settings.fistSelect ? '(fist select off)' : this.sim ? '(sim: hold G)' : this.grip.ready ? `${this.grip.ms.toFixed(1)} ms` : this.grip.failed ? 'failed' : 'loading…'}`,
     ].join('\n');
   }
 
@@ -608,6 +683,7 @@ export class Engine {
       this._recalSoon();
     }
     if (key === 'distance' && this.state !== 'boot') this._recalSoon();
+    if (key === 'fistSelect' && value && this.state !== 'boot') this._loadGrip();
   }
 
   _recalSoon() {

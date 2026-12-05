@@ -80,7 +80,7 @@ html, body { margin: 0; height: 100%; background: var(--ma-bg); color: var(--ma-
 .ma-big-settings { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(5, 7, 13, 0.96); overflow: auto; }
 .ma-bs-inner { width: min(1200px, 94vw); text-align: center; padding: 2vh 0; }
 .ma-big-settings h2 { font-size: clamp(30px, 5vh, 48px); margin: 0 0 2vh; }
-.ma-bs-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2vh 2vw; }
+.ma-bs-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2vh 2vw; }
 .ma-bs-btn, .ma-bs-reach { min-height: clamp(90px, 16vh, 150px); }
 .ma-bs-btn { min-width: 0; text-align: center; padding: 12px 22px; }
 .ma-bs-text { display: grid; gap: 2px; }
@@ -120,3 +120,4 @@ html, body { margin: 0; height: 100%; background: var(--ma-bg); color: var(--ma-
   border: 2px solid rgba(255,255,255,0.12); background: #05070d; }
 .ma-hub-row { display: flex; gap: 24px; justify-content: center; align-items: center; margin-top: 3vh; }
 .ma-hub-inner { padding-top: 11vh; }
+.ma-btn.ma-picked { border-color: #fff; box-shadow: 0 0 0 6px color-mix(in srgb, var(--ma-accent) 60%, transparent); }

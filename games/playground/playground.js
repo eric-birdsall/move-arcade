@@ -1,5 +1,5 @@
 // Engine playground: exercises every engine feature. Not a real game.
-// Bubbles test swept hand hits, the corner buttons test hover-select, and the banner shows
+// Bubbles test swept hand hits, the labels under each hand test open hand vs fist, the corner buttons test hover-select, and the banner shows
 // jumps, squats, poses and lean.
 
 import { segmentHitsCircle } from '../../engine/signals.js';
@@ -134,6 +134,17 @@ export const playground = {
     ctx.beginPath();
     ctx.arc(bx - br * 0.35, by - br * 0.35, br * 0.22, 0, Math.PI * 2);
     ctx.fill();
+
+    // Hand test: open hand vs fist under each hand (needs "Fist to select" on).
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.font = `800 ${H / 22}px ui-rounded, system-ui, sans-serif`;
+    for (const h of Object.values(input.hands)) {
+      if (!h.visible) continue;
+      const label = h.grip === 'fist' ? 'FIST' : h.grip === 'open' ? 'open' : '…';
+      ctx.fillStyle = h.grip === 'fist' ? '#fbbf24' : h.grip === 'open' ? '#4ade80' : 'rgba(255,255,255,0.5)';
+      ctx.fillText(label, h.x, h.y + H / 18);
+    }
 
     // Lean meter
     const mw = W * 0.3, mx = (W - mw) / 2, my = H * 0.86;

@@ -1,5 +1,6 @@
 // Hover-and-hold buttons: hold either hand over any visible [data-hover] element to select it.
 // The element gets a `--dwell` CSS variable (0..1) to draw progress, and `.ma-hover` while hovered.
+// Making a fist over a button selects it straight away (when the hand tracker is on).
 // Mouse clicks and taps still work normally because these are ordinary buttons.
 
 const PAD = 14; // forgiving hit area around buttons (px)
@@ -26,16 +27,23 @@ export class HoverSelect {
     for (const el of this._targets()) {
       const r = el.getBoundingClientRect();
       for (const p of points) {
-        if (p.x >= r.left - PAD && p.x <= r.right + PAD && p.y >= r.top - PAD && p.y <= r.bottom + PAD) return el;
+        if (p.x >= r.left - PAD && p.x <= r.right + PAD && p.y >= r.top - PAD && p.y <= r.bottom + PAD) return { el, p };
       }
     }
     return null;
   }
 
-  // points: visible hand positions in CSS px.
+  // points: visible hands in CSS px: { x, y, grab } — grab = the hand just closed into a fist.
   update(points, dt) {
     this.cooldown = Math.max(0, this.cooldown - dt);
-    const el = points.length ? this._hit(points) : null;
+    const hit = points.length ? this._hit(points) : null;
+    const el = hit?.el || null;
+    // A fist closing over a button: select now, no waiting.
+    const grab = points.find((p) => p.grab && hit && this._over(el, p));
+    if (grab && this.cooldown <= 0) {
+      if (el !== this.current) { this._clear(); this.current = el; el.classList.add('ma-hover'); }
+      return this._select(el);
+    }
     if (el !== this.current) {
       this._clear();
       this.current = el;
@@ -48,12 +56,21 @@ export class HoverSelect {
     if (!el || this.cooldown > 0) return;
     this.progress = Math.min(1, this.progress + dt / this.dwell);
     el.style.setProperty('--dwell', this.progress.toFixed(3));
-    if (this.progress >= 1) {
-      this.cooldown = 1; // keep holding = no instant repeat
-      this.progress = 0;
-      el.style.setProperty('--dwell', '0');
-      el.click();
-    }
+    if (this.progress >= 1) this._select(el);
+  }
+
+  _over(el, p) {
+    const r = el.getBoundingClientRect();
+    return p.x >= r.left - PAD && p.x <= r.right + PAD && p.y >= r.top - PAD && p.y <= r.bottom + PAD;
+  }
+
+  _select(el) {
+    this.cooldown = 1; // keep holding = no instant repeat
+    this.progress = 0;
+    el.style.setProperty('--dwell', '0');
+    el.classList.add('ma-picked');
+    setTimeout(() => el.classList.remove('ma-picked'), 250);
+    el.click();
   }
 
   _clear() {

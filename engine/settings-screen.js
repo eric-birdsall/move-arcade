@@ -10,6 +10,7 @@ const CHOICES = [
   { key: 'voice', label: 'Talking', values: [true, false], names: ['On', 'Off'] },
   { key: 'distance', label: 'Distance', values: ['auto', 'near', 'far'], names: ['Auto', 'Near (laptop)', 'Far (TV)'] },
   { key: 'feed', label: 'Camera picture', values: ['dim', 'full', 'off'], names: ['Dimmed', 'Bright', 'Hidden'] },
+  { key: 'fistSelect', label: 'Fist to select', values: [true, false], names: ['On', 'Off'] },
   { key: 'model', label: 'Tracking', values: ['full', 'lite'], names: ['Accurate', 'Fast'] },
 ];
 const REACH = { min: 0.7, max: 1.4, step: 0.1 };

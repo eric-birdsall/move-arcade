@@ -79,6 +79,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
       <input type="range" min="0.7" max="1.4" step="0.05" data-key="reach"></label>
     <label class="ma-check"><input type="checkbox" data-key="kidMode"> Little-kid mode</label>
     <label class="ma-check"><input type="checkbox" data-key="voice"> Spoken prompts</label>
+    <label class="ma-check"><input type="checkbox" data-key="fistSelect"> Fist to select</label>
     <label>Camera picture
       <select data-key="feed">
         <option value="dim">Dimmed</option>
@@ -94,7 +95,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     <label class="ma-check"><input type="checkbox" data-key="debug"> Debug view (D)</label>
     <button data-action="recal">Check my spot again</button>
     <button data-action="fullscreen">Full screen (F)</button>
-    <div class="ma-hint">Pause: both hands above your head, or Esc.</div>`);
+    <div class="ma-hint">Pause: both hands above your head, or Esc. Pick a button: hold a hand on it, or make a fist over it.</div>`);
   const debug = h('div', { class: 'ma-debug ma-hidden' });
 
   // Games put their own buttons here; it sits under engine menus and is hidden unless playing.
