@@ -5,6 +5,18 @@
 
 export const GAMES = [
   {
+    id: 'scratch-magic',
+    title: 'Scratch Magic',
+    thumb: 'games/scratch-magic/thumb.svg',
+    say: 'Scratch Magic',
+    load: () => import('./scratch-magic/scratch-magic.js').then((m) => m.scratchMagic),
+  },
+  {
+    id: 'finger-garden', title: 'Finger Garden',
+    thumb: 'games/finger-garden/thumb.svg', say: 'Finger Garden',
+    load: () => import('./finger-garden/finger-garden.js').then(m => m.fingerGarden),
+  },
+  {
     id: 'snowball-fight',
     title: 'Snowball Fight',
     thumb: 'games/snowball-fight/thumb.svg',

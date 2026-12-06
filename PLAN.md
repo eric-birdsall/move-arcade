@@ -113,6 +113,14 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - Top buttons (hover-and-hold): Clear (Undo for 8 s), brush size (3), Paper / See me. Painting is kept while the arcade stays open.
 - Mouse/touch paint with the right hand's colour (off in `?sim=1`, where the mouse is the hand).
 
+## Scratch Magic
+
+`games/scratch-magic/scratch-magic.js` (game) and `pictures.js` (six code-drawn pictures on a rainbow background). Like a black scratch-art pad. No score, timer or fail.
+- Any visible hand scratches (a hand hanging by your side lifts the stick, as in Air Paint); hand glows become wooden sticks. Mouse/touch scratch too (off in `?sim=1`).
+- The black is a canvas erased with `destination-out`; a 64×36 grid tracks how much is gone. At 88% (little kids 75%) the rest fades out with sparkles, the picture is named ("You found a rocket!"), and a Next picture button appears. Pictures go in a shuffled order, kept while the arcade is open.
+- Stuck (no new black cleared for 6 s after 25%): a twinkle marks the blackest remaining patch. Spoken cues at 35% and near the end.
+- Stick button cycles Thin stick / Big stick / Scraper (little kids start on Scraper, 20% wider).
+
 ## Jungle Run
 
 `games/jungle-run/jungle-run.js`. A side-scrolling race against a frog, drawn in code (monkey, frog, jungle parallax, obstacles).

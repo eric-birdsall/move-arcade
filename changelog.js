@@ -3,6 +3,14 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-05T23:33:53-07:00',
+    title: 'New game: Scratch Magic',
+    items: [
+      'Like a black scratch-art pad: wave your hand like a wooden stick to scratch off the black and find the rainbow picture underneath.',
+      'Six hidden pictures. A twinkle shows where to scratch if you get stuck, and the button at the top changes the stick size.',
+    ],
+  },
+  {
     time: '2026-12-05T18:19:26-07:00',
     title: 'Setup guesses your distance',
     items: [

@@ -170,6 +170,8 @@ export class Engine {
       const game = await entry.load();
       this._clearGame();
       this.game = game;
+      this.grip.reset();
+      if (game.usesFingers) this._loadGrip();
       this.gameId = id;
       this.started = false;
       this.ui.showMenu(false);
@@ -213,7 +215,7 @@ export class Engine {
         await this._openCamera();
         this.ui.status('Loading body tracker…');
         await this.tracker.load(settings.model, NUM_POSES);
-        if (settings.fistSelect) this._loadGrip();
+        if (settings.fistSelect || this.game?.usesFingers) this._loadGrip();
       }
       this.ui.start.classList.add('ma-hidden');
       this._go('calibrating');
@@ -230,7 +232,7 @@ export class Engine {
     if (this.sim || this.grip.ready) return;
     this.grip.load()?.catch((err) => {
       console.error(err);
-      this.ui.toast("Fist moves couldn't start; holding an open hand on a button still works.");
+      this.ui.toast(this.game?.usesFingers ? "Finger tracking could not load. Use the keyboard controls or reopen the game to retry." : "Fist moves couldn't start; holding an open hand on a button still works.");
     });
   }
 
@@ -243,7 +245,8 @@ export class Engine {
   // within the last second) and release (just opened from a fist). Returns hover points.
   _updateGrip(t, newSample, p) {
     const on = settings.fistSelect;
-    if (on && newSample && !this.sim && this.grip.ready) this.grip.update(this.video, p, this.view);
+    const fingersOn = !!this.game?.usesFingers;
+    if ((on || fingersOn) && newSample && !this.sim && this.grip.ready) this.grip.update(this.video, p, this.view);
     const pts = [];
     for (const side of ['left', 'right']) {
       const h = this.signals.hands[side];
@@ -251,6 +254,7 @@ export class Engine {
       let state = null;
       if (on) state = this.sim ? (this.sim.fist[side] ? 'fist' : 'open') : this.grip.state(side);
       h.grip = h.visible ? state : null;
+      h.fingers = !this.sim && p?.present && h.visible && this.grip.sides[side].found && performance.now() - (this.grip.sides[side].fingers?.updatedAt ?? 0) < 350 ? this.grip.sides[side].fingers : null;
       if (h.grip === 'open') g.openAt = t;
       h.grab = h.grip === 'fist' && g.prev !== 'fist' && t - g.openAt < 1;
       h.release = h.grip === 'open' && g.prev === 'fist';

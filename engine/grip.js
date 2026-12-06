@@ -8,6 +8,7 @@
 // Result: hands[side].grip = 'open' | 'fist' | null (not sure / not seen).
 
 import { LM } from './skeleton.js';
+import { readFingers } from './fingers.js';
 
 const VERSION = '0.10.14';
 const LIB = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VERSION}`;
@@ -38,7 +39,7 @@ export class GripTracker {
   _side() {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = CROP_PX;
-    return { canvas, ctx: canvas.getContext('2d', { willReadFrequently: false }), state: null, pending: null, count: 0, misses: 0, ratios: null, found: false };
+    return { canvas, ctx: canvas.getContext('2d', { willReadFrequently: false }), state: null, pending: null, count: 0, misses: 0, ratios: null, fingers: null, sample: 0, found: false };
   }
 
   get ready() { return !!this.landmarker; }
@@ -70,7 +71,7 @@ export class GripTracker {
   }
 
   reset() {
-    for (const s of Object.values(this.sides)) Object.assign(s, { state: null, pending: null, count: 0, misses: 0, found: false });
+    for (const s of Object.values(this.sides)) Object.assign(s, { state: null, pending: null, count: 0, misses: 0, fingers: null, sample: 0, found: false });
   }
 
   // player.lm: smoothed, mirrored frame-px landmarks. Call once per new camera frame.
@@ -106,6 +107,10 @@ export class GripTracker {
     if (!hand) return this._miss(s);
     s.misses = 0;
     s.found = true;
+    const readingFingers = readFingers(hand, s.fingers?.touches);
+    s.fingers = { ...readingFingers, landmarks: hand.map(q => view.toScreen({
+      x: cx + size / 2 - q.x * size, y: cy - size / 2 + q.y * size,
+    })), sample: ++s.sample, updatedAt: performance.now() };
 
     // Scale-free finger test: how far each fingertip is from the wrist, relative to its knuckle.
     const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z - b.z) * 0.5);
@@ -122,6 +127,7 @@ export class GripTracker {
 
   _miss(s) {
     s.found = false;
+    s.fingers = null;
     if (++s.misses >= LOST_AFTER) { s.state = null; s.pending = null; s.count = 0; }
   }
 

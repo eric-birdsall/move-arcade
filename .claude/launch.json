@@ -5,7 +5,7 @@
       "name": "move-arcade",
       "runtimeExecutable": "python3",
       "runtimeArgs": [
-        "move-arcade/tools/serve.py",
+        "tools/serve.py",
         "8123"
       ],
       "port": 8123
@@ -14,7 +14,7 @@
       "name": "move-arcade-paint",
       "runtimeExecutable": "python3",
       "runtimeArgs": [
-        "move-arcade/tools/serve.py",
+        "tools/serve.py",
         "8124"
       ],
       "port": 8124
