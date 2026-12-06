@@ -40,14 +40,8 @@ const STAR_D = Array.from({ length: 10 }, (_, i) => {
 const STAR_PATH = new Path2D(STAR_D);
 
 const STYLE = `
-.rp-results { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(4,8,30,0.5); text-align: center; }
-.rp-card { background: rgba(240,246,255,0.97); color: #0f1c3f; border-radius: 36px; padding: 28px 48px; border: 8px solid #38bdf8;
-  box-shadow: 0 20px 50px rgba(0,0,0,.4); }
-.rp-card h2 { font-size: 46px; margin: 0 0 8px; }
-.rp-got { display: flex; align-items: center; justify-content: center; gap: 16px; font-size: min(14vh, 100px); font-weight: 800; line-height: 1.1; }
+.rp-got { color: #ffe14d; display: flex; align-items: center; justify-content: center; gap: 16px; font-size: min(14vh, 100px); font-weight: 800; line-height: 1.1; }
 .rp-got svg { width: min(11vh, 86px); height: auto; fill: #f59e0b; }
-.rp-sub { font-size: 26px; color: #475569; margin: 6px 0 18px; }
-.rp-card .ma-menu { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
 `;
 
 // ---------- sound effects ----------
@@ -115,7 +109,6 @@ export const rocketPump = {
       document.head.appendChild(s);
     }
     try { this.level = Math.max(0, parseInt(localStorage.getItem(LEVEL_KEY), 10) || 0); } catch { this.level = 0; }
-    this._buildUI();
     this.keys = { left: false, right: false };
     this._onKey = (e) => {
       if (this.engine.sim || e.target.closest?.('input, select, textarea')) return;
@@ -163,7 +156,7 @@ export const rocketPump = {
     this.phaseT = 0;
     this.lastSay = -9;
     this.keyPump = this.keySquat = false;
-    this.resultsEl.classList.add('ma-hidden');
+    this.engine.finish(null);
     const lead = opening === 'next' ? `Next trip: ${this.planet.name}! ` : opening === 'again' ? 'Let\'s fly again! ' : `Let's fly to ${this.planet.name}! `;
     this.engine.ui.prompt('Pump your arms to fill the rocket!', { speak: false });
     say(lead + 'Fill the rocket with fuel! Jump and wave your arms up high, then down. Like a jumping jack!', { force: true });
@@ -370,34 +363,22 @@ export const rocketPump = {
   },
 
   // ---------- results ----------
-  _buildUI() {
-    const el = document.createElement('div');
-    el.className = 'rp-results ma-hidden';
-    el.innerHTML = `
-      <div class="rp-card">
-        <h2></h2>
-        <div class="rp-got"><svg viewBox="-1 -1 2 2" aria-hidden="true"><path d="${STAR_D}"/></svg><span></span></div>
-        <div class="rp-sub">stars caught</div>
-        <div class="ma-menu">
-          <button class="ma-btn ma-primary" data-hover data-say="Next trip" data-act="next"><span>Next trip</span></button>
-          ${this.engine.hasMenu ? '<button class="ma-btn" data-hover data-say="Main menu" data-act="home"><span>Main menu</span></button>' : ''}
-        </div>
-      </div>`;
-    el.querySelector('[data-act="next"]').addEventListener('click', () => this._newTrip('next'));
-    el.querySelector('[data-act="home"]')?.addEventListener('click', () => this.engine.toMenu());
-    this.engine.ui.gameLayer.appendChild(el);
-    this.resultsEl = el;
-  },
-
   _showResults() {
     if (this.phase === 'results') return;
     this.phase = 'results';
     const name = this.planet.name;
-    this.resultsEl.querySelector('h2').textContent = `You landed on ${name}!`;
-    this.resultsEl.querySelector('.rp-got span').textContent = this.stars;
     this.level++;
     try { localStorage.setItem(LEVEL_KEY, String(this.level)); } catch {}
-    this.resultsEl.classList.remove('ma-hidden');
+    const got = document.createElement('div');
+    got.className = 'rp-got';
+    got.innerHTML = `<svg viewBox="-1 -1 2 2" aria-hidden="true"><path d="${STAR_D}"/></svg><span>${this.stars}</span>`;
+    this.engine.finish({
+      title: `You landed on ${name}!`,
+      line: 'stars caught',
+      body: got,
+      say: `You landed on ${name}! You caught ${this.stars} stars!`,
+      again: { label: 'Next trip', onClick: () => this._newTrip('next') },
+    });
   },
 
   // ---------- drawing ----------

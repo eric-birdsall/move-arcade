@@ -192,6 +192,11 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     if (e.key === 'ArrowLeft' || e.key === 'PageUp') showPage(page - 1);
   });
 
+  // Shared ending card (see finish() below).
+  const REPLAY = icon('<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4M4 3.5v4.5h4.5"/>');
+  const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
+  let finishEl = null;
+
   let promptText = '';
   prompt.addEventListener('click', () => say(promptText, { force: true }));
 
@@ -250,6 +255,49 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     onPickDistance(fn) {
       distPick.querySelectorAll('[data-distance]').forEach((b) => b.addEventListener('click', () => fn(b.dataset.distance)));
     },
+    // The same ending for every game: a cheer, optional stars, the game's own picture or list (body),
+    // then Play again and Main menu in the same place, with icons for non-readers. Spoken when shown.
+    // opts: { title, line, say, stars, body: Element, again: { label, say, onClick }, extra: [{ label, say, onClick }],
+    //         onMenu, compact (a low bar instead of a dimmed full-screen card), buttons: false (a step before the
+    //         buttons, e.g. picking a picture; call finish again to show them) }.  finish(null) hides it.
+    finish(opts) {
+      finishEl?.remove();
+      finishEl = null;
+      if (!opts) return null;
+      const { title = 'Well done!', line = '', stars = 0, body = null, again = {}, extra = [], onMenu = null, compact = false, buttons = true } = opts;
+      const el = h('div', { class: `ma-finish${compact ? ' ma-finish-compact' : ''}` }, `
+        <div class="ma-finish-card">
+          ${title ? `<h2 class="ma-finish-title"></h2>` : ''}
+          ${stars ? `<div class="ma-finish-stars">${stars > 10 ? `${STAR}<b>× ${stars}</b>`
+            : Array.from({ length: stars }, (_, i) => `<i style="animation-delay:${0.25 + i * 0.12}s">${STAR}</i>`).join('')}</div>` : ''}
+          ${line ? '<p class="ma-finish-line"></p>' : ''}
+          <div class="ma-finish-body"></div>
+          <div class="ma-menu ma-finish-btns"></div>
+        </div>`);
+      if (title) el.querySelector('.ma-finish-title').textContent = title;
+      if (line) el.querySelector('.ma-finish-line').textContent = line;
+      const bodyBox = el.querySelector('.ma-finish-body');
+      if (body) bodyBox.appendChild(body); else bodyBox.remove();
+      const btns = el.querySelector('.ma-finish-btns');
+      const add = (label, sayText, iconSvg, fn, primary) => {
+        const b = h('button', { class: `ma-btn${primary ? ' ma-primary' : ''}`, 'data-hover': '', 'data-say': sayText || label },
+          `${iconSvg || ''}<span></span>`);
+        b.querySelector('span').textContent = label;
+        b.addEventListener('click', fn);
+        btns.appendChild(b);
+      };
+      if (buttons) {
+        add(again.label || 'Play again', again.say, REPLAY, () => again.onClick?.(), true);
+        for (const x of extra) add(x.label, x.say, x.icon, x.onClick, false);
+        if (onMenu) add('Main menu', 'Main menu', ICONS.home, onMenu, false);
+      } else btns.remove();
+      gameLayer.appendChild(el);
+      finishEl = el;
+      const spoken = opts.say ?? [title, line].filter(Boolean).join(' ');
+      if (spoken) say(spoken, { force: true });
+      return el;
+    },
+    get finishOpen() { return !!finishEl?.isConnected; },
     showMenu(on) {
       menu.classList.toggle('ma-hidden', !on);
     },

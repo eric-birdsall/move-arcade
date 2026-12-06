@@ -183,7 +183,6 @@ export const freezeDance = {
   start(engine) {
     this.engine = engine;
     this.band = new Band();
-    this._buildUI();
     this.reset();
   },
 
@@ -207,20 +206,10 @@ export const freezeDance = {
     this.energy = 0;
     this.prevPts = null;
     this.moveIdx = (Math.random() * MOVES.length) | 0;
-    this.againBox.classList.add('ma-hidden');
+    this.engine.finish(null);
     this.band.stop(false);
     this._phase('intro', 3.5);
     this.engine.ui.prompt('Dance when the music plays. When it stops, freeze!');
-  },
-
-  _buildUI() {
-    const bar = document.createElement('div');
-    bar.className = 'ma-hidden';
-    bar.style.cssText = 'position:fixed;left:50%;bottom:5vh;transform:translateX(-50%);pointer-events:none';
-    bar.innerHTML = '<button class="ma-btn ma-primary" data-hover data-say="Dance again" style="pointer-events:auto"><span>Dance again</span></button>';
-    bar.querySelector('button').addEventListener('click', () => this.reset());
-    this.againBox = bar;
-    this.engine.ui.gameLayer.appendChild(bar);
   },
 
   _phase(name, dur = 0) {
@@ -246,8 +235,13 @@ export const freezeDance = {
       this.band.play(0.18);
       const n = this.statues.length;
       ui.prompt(null);
-      say(`You made ${n} ice statues and got ${this.stars} stars! Wonderful dancing!`, { force: true });
-      this.againBox.classList.remove('ma-hidden');
+      this.engine.finish({
+        compact: true,
+        title: 'Wonderful dancing!',
+        stars: this.stars,
+        say: `You made ${n} ice statues and got ${this.stars} stars! Wonderful dancing!`,
+        again: { label: 'Dance again', onClick: () => this.reset() },
+      });
     }
   },
 

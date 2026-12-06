@@ -18,10 +18,6 @@ export const karateBoards={
   const [hands,spot]=this.panel.querySelectorAll('button');
   hands.addEventListener('click',()=>{this.handsOnly=true;this._setupReset();});spot.addEventListener('click',()=>{this._setupReset();engine.recalibrate();});
   engine.ui.gameLayer.appendChild(this.panel);
-  this.results=document.createElement('div');
-  this.results.style.cssText='position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#182d44df;text-align:center';
-  this.results.innerHTML='<div style="background:#fff3d8;color:#2d4353;border:6px solid #e3ad62;border-radius:32px;padding:28px;max-width:85vw"><h2>Great training!</h2><p data-summary style="font-size:24px"></p><div style="display:flex;gap:18px;justify-content:center;flex-wrap:wrap"><button class="ma-btn" data-hover data-say="Train again">Train again</button><button class="ma-btn" data-hover data-say="Main menu">Main menu</button></div></div>';
-  const [again,menu]=this.results.querySelectorAll('button');again.addEventListener('click',()=>this.reset());menu.addEventListener('click',()=>engine.toMenu());engine.ui.gameLayer.appendChild(this.results);
   this.onKey=e=>{
    if(!['running','grace'].includes(engine.state)||this.phase==='results'||e.target.closest?.('input,select,textarea'))return;
    const k=e.key.toLowerCase();if(!['t',' ','k'].includes(k))return;e.preventDefault();this.keys.add(k);
@@ -31,13 +27,13 @@ export const karateBoards={
   addEventListener('keydown',this.onKey);addEventListener('keyup',this.onUp);addEventListener('blur',this.onBlur);
   this.handsOnly=false;this.reset();
  },
- stop(){removeEventListener('keydown',this.onKey);removeEventListener('keyup',this.onUp);removeEventListener('blur',this.onBlur);this.panel?.remove();this.results?.remove();},
+ stop(){removeEventListener('keydown',this.onKey);removeEventListener('keyup',this.onUp);removeEventListener('blur',this.onBlur);this.panel?.remove();},
  onPause(){this.onBlur();this.strikes.reset();this.stance=0;this.sideGrace=0;this.facingAway=0;},
  onResume(){this.engine.ui.prompt(null);say(this.message,{force:true});},
  reset(){
   this.kid=!!this.engine.input?.kidMode;this.total=this.kid?8:12;
   this.broken=0;this.punches=0;this.kicks=0;this.time=0;this.parts=[];this.pop=0;this.target=null;this.body=null;
-  this.strikes=new StrikeTracker();this.results.style.display='none';this.onBlur();this._setupReset();
+  this.strikes=new StrikeTracker();this.engine.finish(null);this.onBlur();this._setupReset();
  },
  _setupReset(){
   this.phase='setup';this.setupTime=0;this.reference=null;this.target=null;this.stance=0;this.sideGrace=0;this.facingAway=0;
@@ -61,8 +57,9 @@ export const karateBoards={
   say(this.broken%4===0?`${this.broken} boards! Great training!`:'Great strike!',{force:true});
  },
  _finish(){
-  this.phase='results';this.target=null;this.results.querySelector('[data-summary]').textContent=`${this.broken} boards broken · ${this.punches} punches · ${this.kicks} kicks`;
-  this.results.style.display='flex';this.message='Training complete!';say(`Well done! You broke ${this.broken} boards!`,{force:true});
+  this.phase='results';this.target=null;this.message='Training complete!';
+  this.engine.finish({title:'Great training!',line:`${this.broken} boards broken · ${this.punches} punches · ${this.kicks} kicks`,stars:this.broken,
+   say:`Well done! You broke ${this.broken} boards!`,again:{label:'Train again',onClick:()=>this.reset()}});
  },
  update(dt,input){
   if(this.phase==='results')return;

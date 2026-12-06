@@ -34,17 +34,6 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 const STYLE = `
 .tu-touch { position: fixed; inset: 0; }
-.tu-results { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(20,12,4,0.5); text-align: center; }
-.tu-card { background: rgba(255,248,235,0.97); color: #3b2a12; border-radius: 36px; padding: 28px 48px; border: 8px solid #f59e0b;
-  box-shadow: 0 20px 50px rgba(0,0,0,.4); }
-.tu-card h2 { font-size: 52px; margin: 0; }
-.tu-count { font-size: min(14vh, 110px); font-weight: 800; line-height: 1.05; }
-.tu-stars { display: flex; justify-content: center; gap: 14px; margin: 6px 0; }
-.tu-stars svg { width: 72px; height: 72px; fill: #f59e0b; }
-.tu-stars .off { opacity: .18; }
-.tu-sub { font-size: 26px; color: #7a5b2a; margin-bottom: 18px; }
-.tu-sub.best { color: #c2410c; font-weight: 800; }
-.tu-card .ma-menu { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
 `;
 const STAR_PATH = Array.from({ length: 10 }, (_, i) => {
   const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 0.42 : 1;
@@ -128,7 +117,7 @@ export const tidyUp = {
     this.said = {};
     this.banner = null; this.bannerT = 0;
     this.endAt = 0;
-    this.resultsEl.classList.add('ma-hidden');
+    this.engine.finish(null);
     this.touchEl.classList.remove('ma-hidden');
     const how = this.engine.input?.gripOn ? 'close your hand to pick it up' : 'touch it to pick it up';
     this.engine.ui.prompt('Carry each toy to the box with the same colour!', { speak: false });
@@ -443,7 +432,7 @@ export const tidyUp = {
     }
   },
 
-  // ---------- results ----------
+  // ---------- touch input ----------
   _buildUI() {
     const layer = this.engine.ui.gameLayer;
 
@@ -478,48 +467,29 @@ export const tidyUp = {
     }
     layer.appendChild(this.touchEl);
 
-    const el = document.createElement('div');
-    el.className = 'tu-results ma-hidden';
-    el.innerHTML = `
-      <div class="tu-card">
-        <h2></h2>
-        <div class="tu-count"></div>
-        <div class="tu-stars"></div>
-        <div class="tu-sub"></div>
-        <div class="ma-menu">
-          <button class="ma-btn ma-primary" data-hover data-say="Play again" data-act="again"><span>Play again</span></button>
-          ${this.engine.hasMenu ? '<button class="ma-btn" data-hover data-say="Main menu" data-act="home"><span>Main menu</span></button>' : ''}
-        </div>
-      </div>`;
-    el.querySelector('[data-act="again"]').addEventListener('click', () => this.reset());
-    el.querySelector('[data-act="home"]')?.addEventListener('click', () => this.engine.toMenu());
-    layer.appendChild(el);
-    this.resultsEl = el;
   },
 
   _showResults() {
-    const el = this.resultsEl;
     const n = this.done;
     const [two, three] = this.cfg.stars;
     const stars = this.kid ? 3 : n >= three ? 3 : n >= two ? 2 : 1;
-    el.querySelector('h2').textContent = this.kid ? 'All tidy!' : "Time's up!";
-    el.querySelector('.tu-count').textContent = n;
-    el.querySelector('.tu-stars').innerHTML = [1, 2, 3].map((i) => `<svg class="${i <= stars ? '' : 'off'}" viewBox="-1 -1 2 2"><path d="${STAR_PATH}"/></svg>`).join('');
-    const sub = el.querySelector('.tu-sub');
+    let line, spoken;
     if (this.kid) {
-      sub.textContent = 'toys put away';
-      sub.classList.remove('best');
-      say('Three stars! The puppy says thank you!', { force: true });
+      line = `${n} toys put away!`;
+      spoken = 'Three stars! The puppy says thank you!';
     } else {
       const best = topScores(ID)[0]?.score ?? 0;
       const newBest = n > best;
       if (qualifies(ID, n)) saveResult(ID, { score: n, stars, duration: ROUND_S, icon: 'puppy' });
-      sub.textContent = newBest ? 'New best!' : `Best: ${best}`;
-      sub.classList.toggle('best', newBest);
-      say(`You put away ${words(n)} toys! ${newBest ? 'New best!' : ''}`, { force: true });
+      line = `${n} toys put away. ${newBest ? 'New best!' : `Best: ${best}`}`;
+      spoken = `You put away ${words(n)} toys! ${newBest ? 'New best!' : ''}`;
     }
     this.touchEl.classList.add('ma-hidden');
-    el.classList.remove('ma-hidden');
+    this.engine.finish({
+      title: this.kid ? 'All tidy!' : "Time's up!",
+      line, stars, say: spoken,
+      again: { onClick: () => this.reset() },
+    });
   },
 
   // ---------- drawing ----------

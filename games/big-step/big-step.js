@@ -78,15 +78,6 @@ export const bigStep = {
     this._jumpLabel();
     L.appendChild(this.card);
 
-    // The den: the end of the trail.
-    this.results = document.createElement('div');
-    this.results.style.cssText = 'position:fixed;left:50%;bottom:40px;transform:translateX(-50%);display:none;gap:18px';
-    this.results.innerHTML = '<button class="ma-btn ma-primary" data-hover data-say="Play again">Play again</button>' +
-      '<button class="ma-btn" data-hover data-say="Main menu">Main menu</button>';
-    const [again, menu] = this.results.querySelectorAll('button');
-    again.addEventListener('click', () => this.reset(false));
-    menu.addEventListener('click', () => engine.toMenu());
-    L.appendChild(this.results);
 
     this.onKey = (e) => {
       if (e.target.closest?.('input,select,textarea') || !['running', 'grace'].includes(engine.state)) return;
@@ -125,7 +116,7 @@ export const bigStep = {
     this.sparkles = [];
     this.pending = null;
     this.croc = null;
-    this.results.style.display = 'none';
+    this.engine.finish(null);
     this.helpEl.style.display = 'block';
     // Course: an equal share of each type, the first always a wall, never the same twice in a row.
     const n = this.kid ? 6 : 9;
@@ -360,7 +351,10 @@ export const bigStep = {
     else if (this.phase === 'trail') this._updateTrail(dt);
     else if (this.phase === 'home') {
       this.homeT += dt;
-      if (this.homeT > 2.2 && this.results.style.display === 'none') this.results.style.display = 'flex';
+      if (this.homeT > 2.2 && !this.engine.ui.finishOpen) {
+        // The fox's prompt already said it: a quiet button bar under the den.
+        this.engine.finish({ compact: true, title: '', say: '', again: { onClick: () => this.reset(false) } });
+      }
       if (Math.random() < dt * 3) this._sparkle(this.denX + (Math.random() - 0.5) * 200, G - 200 - Math.random() * 80, 6);
     }
 

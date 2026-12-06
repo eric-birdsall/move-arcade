@@ -32,12 +32,6 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const ease = (k) => Math.sin(Math.PI * Math.min(1, Math.max(0, k)));
 
 const STYLE = `
-.ap-results { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(10,30,10,0.45); text-align: center; }
-.ap-card { background: rgba(255,251,235,0.97); color: #2d2410; border-radius: 36px; padding: 28px 48px; border: 8px solid #84cc16;
-  box-shadow: 0 20px 50px rgba(0,0,0,.4); }
-.ap-card h2 { font-size: 52px; margin: 0; }
-.ap-sub { font-size: 30px; color: #5b4a1f; margin: 8px 0 22px; }
-.ap-card .ma-menu { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
 `;
 
 // ---------- sound effects ----------
@@ -85,7 +79,6 @@ export const animalParade = {
       s.textContent = STYLE;
       document.head.appendChild(s);
     }
-    this._buildUI();
     this._onKey = (e) => {
       const k = e.key.toLowerCase();
       const ours = this.engine.sim ? k === 'm' : k === ' ';
@@ -120,7 +113,7 @@ export const animalParade = {
     this.confetti = [];
     this.keyRep = false;
     this.keyHold = false;
-    this.resultsEl.classList.add('ma-hidden');
+    this.engine.finish(null);
     this.phase = 'intro';
     this.phaseT = 0;
     this.engine.ui.prompt('Copy the animals!', { speak: false });
@@ -329,31 +322,17 @@ export const animalParade = {
   },
 
   // ---------- results ----------
-  _buildUI() {
-    const el = document.createElement('div');
-    el.className = 'ap-results ma-hidden';
-    el.innerHTML = `
-      <div class="ap-card">
-        <h2>Parade done!</h2>
-        <div class="ap-sub"></div>
-        <div class="ma-menu">
-          <button class="ma-btn ma-primary" data-hover data-say="Play again" data-act="again"><span>Play again</span></button>
-          ${this.engine.hasMenu ? '<button class="ma-btn" data-hover data-say="Main menu" data-act="home"><span>Main menu</span></button>' : ''}
-        </div>
-      </div>`;
-    el.querySelector('[data-act="again"]').addEventListener('click', () => this.reset());
-    el.querySelector('[data-act="home"]')?.addEventListener('click', () => this.engine.toMenu());
-    this.engine.ui.gameLayer.appendChild(el);
-    this.resultsEl = el;
-  },
-
   _showResults() {
     if (this.phase === 'results') return;
     this.phase = 'results';
     const n = this.done.length;
-    this.resultsEl.querySelector('.ap-sub').textContent = `You moved like ${n} animals!`;
-    this.resultsEl.classList.remove('ma-hidden');
-    say(`You moved like ${words(n)} animals! What a parade!`, { force: true });
+    this.engine.finish({
+      title: 'Parade done!',
+      line: `You moved like ${n} animals!`,
+      stars: n,
+      say: `You moved like ${words(n)} animals! What a parade!`,
+      again: { onClick: () => this.reset() },
+    });
   },
 
   // ---------- drawing ----------

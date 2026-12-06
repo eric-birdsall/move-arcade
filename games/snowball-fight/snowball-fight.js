@@ -10,28 +10,24 @@ export const snowballFight = {
   title:'Snowball Fight',
   start(engine) {
     this.engine=engine;
-    this.results=document.createElement('div');
-    this.results.style.cssText='position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#173c58bb;text-align:center;color:#173c58';
-    this.results.innerHTML='<div style="background:#f0fbff;border:4px solid #94dce8;border-radius:28px;padding:32px;max-width:85vw"><h2>Snow much fun!</h2><p data-summary style="font-size:24px"></p><div style="display:flex;gap:18px;justify-content:center;flex-wrap:wrap"><button class="ma-btn" data-hover data-say="Play again">Play again</button><button class="ma-btn" data-hover data-say="Main menu">Main menu</button></div></div>';
-    const [again,menu]=this.results.querySelectorAll('button');
-    again.onclick=()=>this.reset();menu.onclick=()=>engine.toMenu();engine.ui.gameLayer.appendChild(this.results);this.reset();
+    this.reset();
   },
   reset() {
     this.kid=!!this.engine.input?.kidMode;this.time=0;this.remaining=60;this.score=0;this.hits=0;this.blocks=0;
     this.phase='ready';this.clock=4;this.enemyX=500;this.enemyBall=null;this.balls=[];this.particles=[];
     this.held={left:null,right:null};this.scoops={left:0,right:0};this.crouch=false;this.flash=0;this.message='Scoop a snowball. Stand, aim, and release!';
-    this.results.style.display='none';
+    this.engine.finish(null);
     say('Snowball fight! Crouch behind your snow wall to stay safe. Grab a snowball from either pile. Stand up, aim your hand at your opponent, and open it to throw. Without hand shapes, scoop then swing up!',{force:true});
   },
-  stop(){this.results?.remove();},
   onPause(){this.held={left:null,right:null};this.scoops={left:0,right:0};if(this.phase!=='results'){this.enemyBall=null;this.phase='ready';this.clock=2;}},
   burst(x,y,color='#fff',count=20){for(let i=0;i<count;i++)this.particles.push({x,y,vx:(Math.random()-.5)*240,vy:-40-Math.random()*180,life:1,color});},
   feedback(message){this.message=message;this.flash=1.4;},
   finish(){
     this.phase='results';this.held={left:null,right:null};this.enemyBall=null;
     saveResult('snowball-fight',{score:this.score,stars:this.score>=12?3:this.score>=6?2:1,duration:this.time},this.kid);
-    this.results.querySelector('[data-summary]').textContent=`${this.score} hits · ${this.blocks} blocked · ${this.hits} splats taken · Best: ${topScores('snowball-fight',this.kid)[0]?.score || 0}`;
-    this.results.style.display='flex';say(`Great snowball fight! You landed ${this.score} hits and blocked ${this.blocks} snowballs.`,{force:true});
+    this.engine.finish({title:'Snow much fun!',line:`${this.score} hits · ${this.blocks} blocked · Best: ${topScores('snowball-fight',this.kid)[0]?.score || 0}`,
+      stars:this.score>=12?3:this.score>=6?2:1,
+      say:`Great snowball fight! You landed ${this.score} hits and blocked ${this.blocks} snowballs.`,again:{onClick:()=>this.reset()}});
   },
   update(dt,input){
     if(this.phase==='results')return;

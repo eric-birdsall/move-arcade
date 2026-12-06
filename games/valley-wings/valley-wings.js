@@ -33,18 +33,6 @@ export const valleyWings = {
     this.engine = engine;
     engine.ui.prompt(null);
     this.keys = new Set();
-    this.results = document.createElement('div');
-    this.results.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#15394ed9;text-align:center';
-    this.results.innerHTML = `<div style="background:#fff6e2;color:#244354;border:6px solid #ffc57c;border-radius:32px;padding:28px;max-width:85vw">
-      <h2>Welcome home, pilot!</h2><p data-summary style="font-size:24px"></p>
-      <div style="display:flex;gap:18px;justify-content:center;flex-wrap:wrap">
-        <button class="ma-btn" data-hover data-say="Fly again">Fly again</button>
-        <button class="ma-btn" data-hover data-say="Main menu">Main menu</button>
-      </div></div>`;
-    const [again, menu] = this.results.querySelectorAll('button');
-    again.addEventListener('click', () => this.reset());
-    menu.addEventListener('click', () => engine.toMenu());
-    engine.ui.gameLayer.appendChild(this.results);
     this.onKey = e => {
       if (!['running', 'grace'].includes(engine.state) || this.phase === 'results' || e.target.closest?.('input,select,textarea')) return;
       const k = e.key.toLowerCase();
@@ -59,7 +47,6 @@ export const valleyWings = {
   },
   stop() {
     removeEventListener('keydown', this.onKey); removeEventListener('keyup', this.onUp); removeEventListener('blur', this.onBlur);
-    this.results?.remove();
   },
   onPause() {
     this.onBlur(); this.flaps = new FlapTracker(); this.landHold = 0;
@@ -88,7 +75,7 @@ export const valleyWings = {
     }));
     this.finish = this.gates.at(-1).z + 900;
     this.starTrail = this.gates.flatMap(g => [-400, -180, 0].map(d => ({ z: g.z + d, x: g.x, height: g.height, done: false })));
-    this.results.style.display = 'none';
+    this.engine.finish(null);
     this._cue('Flap both arms down, then up, to build speed and take off!');
   },
   _cue(message) {
@@ -109,9 +96,13 @@ export const valleyWings = {
     saveResult('valley-wings', { score: this.stars, stars, duration: this.time }, this.kid);
     const best = topScores('valley-wings', this.kid)[0]?.score || this.stars;
     try { localStorage.setItem('moveArcade.valleyWings.route', String(Math.min(6, this.route + 1))); } catch {}
-    this.results.querySelector('[data-summary]').textContent = `${this.stars} stars · ${this.totalFlaps} flaps · ${this.passes} / ${this.gates.length} passes · Best: ${best} stars`;
-    this.results.style.display = 'flex';
     this._phase('results', 'Beautiful landing! Welcome home, pilot!');
+    this.engine.finish({
+      title: 'Welcome home, pilot!', stars,
+      line: `${this.stars} stars · ${this.totalFlaps} flaps · ${this.passes} / ${this.gates.length} passes · Best: ${best} stars`,
+      say: '',
+      again: { label: 'Fly again', onClick: () => this.reset() },
+    });
   },
   update(dt, input) {
     if (this.phase === 'results') return;

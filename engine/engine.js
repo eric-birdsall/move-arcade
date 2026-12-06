@@ -190,6 +190,11 @@ export class Engine {
   }
 
   // Back to the main menu (only when the engine was made with a game list).
+  // Shared ending card for games (see ui.finish). Adds the Main menu button when there's a menu.
+  finish(opts) {
+    return this.ui.finish(opts && { ...opts, onMenu: this.hasMenu ? () => this.toMenu() : null });
+  }
+
   toMenu() {
     if (!this.hasMenu || this.state === 'boot') return;
     if (this.started && (this.state === 'running' || this.state === 'grace')) this.game?.onPause?.();
@@ -546,7 +551,7 @@ export class Engine {
     if (settings.debug || (this.sim && !onMenu)) this._drawSkeleton();
     if (this.state === 'calibrating') this._drawCalibration();
     this.hctx.clearRect(0, 0, W, H);
-    if (!this.game?.drawsHands) this.drawHands(this.hctx);
+    if (!this.game?.drawsHands || this.ui.finishOpen) this.drawHands(this.hctx);
     if (settings.debug) { this._drawMinimap(); this._drawGripCrops(); }
     this.ui.debug(settings.debug ? this._debugText() : null);
   }

@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-06T16:42:58-07:00',
+    title: 'The same ending in every game',
+    items: [
+      'When a game ends you always see the same card: a cheer, your stars, then Play again and Main menu in the same place.',
+      'The buttons have pictures (a circle arrow and a house), so kids who can\'t read yet can find them.',
+      'Tower Builder, Freeze Dance Party, Number Hop and Mole Stomp now have a Main menu button at the end too.',
+    ],
+  },
+  {
     time: '2026-12-06T11:26:13-07:00',
     title: 'Main menu pages',
     items: [

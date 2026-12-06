@@ -20,11 +20,6 @@ export const firefighterRescue={
  get drawsHands(){return ['running','grace'].includes(this.engine?.state) && this.phase!=='results';},
  start(engine){
   this.engine=engine;
-  this.results=document.createElement('div');
-  this.results.style.cssText='position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#183f52d9;text-align:center';
-  this.results.innerHTML=`<div style="background:#fff5dc;color:#264459;border:6px solid #f6ba54;border-radius:32px;padding:28px;max-width:85vw"><h2>Rescue team heroes!</h2><p data-summary style="font-size:24px"></p><div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap"><button class="ma-btn" data-hover data-say="Rescue again">Rescue again</button><button class="ma-btn" data-hover data-say="Main menu">Main menu</button></div></div>`;
-  const [again,menu]=this.results.querySelectorAll('button');again.addEventListener('click',()=>this.reset());menu.addEventListener('click',()=>engine.toMenu());
-  engine.ui.gameLayer.appendChild(this.results);
   this.onKey=e=>{
    if(!['running','grace'].includes(engine.state) || this.phase==='results' || e.target.closest?.('input,select,textarea'))return;
    const k=e.key.toLowerCase();if(k!==' ' && k!=='m')return;
@@ -35,13 +30,13 @@ export const firefighterRescue={
   addEventListener('keydown',this.onKey);addEventListener('keyup',this.onUp);addEventListener('blur',this.onBlur);
   this.reset();
  },
- stop(){removeEventListener('keydown',this.onKey);removeEventListener('keyup',this.onUp);removeEventListener('blur',this.onBlur);this.results?.remove();},
+ stop(){removeEventListener('keydown',this.onKey);removeEventListener('keyup',this.onUp);removeEventListener('blur',this.onBlur);},
  onPause(){this.onBlur();this.hold=0;this.sweepHold=0;this.tracker=new AlternatingMoves();},
  onResume(){if(CUES[this.phase])say(CUES[this.phase],{force:true});},
  reset(){
   this.kid=!!this.engine.input?.kidMode;this.missions=this.kid?2:3;this.mission=0;
   this.saved=0;this.moves=0;this.time=0;this.anim=0;this.praise=0;this.body=null;
-  this.keyHold=false;this.keyRep=false;this.results.style.display='none';this._phase('drive');
+  this.keyHold=false;this.keyRep=false;this.engine.finish(null);this._phase('drive');
  },
  _phase(phase){
   this.phase=phase;this.count=0;this.hold=0;this.sweepHold=0;this.phaseTime=0;this.cooldown=.7;
@@ -52,8 +47,9 @@ export const firefighterRescue={
  },
  _rep(){this.count++;this.moves++;this.praise=.45;},
  _finish(){
-  this.phase='results';this.results.querySelector('[data-summary]').textContent=`${this.saved} cats rescued · ${this.moves} exercise moves · Great teamwork!`;
-  this.results.style.display='flex';say(`All safe! You rescued ${this.saved} cats! Great teamwork!`,{force:true});
+  this.phase='results';
+  this.engine.finish({title:'Rescue team heroes!',line:`${this.saved} cats rescued · ${this.moves} exercise moves`,stars:this.saved,
+   say:`All safe! You rescued ${this.saved} cats! Great teamwork!`,again:{label:'Rescue again',onClick:()=>this.reset()}});
  },
  update(dt,input){
   if(this.phase==='results')return;

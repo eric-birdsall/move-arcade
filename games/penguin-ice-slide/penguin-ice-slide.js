@@ -16,17 +16,6 @@ export const penguinIceSlide = {
   },
   start(engine) {
     this.engine=engine;this.keys=new Set();
-    this.results=document.createElement('div');
-    this.results.style.cssText='position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#133853c9;text-align:center';
-    this.results.innerHTML=`<div style="background:#eefbff;color:#173d58;border:6px solid #86cfdf;border-radius:32px;padding:28px;max-width:85vw">
-      <h2>Home to the penguin colony!</h2><p data-summary style="font-size:24px"></p>
-      <div style="display:flex;gap:18px;justify-content:center;flex-wrap:wrap">
-        <button class="ma-btn" data-hover data-say="Slide again">Slide again</button>
-        <button class="ma-btn" data-hover data-say="Main menu">Main menu</button>
-      </div></div>`;
-    const [again,menu]=this.results.querySelectorAll('button');
-    again.addEventListener('click',()=>this.reset());menu.addEventListener('click',()=>engine.toMenu());
-    engine.ui.gameLayer.appendChild(this.results);
     this.onKey=(e)=>{
       if(e.target.closest?.('input,select,textarea') || !['running','grace'].includes(engine.state) || this.phase==='results')return;
       const k=e.key.toLowerCase();
@@ -41,7 +30,6 @@ export const penguinIceSlide = {
   },
   stop() {
     removeEventListener('keydown',this.onKey);removeEventListener('keyup',this.onUp);removeEventListener('blur',this.onBlur);
-    this.results?.remove();
   },
   onPause() {this.keys.clear();},
   reset() {
@@ -55,7 +43,7 @@ export const penguinIceSlide = {
     }));
     this.fishes=Array.from({length:this.obstacles.length*2},(_,i)=>({z:600+i*350,lane:[0,-.72,.72][i%3],got:false,passed:false}));
     this.finish=this.obstacles.at(-1).z+750;
-    this.results.style.display='none';
+    this.engine.finish(null);
     say('Let’s slide home! Lean or step sideways to steer. Jump over cracks. Squat under ice arches. Collect the fish!',{force:true});
   },
   _jump() {
@@ -87,9 +75,12 @@ export const penguinIceSlide = {
     const stars=this.cleared>=this.obstacles.length*.85?3:this.cleared>=this.obstacles.length*.5?2:1;
     saveResult('penguin-ice-slide',{score:this.fish,stars,duration:this.time},this.kid);
     const best=topScores('penguin-ice-slide',this.kid)[0]?.score || this.fish;
-    this.results.querySelector('[data-summary]').textContent=`${this.fish} fish · ${this.cleared} / ${this.obstacles.length} obstacles cleared · Best: ${best} fish`;
-    this.results.style.display='flex';
-    say(`Home sweet home! You brought ${this.fish} fish! Great sliding!`,{force:true});
+    this.engine.finish({
+      title: 'Home to the penguin colony!', stars,
+      line: `${this.fish} fish · ${this.cleared} / ${this.obstacles.length} obstacles cleared · Best: ${best} fish`,
+      say: `Home sweet home! You brought ${this.fish} fish! Great sliding!`,
+      again: { label: 'Slide again', onClick: () => this.reset() },
+    });
   },
   update(dt,input) {
     if(this.phase==='results')return;

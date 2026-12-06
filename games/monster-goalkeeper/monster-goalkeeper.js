@@ -17,18 +17,6 @@ export const monsterGoalkeeper = {
   title: 'Monster Goalkeeper',
   start(engine) {
     this.engine = engine;
-    this.results = document.createElement('div');
-    this.results.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#102b3dcc;text-align:center';
-    this.results.innerHTML = `<div style="background:#214657;border:4px solid #ffe39a;border-radius:28px;padding:28px;max-width:85vw;color:#fff7df">
-      <h2>Super keeping!</h2><p data-summary style="font-size:24px"></p>
-      <div style="display:flex;gap:18px;justify-content:center;flex-wrap:wrap">
-        <button class="ma-btn" data-hover data-say="Play again">Play again</button>
-        <button class="ma-btn" data-hover data-say="Main menu">Main menu</button>
-      </div></div>`;
-    const [again, menu] = this.results.querySelectorAll('button');
-    again.addEventListener('click', () => this.reset());
-    menu.addEventListener('click', () => engine.toMenu());
-    engine.ui.gameLayer.appendChild(this.results);
     this.reset();
   },
   reset() {
@@ -38,10 +26,9 @@ export const monsterGoalkeeper = {
     this.time = 0; this.phase = 'ready'; this.clock = 3; this.ball = null;
     this.flash = 0; this.particles = []; this.body = []; this.gloves = [];
     this.message = 'Move sideways. Block the balls with your body!';
-    this.results.style.display = 'none';
+    this.engine.finish(null);
     say('You are the goalkeeper! Move sideways and block the soft balls with your hands, feet, or body. Watch the golden target!', { force: true });
   },
-  stop() { this.results?.remove(); },
   onPause() {
     // Re-announce the same shot after pausing, giving the player time to get ready.
     if (this.phase === 'flight' || this.phase === 'windup') {
@@ -116,9 +103,12 @@ export const monsterGoalkeeper = {
     const stars=this.saves>=this.total*0.8?3:this.saves>=this.total*0.5?2:1;
     saveResult('monster-goalkeeper',{score:this.saves,stars,duration:this.time},this.kid);
     const best=topScores('monster-goalkeeper',this.kid)[0]?.score || this.saves;
-    this.results.querySelector('[data-summary]').textContent = `${this.saves} saves from ${this.total} shots · Best: ${best} · Longest streak: ${this.bestStreak}`;
-    this.results.style.display='flex';
-    say(`Well done! You saved ${this.saves} of ${this.total} shots!`,{force:true});
+    this.engine.finish({
+      title: 'Super keeping!', stars,
+      line: `${this.saves} saves from ${this.total} shots · Best: ${best} · Longest streak: ${this.bestStreak}`,
+      say: `Well done! You saved ${this.saves} of ${this.total} shots!`,
+      again: { onClick: () => this.reset() },
+    });
   },
   update(dt,input) {
     this._track(input);

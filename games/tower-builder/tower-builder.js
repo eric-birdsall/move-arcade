@@ -78,7 +78,6 @@ export const towerBuilder = {
     };
     addEventListener('keydown', this._onKey);
     addEventListener('keyup', this._onKey);
-    this._buildUI();
     this.reset();
   },
 
@@ -97,19 +96,9 @@ export const towerBuilder = {
     this.reached = []; // spot ids already reached (they stay happy)
     this.zoom = this._zoomFor(this.goals[0]);
     this.reps = 0;
-    this.againBox.classList.add('ma-hidden');
+    this.engine.finish(null);
     this._phase('intro');
     this.engine.ui.prompt(`Let's build a tower up to the bird! ${Cap(word(this.goals[0]))} blocks!`);
-  },
-
-  _buildUI() {
-    const bar = document.createElement('div');
-    bar.className = 'ma-hidden';
-    bar.style.cssText = 'position:fixed;left:50%;bottom:5vh;transform:translateX(-50%);pointer-events:none';
-    bar.innerHTML = '<button class="ma-btn ma-primary" data-hover data-say="Build again" style="pointer-events:auto"><span>Build again</span></button>';
-    bar.querySelector('button').addEventListener('click', () => this._topple());
-    this.againBox = bar;
-    this.engine.ui.gameLayer.appendChild(bar);
   },
 
   _phase(name) {
@@ -244,14 +233,20 @@ export const towerBuilder = {
     this.phase = 'done';
     this.phaseT = 0;
     this.engine.ui.prompt(null);
-    say(`You built a tower of ${word(this.tower.length)} blocks, all the way to the moon! Great squats!`, { force: true });
-    this.againBox.classList.remove('ma-hidden');
+    const n = this.tower.length;
+    this.engine.finish({
+      compact: true,
+      title: 'All the way to the moon!',
+      line: `${Cap(word(n))} blocks. Great squats!`,
+      say: `You built a tower of ${word(n)} blocks, all the way to the moon! Great squats!`,
+      again: { label: 'Build again', onClick: () => this._topple() },
+    });
   },
 
   // Build again: the tower tumbles down (gently) and a new one starts.
   _topple() {
     if (this.phase === 'topple') return;
-    this.againBox.classList.add('ma-hidden');
+    this.engine.finish(null);
     const { W, H } = this;
     this.tower.forEach((b, i) => {
       const r = this._blockRect(i);

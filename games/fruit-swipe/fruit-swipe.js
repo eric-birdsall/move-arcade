@@ -12,10 +12,6 @@ const ID = 'fruit-swipe';
 const ROUND_S = 60;
 const COMBO_GAP_S = 0.3; // slices closer together than this chain into a combo
 const HUD_FRUIT = FRUITS.find((f) => f.id === 'melon');
-const STAR_PATH = Array.from({ length: 10 }, (_, i) => {
-  const ang = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 0.42 : 0.95;
-  return `${i ? 'L' : 'M'}${(Math.cos(ang) * r).toFixed(3)} ${(Math.sin(ang) * r).toFixed(3)}`;
-}).join(' ') + 'Z';
 
 const MODES = {
   normal: { minSpeed: 0.9, gravity: 1.5, sizeK: 0.062, bombs: true, specials: true, gap: [1.7, 0.85], wave: [1.6, 4.6], stars: [25, 50] },
@@ -26,20 +22,12 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
 
 const STYLE = `
-.fs-results { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(5,7,13,0.78); text-align: center; }
-.fs-results h2 { font-size: 52px; margin: 0; }
-.fs-score { font-size: 120px; font-weight: 800; line-height: 1; margin: 8px 0 0; text-shadow: 0 0 30px #3ee6ff; }
-.fs-stars { font-size: 64px; letter-spacing: 8px; margin: 4px 0; }
-.fs-stars { display: flex; justify-content: center; gap: 14px; }
-.fs-stars svg { width: 72px; height: 72px; fill: #ffd34d; filter: drop-shadow(0 0 10px #ffb80080); }
-.fs-stars .off { opacity: .2; filter: none; }
 .fs-sub { font-size: 26px; color: var(--ma-muted); margin-bottom: 20px; }
-.fs-sub.best { color: var(--ma-warn); font-weight: 700; }
 .fs-icons { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin: 12px 0 24px; }
 .fs-icons .ma-btn { min-width: 130px; min-height: 130px; padding: 0; }
 .fs-icons .ma-btn img { width: 104px; height: 104px; }
 .fs-board img { width: 40px; height: 40px; vertical-align: middle; margin-left: 6px; }
-.fs-board { list-style: none; padding: 0; margin: 0 auto 24px; display: grid; gap: 6px; width: min(420px, 80vw); font-size: 30px; }
+.fs-board { list-style: none; padding: 0; margin: 0 auto; display: grid; gap: 6px; width: min(420px, 80vw); font-size: 30px; }
 .fs-board li { display: flex; justify-content: space-between; padding: 6px 20px; border-radius: 14px; background: rgba(255,255,255,0.06); }
 .fs-board li.me { background: color-mix(in srgb, var(--ma-accent) 30%, transparent); font-weight: 800; }
 `;
@@ -56,7 +44,6 @@ export const fruitSwipe = {
       s.textContent = STYLE;
       document.head.appendChild(s);
     }
-    this._buildResults();
     this.reset();
   },
 
@@ -90,7 +77,7 @@ export const fruitSwipe = {
     this.warned = false;
     this.phase = 'play';
     this.combo = { left: { n: 0, last: -9 }, right: { n: 0, last: -9 } };
-    this.resultsEl.classList.add('ma-hidden');
+    this.engine.finish(null);
     say('Swipe the fruit!');
   },
 
@@ -347,70 +334,52 @@ export const fruitSwipe = {
   },
 
   // ---------- results ----------
-  _buildResults() {
-    const el = document.createElement('div');
-    el.className = 'fs-results ma-hidden';
-    el.innerHTML = `
-      <div>
-        <h2>Time's up!</h2>
-        <div class="fs-score"></div>
-        <div class="fs-stars"></div>
-        <div class="fs-sub"></div>
-        <div class="fs-pick">
-          <div class="fs-sub">Pick your picture!</div>
-          <div class="fs-icons">${ANIMALS.map((a) => `<button class="ma-btn" data-hover data-say="${ANIMAL_NAMES[a]}" data-icon="${a}"><img src="${animalImage(a)}" alt="${ANIMAL_NAMES[a]}"></button>`).join('')}</div>
-        </div>
-        <ol class="fs-board"></ol>
-        <div class="ma-menu fs-actions">
-          <button class="ma-btn ma-primary" data-hover data-say="Play again" data-act="again"><span>Play again</span></button>
-          ${this.engine.hasMenu
-            ? '<button class="ma-btn" data-hover data-say="Main menu" data-act="home"><span>Main menu</span></button>'
-            : '<button class="ma-btn" data-hover data-say="Check my spot" data-act="spot"><span>My spot</span></button>'}
-        </div>
-      </div>`;
-    el.querySelectorAll('[data-icon]').forEach((b) => b.addEventListener('click', () => this._pickIcon(b.dataset.icon)));
-    el.querySelector('[data-act="again"]').addEventListener('click', () => this.reset());
-    el.querySelector('[data-act="spot"]')?.addEventListener('click', () => { this.reset(); this.engine.recalibrate(); });
-    el.querySelector('[data-act="home"]')?.addEventListener('click', () => this.engine.toMenu());
-    this.engine.ui.gameLayer.appendChild(el);
-    this.resultsEl = el;
-  },
-
+  // Shared ending card. A score good enough for the board first asks for a picture, then shows the board.
   _showResults() {
-    const el = this.resultsEl;
     const [two, three] = this.cfg.stars;
     const stars = this.score >= three ? 3 : this.score >= two ? 2 : 1;
     this.result = { score: this.score, stars, duration: ROUND_S };
     const best = topScores(ID, this.kid)[0]?.score ?? 0;
-    const newBest = this.score > best;
-    el.querySelector('.fs-score').textContent = this.score;
-    el.querySelector('.fs-stars').innerHTML = [1, 2, 3].map((i) => `<svg class="${i <= stars ? '' : 'off'}" viewBox="-1 -1 2 2"><path d="${STAR_PATH}"/></svg>`).join('');
-    const sub = el.querySelector('.fs-sub');
-    sub.textContent = newBest ? 'New best score!' : `Best: ${best}`;
-    sub.classList.toggle('best', newBest);
+    this.newBest = this.score > best;
+    this.best = best;
     const canSave = qualifies(ID, this.score, this.kid);
-    el.querySelector('.fs-pick').classList.toggle('ma-hidden', !canSave);
-    el.querySelector('.fs-board').classList.toggle('ma-hidden', canSave);
-    el.querySelector('.fs-actions').classList.toggle('ma-hidden', canSave);
-    if (!canSave) this._renderBoard(-1);
-    el.classList.remove('ma-hidden');
-    say(`You got ${this.score}! ${newBest ? 'New best score!' : ''} ${canSave ? 'Pick your picture!' : ''}`, { force: true });
+    if (canSave) {
+      const pick = document.createElement('div');
+      pick.innerHTML = `<div class="fs-sub">Pick your picture!</div>
+        <div class="fs-icons">${ANIMALS.map((a) => `<button class="ma-btn" data-hover data-say="${ANIMAL_NAMES[a]}" data-icon="${a}"><img src="${animalImage(a)}" alt="${ANIMAL_NAMES[a]}"></button>`).join('')}</div>`;
+      pick.querySelectorAll('[data-icon]').forEach((b) => b.addEventListener('click', () => this._pickIcon(b.dataset.icon)));
+      this._finishCard(pick, { buttons: false, say: `You got ${this.score}! ${this.newBest ? 'New best score!' : ''} Pick your picture!` });
+    } else {
+      this._finishCard(this._board(-1), { say: `You got ${this.score}!` });
+    }
+  },
+
+  _finishCard(body, more) {
+    const { stars } = this.result;
+    this.engine.finish({
+      title: "Time's up!",
+      line: this.newBest ? `${this.score}! New best score!` : `${this.score} points. Best: ${this.best}`,
+      stars,
+      body,
+      again: { onClick: () => this.reset() },
+      extra: this.engine.hasMenu ? [] : [{ label: 'My spot', say: 'Check my spot', onClick: () => { this.reset(); this.engine.recalibrate(); } }],
+      ...more,
+    });
   },
 
   _pickIcon(icon) {
     const rank = saveResult(ID, { ...this.result, icon }, this.kid);
-    const el = this.resultsEl;
-    el.querySelector('.fs-pick').classList.add('ma-hidden');
-    el.querySelector('.fs-board').classList.remove('ma-hidden');
-    el.querySelector('.fs-actions').classList.remove('ma-hidden');
-    this._renderBoard(rank);
+    this._finishCard(this._board(rank), { say: '' });
   },
 
-  _renderBoard(rank) {
+  _board(rank) {
     const list = topScores(ID, this.kid);
-    this.resultsEl.querySelector('.fs-board').innerHTML = list
+    const ol = document.createElement('ol');
+    ol.className = 'fs-board';
+    ol.innerHTML = list
       .map((e, i) => `<li class="${i === rank ? 'me' : ''}"><span>${i + 1}.<img src="${animalImage(animalId(e.icon))}" alt=""></span><span>${e.score}</span></li>`)
       .join('');
+    return ol;
   },
 
   // ---------- drawing ----------

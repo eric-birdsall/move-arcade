@@ -54,22 +54,7 @@ function mirrored(s) {
 }
 
 const STYLE = `
-.sg-results { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(6,10,24,0.55); text-align: center; }
-.sg-card { background: rgba(240,246,255,0.97); color: #13203d; border-radius: 36px; padding: 28px 48px; border: 8px solid #a78bfa;
-  box-shadow: 0 20px 50px rgba(0,0,0,.4); }
-.sg-card h2 { font-size: 52px; margin: 0; }
-.sg-count { font-size: min(14vh, 110px); font-weight: 800; line-height: 1.05; }
-.sg-stars { display: flex; justify-content: center; gap: 14px; margin: 6px 0; }
-.sg-stars svg { width: 72px; height: 72px; fill: #a78bfa; }
-.sg-stars .off { opacity: .18; }
-.sg-sub { font-size: 26px; color: #4b5a7c; margin-bottom: 18px; }
-.sg-sub.best { color: #7c3aed; font-weight: 800; }
-.sg-card .ma-menu { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
 `;
-const STAR_PATH = Array.from({ length: 10 }, (_, i) => {
-  const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 0.42 : 1;
-  return `${i ? 'L' : 'M'}${(Math.cos(a) * r).toFixed(3)} ${(Math.sin(a) * r).toFixed(3)}`;
-}).join('') + 'Z';
 
 // ---------- sound effects ----------
 let AC = null;
@@ -130,7 +115,6 @@ export const shapeGate = {
     }
     this.wallCanvas = document.createElement('canvas');
     this.wctx = this.wallCanvas.getContext('2d');
-    this._buildUI();
     this._onKey = (e) => {
       if (e.key.toLowerCase() === 'm' && this.engine.sim) this.simMatch = e.type === 'keydown';
       if (e.key === ' ' && e.type === 'keydown' && !this.engine.sim) this.tapJump = this.time;
@@ -169,7 +153,7 @@ export const shapeGate = {
     this.banner = null; this.bannerT = 0;
     this.shake = 0;
     this.endAt = 0;
-    this.resultsEl.classList.add('ma-hidden');
+    this.engine.finish(null);
     this.engine.ui.prompt('Make the shape, and go through the wall!', { speak: false });
     say('Here come the walls! Make the same shape as the hole, and go right through!', { force: true });
   },
@@ -399,48 +383,26 @@ export const shapeGate = {
   },
 
   // ---------- results ----------
-  _buildUI() {
-    const el = document.createElement('div');
-    el.className = 'sg-results ma-hidden';
-    el.innerHTML = `
-      <div class="sg-card">
-        <h2></h2>
-        <div class="sg-count"></div>
-        <div class="sg-stars"></div>
-        <div class="sg-sub"></div>
-        <div class="ma-menu">
-          <button class="ma-btn ma-primary" data-hover data-say="Play again" data-act="again"><span>Play again</span></button>
-          ${this.engine.hasMenu ? '<button class="ma-btn" data-hover data-say="Main menu" data-act="home"><span>Main menu</span></button>' : ''}
-        </div>
-      </div>`;
-    el.querySelector('[data-act="again"]').addEventListener('click', () => this.reset());
-    el.querySelector('[data-act="home"]')?.addEventListener('click', () => this.engine.toMenu());
-    this.engine.ui.gameLayer.appendChild(el);
-    this.resultsEl = el;
-  },
-
   _showResults() {
-    const el = this.resultsEl;
     const n = this.passed;
     const [two, three] = this.cfg.stars;
     const stars = this.kid ? 3 : n >= three ? 3 : n >= two ? 2 : 1;
-    el.querySelector('h2').textContent = this.kid ? 'All done!' : 'Finished!';
-    el.querySelector('.sg-count').textContent = this.kid ? n : `${n} / ${this.cfg.gates}`;
-    el.querySelector('.sg-stars').innerHTML = [1, 2, 3].map((i) => `<svg class="${i <= stars ? '' : 'off'}" viewBox="-1 -1 2 2"><path d="${STAR_PATH}"/></svg>`).join('');
-    const sub = el.querySelector('.sg-sub');
+    let line, spoken;
     if (this.kid) {
-      sub.textContent = 'shapes made';
-      sub.classList.remove('best');
-      say('Three stars! Super shapes!', { force: true });
+      line = `${n} shapes made!`;
+      spoken = 'Three stars! Super shapes!';
     } else {
       const best = topScores(ID)[0]?.score ?? 0;
       const newBest = n > best;
       if (qualifies(ID, n)) saveResult(ID, { score: n, stars, duration: 0, icon: 'gate' });
-      sub.textContent = newBest ? 'New best!' : `Best: ${best}`;
-      sub.classList.toggle('best', newBest);
-      if (newBest) say('New best!', { force: true });
+      line = `${n} of ${this.cfg.gates} shapes. ${newBest ? 'New best!' : `Best: ${best}`}`;
+      spoken = `${n} shapes! ${newBest ? 'New best!' : ''}`;
     }
-    el.classList.remove('ma-hidden');
+    this.engine.finish({
+      title: this.kid ? 'All done!' : 'Finished!',
+      line, stars, say: spoken,
+      again: { onClick: () => this.reset() },
+    });
   },
 
   // ---------- drawing ----------

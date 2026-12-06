@@ -72,12 +72,7 @@ function fogged(hex, d) {
 
 const STYLE = `
 .hh-tap { position: fixed; inset: 0; touch-action: none; }
-.hh-results { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(20,40,60,0.5); text-align: center; }
-.hh-card { background: rgba(255,248,232,0.97); color: #3a2a1a; border-radius: 36px; padding: 24px 44px; border: 8px solid #e8483c;
-  box-shadow: 0 20px 50px rgba(0,0,0,.4); max-width: 90vw; }
-.hh-card h2 { margin: 0 0 8px; font-size: clamp(28px, 5vh, 48px); }
-.hh-card canvas { width: min(80vw, 760px); height: auto; display: block; margin: 0 auto 16px; }
-.hh-card .ma-menu { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
+.hh-friends { width: min(80vw, 760px); height: auto; display: block; background: #fff5e0; border-radius: 24px; }
 `;
 
 // ---------- sound effects ----------
@@ -274,27 +269,12 @@ export const hoseHeroes = {
     }
     layer.appendChild(this.tapEl);
 
-    const el = document.createElement('div');
-    el.className = 'hh-results ma-hidden';
-    el.innerHTML = `
-      <div class="hh-card">
-        <h2 class="hh-title">All the fires are out!</h2>
-        <canvas width="760" height="300"></canvas>
-        <div class="ma-menu">
-          <button class="ma-btn ma-primary" data-hover data-say="Play again" data-act="again"><span>Play again</span></button>
-          ${this.engine.hasMenu ? '<button class="ma-btn" data-hover data-say="Main menu" data-act="home"><span>Main menu</span></button>' : ''}
-        </div>
-      </div>`;
-    el.querySelector('[data-act="again"]').addEventListener('click', () => this._newGame());
-    el.querySelector('[data-act="home"]')?.addEventListener('click', () => this.engine.toMenu());
-    layer.appendChild(el);
-    this.resultsEl = el;
   },
 
   _newGame() {
     this.kid = !!settings.kidMode;
     this.M = this.kid ? MODES.kid : MODES.normal;
-    this.resultsEl.classList.add('ma-hidden');
+    this.engine.finish(null);
     this.tapEl.classList.remove('ma-hidden');
     this.stops = this.M.stops.map((n, k) => this._makeStop(k, n));
     this.finishZ = stopZ(this.stops.length);
@@ -617,11 +597,18 @@ export const hoseHeroes = {
     this.engine.ui.prompt(null);
     this.promptText = '';
     this.tapEl.classList.add('ma-hidden');
-    this.resultsEl.classList.remove('ma-hidden');
     const n = this.saved.length;
-    this.resultsEl.querySelector('.hh-title').textContent = `${n} fires out! ${n} friends saved!`;
-    this._drawFriends(this.resultsEl.querySelector('canvas'));
-    say(`You put out ${words(n)} fires and helped ${words(n)} friends. Thank you, Hose Heroes!`, { force: true });
+    const cv = document.createElement('canvas');
+    cv.width = 760; cv.height = 300;
+    cv.className = 'hh-friends';
+    this._drawFriends(cv);
+    this.engine.finish({
+      title: 'All the fires are out!',
+      line: `${n} fires out! ${n} friends saved!`,
+      body: cv,
+      say: `You put out ${words(n)} fires and helped ${words(n)} friends. Thank you, Hose Heroes!`,
+      again: { onClick: () => this._newGame() },
+    });
   },
 
   _drawFriends(cv) {

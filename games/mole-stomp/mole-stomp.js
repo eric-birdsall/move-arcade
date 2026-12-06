@@ -11,11 +11,6 @@ export const moleStomp = {
   start(engine) {
     this.engine = engine;
     this.reset();
-    const bar = document.createElement('div');
-    bar.style.cssText = 'position:fixed;bottom:18px;left:18px';
-    bar.innerHTML = '<button class="ma-btn" data-hover data-say="Play again">Play again</button>';
-    bar.firstChild.addEventListener('click', () => this.reset());
-    engine.ui.gameLayer.appendChild(bar);
   },
   onPause() {
     this.airborne = false;
@@ -25,6 +20,7 @@ export const moleStomp = {
     this.score = 0; this.time = 0; this.left = 60; this.done = false;
     this.x = 0.5; this.height = 0; this.airborne = false; this.target = null;
     this.next = 2.5; this.flash = 0; this.message = 'Step sideways. Jump and land on a mole!';
+    this.engine.finish(null);
     say(this.message, { force: true });
   },
   update(dt, input) {
@@ -69,8 +65,13 @@ export const moleStomp = {
     if (!input.kidMode) this.left = Math.max(0, this.left - dt);
     if ((!input.kidMode && this.left === 0) || (input.kidMode && this.score >= 10)) {
       this.done = true; this.airborne = false; this.height = 0;
-      this.message = `Well done! ${this.score} moles stomped!`;
-      say(this.message + ' Play again for another round.', { force: true });
+      this.message = `${this.score} moles stomped!`;
+      this.engine.finish({
+        title: 'Great stomping!',
+        line: this.message,
+        stars: this.score,
+        again: { onClick: () => this.reset() },
+      });
     }
   },
   render(c, { W, H, kidMode }) {
@@ -114,7 +115,6 @@ export const moleStomp = {
     c.font = '700 26px system-ui';
     c.fillText(`${this.score} ${kidMode ? '/ 10 moles' : 'moles  •  ' + Math.ceil(this.left) + 's'}`, 500, 110);
     c.font = '600 23px system-ui'; c.fillText(this.message, 500, 163);
-    if (this.done) { c.font = '700 25px system-ui'; c.fillText('Play again below, or cross your arms for the menu.', 500, 220); }
     c.restore();
   },
 };

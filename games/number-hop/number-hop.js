@@ -133,7 +133,6 @@ export const numberHop = {
   start(engine) {
     this.engine = engine;
     this.sense = new HopSense();
-    this._buildUI();
     this.reset();
   },
 
@@ -154,19 +153,9 @@ export const numberHop = {
     this.ripples = [];
     this.confetti = [];
     this.frog = { x: null, y: null, lift: 0 };
-    this.againBox.classList.add('ma-hidden');
+    this.engine.finish(null);
     this._phase('intro');
     this.engine.ui.prompt('Stand still on the middle lily pad!');
-  },
-
-  _buildUI() {
-    const bar = document.createElement('div');
-    bar.className = 'ma-hidden';
-    bar.style.cssText = 'position:fixed;left:50%;bottom:5vh;transform:translateX(-50%);pointer-events:none';
-    bar.innerHTML = '<button class="ma-btn ma-primary" data-hover data-say="Hop again" style="pointer-events:auto"><span>Hop again</span></button>';
-    bar.querySelector('button').addEventListener('click', () => this.reset());
-    this.againBox = bar;
-    this.engine.ui.gameLayer.appendChild(bar);
   },
 
   _phase(name) {
@@ -283,8 +272,14 @@ export const numberHop = {
           this._phase('done');
           sfx.party();
           this._party(W, H);
-          this.engine.ui.prompt(`${Cap(word(this.solved))} hops! You are a super frog!`);
-          this.againBox.classList.remove('ma-hidden');
+          this.engine.ui.prompt(null);
+          this.engine.finish({
+            compact: true,
+            title: 'You are a super frog!',
+            stars: this.solved,
+            say: `${Cap(word(this.solved))} hops! You are a super frog!`,
+            again: { label: 'Hop again', onClick: () => this.reset() },
+          });
         } else if (this.sense.zone === 'center') {
           this._ask();
         } else {

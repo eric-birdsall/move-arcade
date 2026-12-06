@@ -162,3 +162,29 @@ html, body { margin: 0; height: 100%; background: var(--ma-bg); color: var(--ma-
 @keyframes ma-distwarn-fwd { 0%, 100% { transform: translate(100px, 184px); } 50% { transform: translate(100px, 164px); } }
 @keyframes ma-distwarn-back { 0%, 100% { transform: translate(100px, 58px) rotate(180deg); } 50% { transform: translate(100px, 78px) rotate(180deg); } }
 @keyframes ma-distwarn-in { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Shared ending card (ui.finish): same layout and buttons in every game */
+.ma-finish { position: fixed; inset: 0; display: grid; place-items: center; text-align: center;
+  background: rgba(5, 8, 20, 0.55); animation: ma-finish-fade .3s ease-out; }
+.ma-finish-card { max-width: min(92vw, 1100px); max-height: 94vh; overflow: auto; padding: clamp(18px, 3.5vh, 36px) clamp(20px, 3vw, 44px);
+  border-radius: 36px; background: rgba(16, 22, 40, 0.94); border: 3px solid color-mix(in srgb, var(--ma-accent) 55%, transparent);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.45), 0 0 40px color-mix(in srgb, var(--ma-accent) 25%, transparent);
+  animation: ma-finish-pop .45s cubic-bezier(.2, 1.5, .4, 1); }
+.ma-finish-title { margin: 0; font-size: clamp(30px, 5vh, 56px); font-weight: 800; }
+.ma-finish-line { margin: 1vh 0 0; font-size: clamp(18px, 2.8vh, 30px); color: var(--ma-muted); }
+.ma-finish-stars { display: flex; justify-content: center; align-items: center; gap: 1vh; margin-top: 1.2vh; }
+.ma-finish-stars svg { width: clamp(34px, 6vh, 64px); height: auto; fill: #ffd447; filter: drop-shadow(0 0 10px rgba(255, 212, 71, 0.6)); }
+.ma-finish-stars i { display: block; animation: ma-finish-star .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.ma-finish-stars b { font-size: clamp(28px, 5vh, 52px); color: #ffd447; }
+.ma-finish-body { margin-top: 2vh; display: grid; place-items: center; }
+.ma-finish-body canvas { max-width: 100%; height: auto; }
+.ma-finish-btns { margin-top: 3vh; }
+.ma-finish-btns .ma-btn { min-height: clamp(120px, 19vh, 170px); }
+.ma-finish-compact { place-items: end center; background: none; padding-bottom: 4vh; pointer-events: none; }
+.ma-finish-compact .ma-finish-card { padding: 14px 22px; background: rgba(16, 22, 40, 0.8); }
+.ma-finish-compact .ma-finish-btns { margin-top: 1vh; }
+.ma-finish-compact .ma-finish-btns .ma-btn { min-height: clamp(76px, 11vh, 120px); flex-direction: row; padding: 14px 30px; }
+.ma-finish-compact .ma-finish-btns .ma-icon { width: 44px; height: 44px; }
+@keyframes ma-finish-fade { from { opacity: 0; } }
+@keyframes ma-finish-pop { from { transform: scale(.6); opacity: 0; } }
+@keyframes ma-finish-star { from { transform: scale(0) rotate(-90deg); opacity: 0; } }

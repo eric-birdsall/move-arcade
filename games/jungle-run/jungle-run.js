@@ -64,14 +64,10 @@ function fogged(hex, d) {
 
 const STYLE = `
 .jr-tap { position: fixed; inset: 0; }
-.jr-results { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(8,40,14,0.45); text-align: center; }
-.jr-card { background: rgba(255,250,230,0.96); color: #3b2a12; border-radius: 36px; padding: 28px 48px; border: 8px solid #7cc35a;
-  box-shadow: 0 20px 50px rgba(0,0,0,.4); }
-.jr-prize { display: flex; align-items: center; justify-content: center; gap: 48px; margin-bottom: 20px; }
+.jr-prize { display: flex; align-items: center; justify-content: center; gap: 48px; }
 .jr-prize svg.medal { width: min(22vh, 180px); height: auto; }
-.jr-bn { display: flex; align-items: center; gap: 14px; font-size: min(14vh, 110px); font-weight: 800; }
+.jr-bn { color: #ffe14d; display: flex; align-items: center; gap: 14px; font-size: min(14vh, 110px); font-weight: 800; }
 .jr-bn svg { width: min(12vh, 100px); height: auto; }
-.jr-card .ma-menu { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
 `;
 const BANANA_SVG = '<svg viewBox="0 0 60 50" aria-hidden="true"><path d="M8 14 Q14 44 50 38" stroke="#b07f00" stroke-width="15" fill="none" stroke-linecap="round"/><path d="M8 14 Q14 44 50 38" stroke="#ffd84d" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="8" cy="12" r="3.5" fill="#6b4a12"/><circle cx="51" cy="38" r="3" fill="#6b4a12"/></svg>';
 
@@ -203,7 +199,7 @@ export const jungleRun = {
     this.goT = -9;
     this.phase = 'ready';
     this.readyT = 0;
-    this.resultsEl.classList.add('ma-hidden');
+    this.engine.finish(null);
     this.tapEl.classList.remove('ma-hidden');
     const lead = opening === 'next' ? 'Next race! A little faster! ' : opening === 'again' ? "Let's race again! " : "Let's race the frog! ";
     this.engine.ui.prompt('Jump up high to jump over the logs!', { speak: false });
@@ -388,7 +384,7 @@ export const jungleRun = {
     this.confetti = this.confetti.filter((c) => c.y < this.VH + 20);
   },
 
-  // ---------- results ----------
+  // ---------- touch input ----------
   _buildUI() {
     const layer = this.engine.ui.gameLayer;
     // Mouse / touch: tap anywhere to jump (in ?sim=1 the mouse is a hand, so use J or Space there).
@@ -397,45 +393,29 @@ export const jungleRun = {
     if (!this.engine.sim) this.tapEl.addEventListener('pointerdown', (e) => { e.preventDefault(); this._press(); });
     layer.appendChild(this.tapEl);
 
-    const el = document.createElement('div');
-    el.className = 'jr-results ma-hidden';
-    el.innerHTML = `
-      <div class="jr-card">
-        <div class="jr-prize">
-          <svg class="medal" viewBox="0 0 120 160" aria-hidden="true">
-            <path d="M30 0 L52 62 L40 66 L18 4 Z" fill="#e24a3b"/><path d="M90 0 L68 62 L80 66 L102 4 Z" fill="#3b7de2"/>
-            <circle cx="60" cy="102" r="50" class="jr-rim"/><circle cx="60" cy="102" r="40" class="jr-face"/>
-            <text x="60" y="122" text-anchor="middle" font-size="56" font-weight="bold" fill="#fff" class="jr-place">1</text>
-          </svg>
-          <div class="jr-bn">${BANANA_SVG}<span class="jr-got">0</span></div>
-        </div>
-        <div class="ma-menu">
-          <button class="ma-btn ma-primary" data-hover data-act="again"><span>Next race</span></button>
-          ${this.engine.hasMenu ? '<button class="ma-btn" data-hover data-say="Main menu" data-act="home"><span>Main menu</span></button>' : ''}
-        </div>
-      </div>`;
-    el.querySelector('[data-act="again"]').addEventListener('click', () => this._continue());
-    el.querySelector('[data-act="home"]')?.addEventListener('click', () => this.engine.toMenu());
-    layer.appendChild(el);
-    this.resultsEl = el;
   },
 
   _showResults() {
     this.phase = 'results';
     const won = this.R.winner === 'you';
-    const el = this.resultsEl;
-    el.querySelector('.jr-rim').setAttribute('fill', won ? '#d99a00' : '#8f9ba3');
-    el.querySelector('.jr-face').setAttribute('fill', won ? '#ffd23f' : '#d5dde2');
-    el.querySelector('.jr-place').textContent = won ? '1' : '2';
-    el.querySelector('.jr-got').textContent = this.R.got;
-    const btn = el.querySelector('[data-act="again"]');
-    btn.querySelector('span').textContent = won ? 'Next race' : 'Race again';
-    btn.dataset.say = won ? 'Next race' : 'Race again';
-    this.tapEl.classList.add('ma-hidden');
-    el.classList.remove('ma-hidden');
     const n = this.R.got;
+    const prize = document.createElement('div');
+    prize.className = 'jr-prize';
+    prize.innerHTML = `
+      <svg class="medal" viewBox="0 0 120 160" aria-hidden="true">
+        <path d="M30 0 L52 62 L40 66 L18 4 Z" fill="#e24a3b"/><path d="M90 0 L68 62 L80 66 L102 4 Z" fill="#3b7de2"/>
+        <circle cx="60" cy="102" r="50" fill="${won ? '#d99a00' : '#8f9ba3'}"/><circle cx="60" cy="102" r="40" fill="${won ? '#ffd23f' : '#d5dde2'}"/>
+        <text x="60" y="122" text-anchor="middle" font-size="56" font-weight="bold" fill="#fff">${won ? 1 : 2}</text>
+      </svg>
+      <div class="jr-bn">${BANANA_SVG}<span>${n}</span></div>`;
+    this.tapEl.classList.add('ma-hidden');
     const got = n === 1 ? 'You got one banana!' : `You got ${words(n)} bananas!`;
-    say(`${won ? 'You won the race!' : 'The frog won this time. Great running!'} ${got}`, { force: true });
+    this.engine.finish({
+      title: won ? 'You won the race!' : 'Great running!',
+      body: prize,
+      say: `${won ? 'You won the race!' : 'The frog won this time. Great running!'} ${got}`,
+      again: { label: won ? 'Next race' : 'Race again', onClick: () => this._continue() },
+    });
   },
 
   _continue() {
