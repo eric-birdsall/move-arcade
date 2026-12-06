@@ -19,6 +19,13 @@ export const GAMES = [
     load: () => import('./hose-heroes/hose-heroes.js').then((m) => m.hoseHeroes),
   },
   {
+    id: 'balloon-swords',
+    title: 'Balloon Swords',
+    thumb: 'games/balloon-swords/thumb.svg',
+    say: 'Balloon Swords',
+    load: () => import('./balloon-swords/balloon-swords.js').then((m) => m.balloonSwords),
+  },
+  {
     id: 'scratch-magic',
     title: 'Scratch Magic',
     thumb: 'games/scratch-magic/thumb.svg',
