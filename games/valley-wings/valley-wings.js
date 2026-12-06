@@ -1,6 +1,7 @@
 import { say } from '../../engine/voice.js';
 import { saveResult, topScores } from '../../engine/storage.js';
 import { wingPose, FlapTracker } from './movement.js';
+import { settings } from '../../engine/settings.js';
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -220,7 +221,38 @@ export const valleyWings = {
     c.save(); c.translate(0, -54); c.rotate(this.time * 35); box(c, -26, -3, 52, 6, '#deeff1aa', 3); c.restore();
     c.restore();
   },
-  render(c, { W, H }) {
+  _silhouette(c, input) {
+    const player = input.player;
+    const { vw, vh } = input.view || {};
+    if (settings.feed === 'off' || !player?.present || !player.lm || !(vw > 0 && vh > 0)) return;
+    // Use the entire mirrored camera frame so wings and feet remain visible,
+    // even when the engine's hand-selection play box is cropped around the torso.
+    const scale = Math.min(920 / vw, 420 / vh);
+    const ox = (1000 - vw * scale) / 2, oy = 174 + (420 - vh * scale) / 2;
+    const points = player.lm.map(p => ({ x: ox + p.x * scale, y: oy + p.y * scale,
+      visible: p.v >= 0.5 && Number.isFinite(p.x) && Number.isFinite(p.y) }));
+    const visible = i => points[i]?.visible;
+    const width = Math.max(12, Math.min(30, (player.metrics?.scale || 80) * scale * 0.32));
+    c.save(); c.globalAlpha = 0.28; c.fillStyle = '#173e56'; c.strokeStyle = '#173e56';
+    c.lineWidth = width; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath();
+    for (const [a,b] of [[11,12],[11,23],[12,24],[23,24],[11,13],[13,15],[12,14],[14,16],[23,25],[25,27],[24,26],[26,28]]) {
+      if (!visible(a) || !visible(b)) continue;
+      c.moveTo(points[a].x, points[a].y); c.lineTo(points[b].x, points[b].y);
+    }
+    c.stroke();
+    if ([11,12,24,23].every(visible)) {
+      c.beginPath();
+      [11,12,24,23].forEach((i,n) => n ? c.lineTo(points[i].x,points[i].y) : c.moveTo(points[i].x,points[i].y));
+      c.closePath(); c.fill();
+    }
+    if (visible(0)) {
+      c.beginPath(); c.ellipse(points[0].x, points[0].y, width * 0.8, width, 0, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+  },
+  render(c, input) {
+    const { W, H } = input;
     c.save(); c.scale(W / 1000, H / 650);
     const sky = c.createLinearGradient(0, 0, 0, 650);
     sky.addColorStop(0, '#547f9e'); sky.addColorStop(0.55, '#c8e2e3'); sky.addColorStop(1, '#f7dfb0');
@@ -270,6 +302,7 @@ export const valleyWings = {
       }
       if (landing) { box(c, 723, 327, 90, 63, '#f3d6a2'); box(c, 740, 305, 58, 28, '#bb6c54'); box(c, 748, 313, 42, 13, '#cbe9eb', 2); }
     }
+    this._silhouette(c, input);
     if (this.phase === 'flight') {
       for (const g of [...this.gates].reverse()) {
         if (g.done || g.z - this.travel > 2100) continue;
