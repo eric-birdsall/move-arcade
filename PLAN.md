@@ -180,6 +180,17 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - Little kids: nine obstacles, slower speed, wider fish collection and a helper that stops 100 course units before an obstacle until its move is satisfied. Completing the requested move guarantees passage, so a real jump never needs to be held in the air.
 - Fish and collision checks resolve once when passing the object. Results show fish, cleared obstacles and a per-mode personal best using existing local score tables. Replay/menu buttons support hover selection. Keyboard listeners are removed when leaving, and held keys clear on pause/blur.
 
+## Hose Heroes
+
+`games/hose-heroes/hose-heroes.js`. A first-person ride on the back of a fire engine (Canvas 2D pinhole camera, the same approach as Jungle Run) down a town street, spraying a water cannon at numbered fires.
+- **Route:** normal 8 stops with 1, 2, 2, 3, 4, 4, 5, 5 fires; little kids 5 stops with 1, 2, 2, 3, 3. The truck drives, brakes at each stop and drives on when every fire there is out; the last leg ends at the fire station, then a results card shows every friend saved (counted aloud). No timer, no score.
+- **Fires:** six spots per stop (a house window, a yard thing — trash can, doghouse or parked car — and a rooftop, on each side). Numbers are shuffled across the chosen spots. Each fire wears a numeral badge with that many dots; the one to do next glows. A fire shrinks while water hits it and never grows back: 3 s of water (kids 2 s), rooftop fires ×1.4.
+- **Order:** water on the wrong number fizzles with steam and a soft tone; the voice says "That's number three. Find number two!" (at most every 4 s).
+- **Aim:** the average of the hands raised above mid-chest (shoulder line + 0.85 body widths), in play-box screen px; one visible hand aims alone. Water flows while a hand is raised. The landing point is pulled toward the current fire (normal: within 0.22 H, up to 35 %; kids: 0.34 H, 60 %). Splash radius 0.075 H (kids 0.11 H).
+- **Stuck help:** after 5 s without a hit the fire pulses and an arrow points to it; a spoken nudge every 8 s ("Lift your hands up together..." or "Point the water at number two!"). Little kids: the pull grows from 0 to 100 % between 5 and 11 s, so any spray lands.
+- **View:** a drawn kid firefighter (seen from behind) works the left cannon, which turns toward the water; a translucent live silhouette sits behind the cannon (hidden when Camera picture is Hidden). HUD column on the left: stars, then one dot per stop and the station.
+- **Fallbacks:** mouse/touch hold to spray at a spot (not in `?sim=1`, where the mouse is the right hand); arrow keys aim and Space sprays for 2.5 s after the last key.
+
 ## Firefighter Rescue
 
 `games/firefighter-rescue/firefighter-rescue.js` and `movement.js`. Three rescue calls (little kids: two). Each call is drive → pick up hose → extinguish fire → climb ladder → reach for cat → climb down → five-second recovery break. No countdown pressure or automatic exercise completion.

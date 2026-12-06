@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-06T06:03:30-07:00',
+    title: 'New game: Hose Heroes',
+    items: [
+      'Ride on the back of a fire engine and spray the water cannon at fires down a town street. Hold your hands together to aim.',
+      'Every fire has a number. Put them out in order: one, two, three! Each fire shrinks while the water hits it.',
+      'Every fire you put out saves a friend: a cat on a roof, a puppy, a bird, or a family waving thank you.',
+    ],
+  },
+  {
     time: '2026-12-06T04:45:27-07:00',
     title: 'Jungle Run in 3D',
     items: [
