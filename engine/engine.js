@@ -558,25 +558,32 @@ export class Engine {
     }
   }
 
+  // A dashed body outline shows where to stand: fit yourself inside it. Full body by default (TV distance);
+  // head and shoulders only when the distance setting is Near (laptop). It fills green while holding still.
+  // It's a guide only: calibration still accepts any distance where the body is seen well enough.
   _drawCalibration() {
     const { ctx, W, H } = this;
-    const w = Math.min(W * 0.36, H * 0.55), h = H * 0.86;
-    const x = (W - w) / 2, y = H * 0.1;
+    const near = settings.distance === 'near';
+    const u = near ? H * 0.2 : H * 0.096; // one head-height
+    const top = H * (near ? 0.17 : 0.155);
     const k = this._calProgress / CAL_HOLD_S;
+    const path = bodyOutline(W / 2, top, u);
     ctx.save();
-    ctx.setLineDash([18, 14]);
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = k > 0 ? '#4ade80' : 'rgba(255,255,255,0.6)';
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 40);
-    ctx.stroke();
-    ctx.setLineDash([]);
     if (k > 0) {
-      ctx.fillStyle = 'rgba(74, 222, 128, 0.18)';
-      ctx.beginPath();
-      ctx.roundRect(x, y + h * (1 - k), w, h * k, 40);
-      ctx.fill();
+      ctx.save();
+      ctx.clip(path);
+      ctx.fillStyle = 'rgba(74, 222, 128, 0.22)';
+      const bottom = top + 8.1 * u, y = bottom - (bottom - top) * k;
+      ctx.fillRect(0, y, W, H - y);
+      ctx.restore();
     }
+    ctx.setLineDash([16, 12]);
+    ctx.lineWidth = 6;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = k > 0 ? '#4ade80' : 'rgba(255,255,255,0.75)';
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 8;
+    ctx.stroke(path);
     ctx.restore();
   }
 
@@ -699,4 +706,29 @@ export class Engine {
     if (this.ui.bigSettings.isOpen) this._recalAfterSettings = true;
     else this.recalibrate();
   }
+}
+
+// Standing-person outline (arms a little out), centred on cx with the top of the head at top; u = head height.
+function bodyOutline(cx, top, u) {
+  // Right half from the neck down round the arm and leg to the crotch, in head-heights.
+  const half = [
+    [0.22, 0.95], [0.26, 1.18], [0.95, 1.34], [1.22, 1.62], [1.38, 2.8], [1.62, 3.85], [1.6, 4.3], [1.32, 4.32],
+    [1.2, 3.95], [1.02, 2.9], [0.86, 2.2], [0.8, 3.0], [0.92, 4.0], [0.82, 6.0], [0.72, 7.75], [0.9, 8.0],
+    [0.26, 8.0], [0.3, 6.0], [0.0, 4.45],
+  ];
+  const pts = [...half, ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y])]
+    .map(([x, y]) => [cx + x * u, top + y * u]);
+  const path = new Path2D();
+  // Smooth closed curve through the midpoints, using each point as the control point.
+  const mid = (i) => { const a = pts[i % pts.length], b = pts[(i + 1) % pts.length]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+  const m0 = mid(0);
+  path.moveTo(m0[0], m0[1]);
+  for (let i = 1; i <= pts.length; i++) {
+    const c = pts[i % pts.length], m = mid(i);
+    path.quadraticCurveTo(c[0], c[1], m[0], m[1]);
+  }
+  path.closePath();
+  path.moveTo(cx + 0.4 * u, top + 0.48 * u);
+  path.ellipse(cx, top + 0.48 * u, 0.4 * u, 0.5 * u, 0, 0, Math.PI * 2);
+  return path;
 }

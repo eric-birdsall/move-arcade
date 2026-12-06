@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-05T17:59:16-07:00',
+    title: 'Body outline when you start',
+    items: [
+      'When you press Start, a dashed body outline shows where to stand. Step back until you fit inside it.',
+      'The outline fills up green while you hold still, then the game knows where you are.',
+      'With the distance setting on Near (laptop), the outline shows just your head and shoulders.',
+    ],
+  },
+  {
     time: '2026-12-05T17:51:05-07:00',
     title: 'New main menu and pause buttons',
     items: [
