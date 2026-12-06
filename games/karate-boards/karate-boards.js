@@ -32,7 +32,7 @@ export const karateBoards={
   this.handsOnly=false;this.reset();
  },
  stop(){removeEventListener('keydown',this.onKey);removeEventListener('keyup',this.onUp);removeEventListener('blur',this.onBlur);this.panel?.remove();this.results?.remove();},
- onPause(){this.onBlur();this.strikes.reset();this.stance=0;this.sideGrace=0;},
+ onPause(){this.onBlur();this.strikes.reset();this.stance=0;this.sideGrace=0;this.facingAway=0;},
  onResume(){this.engine.ui.prompt(null);say(this.message,{force:true});},
  reset(){
   this.kid=!!this.engine.input?.kidMode;this.total=this.kid?8:12;
@@ -40,7 +40,7 @@ export const karateBoards={
   this.strikes=new StrikeTracker();this.results.style.display='none';this.onBlur();this._setupReset();
  },
  _setupReset(){
-  this.phase='setup';this.setupTime=0;this.reference=null;this.target=null;this.stance=0;this.sideGrace=0;
+  this.phase='setup';this.setupTime=0;this.reference=null;this.target=null;this.stance=0;this.sideGrace=0;this.facingAway=0;
   this.strikes?.reset();this.panel.style.display='flex';this.message='Face the camera. Stand where your whole body is visible.';
   say(this.handsOnly?'Hands-only training. Face the camera to check your stance.':this.message,{force:true});
  },
@@ -50,7 +50,7 @@ export const karateBoards={
   const side=Math.floor(index/2)%2?-1:1;
   const kind=this.handsOnly || index%2===0?'punch':'kick';
   this.target={side,kind,x:500+side*(this.kid?285:345),y:kind==='punch'?270:440,w:this.kid?94:76,h:this.kid?118:96,kid:this.kid};
-  this.phase='board';this.clock=.9;this.stance=0;this.sideGrace=0;this.strikes.reset();
+  this.phase='board';this.clock=.25;this.stance=0;this.sideGrace=0;this.facingAway=0;this.strikes.reset();
   this.message=`Turn ${side<0?'LEFT':'RIGHT'} — ${kind==='punch'?'PUNCH the high board!':'KICK the low board!'}`;
   say(this.message,{force:true});
  },
@@ -91,12 +91,21 @@ export const karateBoards={
   const b=this.target;
   this.clock=Math.max(0,this.clock-dt);
   const turned=sideways(this.body,this.reference,b.side)||this.keys.has('t');
-  this.stance=turned?Math.min(.35,this.stance+dt):Math.max(0,this.stance-dt*2);
-  if(this.stance>=.3)this.sideGrace=.35;else this.sideGrace=Math.max(0,this.sideGrace-dt);
-  const strike=this.strikes.update(this.body,this.reference,b,dt);
-  this.feetMissing=b.kind==='kick'&&!this.body?.feet;
-  if(this.feetMissing&&!this.keys.has('t')){this.message='Step back so the camera can see your feet.';return;}
-  if(this.clock===0 && this.sideGrace>0 && (strike || key===b.kind))this._break();
+  this.stance=turned?Math.min(.22,this.stance+dt):Math.max(0,this.stance-dt);
+  if(this.stance>=.18)this.sideGrace=1;
+  // Retain an established stance through shoulder/nose jitter during a strike.
+  // Turning clearly away or losing the body requires setting the stance again.
+  const opposite=this.body?.seen(0) && b.side*(this.body.lm[0].x-this.body.m.shoulderMid.x)<-this.reference.scale*.15;
+  const front=this.body && Math.abs(this.body.lm[11].x-this.body.lm[12].x)>this.reference.width*.96;
+  this.facingAway=(opposite||front)&&!this.keys.has('t')?this.facingAway+dt:0;
+  if(!this.body || this.facingAway>(opposite ? 0.25 : 0.75)){this.sideGrace=0;this.stance=0;}
+  const canScore=this.clock===0 && this.sideGrace>0;
+  const strike=this.strikes.update(this.body,this.reference,b,dt,canScore);
+  this.feetMissing=b.kind==='kick' && ![0,1].some(s=>this.body?.seen(23+s)&&this.body?.seen(27+s));
+  const cue=`Turn ${b.side<0?'LEFT':'RIGHT'} — ${b.kind==='punch'?'PUNCH the high board!':'KICK the low board!'}`;
+  this.message=this.feetMissing&&!this.keys.has('t')?'Step back so the camera can see your kicking foot.':cue;
+  if(this.feetMissing&&!this.keys.has('t'))return;
+  if(canScore && (strike || key===b.kind))this._break();
  },
  _holder(c,side,board){
   c.save();c.translate(side<0?28:972,470);c.scale(side<0?1:-1,1);
