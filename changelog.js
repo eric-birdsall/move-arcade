@@ -3,6 +3,14 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-06T06:22:07-07:00',
+    title: 'Too close / too far card',
+    items: [
+      'A red card in the corner shows a map of the camera\'s view with you as a dot, and says Move forward or Move back when you\'re too far or too close.',
+      'It shows on the setup screen and during games (compared with where you stood at the spot check). Tap it to hear it again.',
+    ],
+  },
+  {
     time: '2026-12-06T06:17:59-07:00',
     title: 'New game: Balloon Swords',
     items: [

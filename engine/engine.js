@@ -37,6 +37,9 @@ const CAL_HOLD_S = 2; // hold still this long to finish the "stand in the box" c
 const RETURN_HOLD_S = 1; // after auto-pause: visible this long before the countdown
 const COUNT_STEP_S = 0.8;
 const NUM_POSES = 2; // detect a second body so passers-by don't steal the lock
+// Too close / too far card during play: body size vs. the size at the spot check.
+const PLAY_CLOSE = 1.4, PLAY_CLOSE_OK = 1.2; // show "Move back" above this, clear below the second
+const PLAY_FAR = 0.7, PLAY_FAR_OK = 0.83; // show "Move forward" below this, clear above the second
 const HAND_COLORS = { left: '#ff5ad1', right: '#3ee6ff' };
 
 function ensureStyles() {
@@ -294,6 +297,7 @@ export class Engine {
     else if (this._wasMenu) this.ui.prompt(null);
     this._wasMenu = state === 'menu';
     this.hover.reset();
+    this._dw = null; // too close / too far card starts fresh in every state
     if (state === 'calibrating') {
       this.cal = null;
       this._calProgress = 0;
@@ -305,6 +309,38 @@ export class Engine {
   }
 
   _updateState(t, dt, p) {
+    this._stepState(t, dt, p);
+    // Too close / too far card: on the setup screen it follows the outline check (right side, the
+    // prompt already speaks); in play it compares body size with the spot check and speaks once.
+    const play = this.state === 'running';
+    const raw = this.state === 'calibrating' ? this._calDistKind : play ? this._playDistKind(p) : null;
+    const kind = this._debounceDistWarn(raw, dt, play ? (raw ? 1 : 0.5) : 0.35);
+    this.ui.distWarn(kind, { side: this.state === 'calibrating' ? 'right' : 'left', speak: play });
+  }
+
+  // Raw too close / too far guess this frame, with a gap between the show and clear sizes.
+  _playDistKind(p) {
+    const m = p?.present ? p.metrics : null;
+    if (!m || !this.cal?.scale) return null;
+    const r = m.scale / this.cal.scale, shown = this._dw?.kind;
+    if (r > (shown === 'back' ? PLAY_CLOSE_OK : PLAY_CLOSE)) return 'back';
+    // Too far needs the hips in view (as at the spot check), so turning sideways at a laptop,
+    // where only shoulder width gives the size, doesn't look like walking away.
+    if (this.cal.useHips && m.hipsOk && r < (shown === 'forward' ? PLAY_FAR_OK : PLAY_FAR)) return 'forward';
+    return null;
+  }
+
+  // A new answer must hold for `hold` seconds before the card changes, so it doesn't flicker.
+  _debounceDistWarn(raw, dt, hold) {
+    const w = this._dw || (this._dw = { kind: null, cand: null, t: 0 });
+    if (raw === w.kind) { w.cand = null; return w.kind; }
+    if (w.cand !== raw) { w.cand = raw; w.t = 0; }
+    w.t += dt;
+    if (w.t >= hold) { w.kind = raw; w.cand = null; }
+    return w.kind;
+  }
+
+  _stepState(t, dt, p) {
     const present = !!p?.present;
     switch (this.state) {
       case 'calibrating':
@@ -353,6 +389,7 @@ export class Engine {
     const g = this._calGuide();
     let msg, ok = false;
     this._calFit = false;
+    this._calDistKind = null;
     if (!m) {
       msg = 'Stand where the camera can see you!';
     } else {
@@ -363,9 +400,9 @@ export class Engine {
       const head = p.lm[LM.nose];
       const motion = this._calPrev ? Math.hypot(m.shoulderMid.x - this._calPrev.x, m.shoulderMid.y - this._calPrev.y) / Math.max(dt, 1e-3) / m.scale : 0;
       this._calPrev = m.shoulderMid;
-      if (head.v < 0.5 || head.y < 0 || ratio > FIT_MAX) msg = 'Step back a little!';
-      else if (ratio < FIT_MIN) msg = 'Come a little closer!';
-      else if (g.dist !== 'near' && !m.hipsOk) msg = 'Step back a little!';
+      if (head.v < 0.5 || head.y < 0 || ratio > FIT_MAX) { msg = 'Step back a little!'; this._calDistKind = 'back'; }
+      else if (ratio < FIT_MIN) { msg = 'Come a little closer!'; this._calDistKind = 'forward'; }
+      else if (g.dist !== 'near' && !m.hipsOk) { msg = 'Step back a little!'; this._calDistKind = 'back'; }
       else if (offCentre > 1.3) msg = 'Move to the middle!';
       else if (motion > 0.8) { this._calFit = true; msg = 'Now stand still!'; }
       else { this._calFit = true; ok = true; msg = 'Hold still…'; }

@@ -37,6 +37,26 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     </div>`);
   const prompt = h('div', { class: 'ma-prompt ma-hidden', role: 'status' });
   const count = h('div', { class: 'ma-count ma-hidden' });
+  // Too close / too far card: a top-down map of the camera's view (camera at the top, its view
+  // widening toward the player). Orange near the camera is too close, white is the good spot.
+  // The dot is you; the arrow shows which way to go. Tap it to hear the line again.
+  const DIST_WARN = {
+    forward: { label: 'Move forward', say: 'Come a little closer!' },
+    back: { label: 'Move back', say: 'Step back a little!' },
+  };
+  const distWarn = h('div', { class: 'ma-distwarn ma-hidden', role: 'status' }, `
+    <svg class="ma-distwarn-map" viewBox="0 0 200 200" aria-hidden="true">
+      <path d="M58 8h84l-12 14H70z" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M100 34L136 92H64z" fill="#f2753a"/>
+      <path d="M64 92h72l46 74H18z" fill="#fff6ee"/>
+      <g class="ma-distwarn-you">
+        <path class="ma-distwarn-arrow" d="M0 -20v-24m-12 12l12-14 12 14" fill="none" stroke="#111" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle r="13" fill="#fff" stroke="#111" stroke-width="3"/>
+      </g>
+    </svg>
+    <div class="ma-distwarn-label"></div>`);
+  let distWarnKind = null;
+  distWarn.addEventListener('click', () => distWarnKind && say(DIST_WARN[distWarnKind].say, { force: true }));
   // Big icons above the pause-menu labels, so non-readers can tell the buttons apart.
   const icon = (body) => `<svg class="ma-icon" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
   const ICONS = {
@@ -127,7 +147,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
   const gameLayer = h('div', { class: 'ma-game-layer ma-hidden' });
   const big = buildSettingsScreen({ cameraSelect: panel.querySelector('[data-camera]') });
   const news = buildChangelogScreen(changelog || []);
-  ui.append(gameLayer, menu, distPick, prompt, count, pause, big.el, news.el, toast, camdot, gear, panel, debug, start);
+  ui.append(gameLayer, menu, distPick, prompt, distWarn, count, pause, big.el, news.el, toast, camdot, gear, panel, debug, start);
 
   // Settings wiring
   for (const el of panel.querySelectorAll('[data-key]')) {
@@ -171,6 +191,17 @@ export function buildUI(root, { title, games = null, changelog = null }) {
         if (speak) say(text);
       }
       prompt.classList.remove('ma-hidden');
+    },
+    // kind: 'forward' | 'back' | null. side: 'left' (in play) or 'right' (setup, clear of the distance buttons).
+    distWarn(kind, { side = 'left', speak = false } = {}) {
+      if (kind === distWarnKind && distWarn.dataset.side === side) return;
+      distWarnKind = kind;
+      distWarn.classList.toggle('ma-hidden', !kind);
+      if (!kind) return;
+      distWarn.dataset.kind = kind;
+      distWarn.dataset.side = side;
+      distWarn.querySelector('.ma-distwarn-label').textContent = DIST_WARN[kind].label;
+      if (speak) say(DIST_WARN[kind].say);
     },
     count(n) {
       count.classList.toggle('ma-hidden', !n);

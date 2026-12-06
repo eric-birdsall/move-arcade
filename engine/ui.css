@@ -135,3 +135,20 @@ html, body { margin: 0; height: 100%; background: var(--ma-bg); color: var(--ma-
 .ma-dist-btn { min-width: 0; width: min(200px, 17vw); min-height: 0; padding: 12px 14px; flex-direction: column; gap: 4px; }
 .ma-dist-btn.ma-on { border-color: var(--ma-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ma-ok) 40%, transparent); }
 .ma-dist-icon { width: clamp(40px, 8vh, 72px); height: clamp(40px, 8vh, 72px); }
+
+/* Too close / too far card */
+.ma-distwarn { position: fixed; top: 3vh; left: 2vw; width: clamp(150px, 19vh, 260px); padding: 10px 10px 0;
+  border-radius: 18px; border: 5px solid #e11d2a; cursor: pointer; overflow: hidden; text-align: center;
+  background: radial-gradient(ellipse at 50% 38%, #e11d2a 0%, #7a0d14 55%, #1a0508 100%);
+  box-shadow: 0 0 0 2px rgba(0,0,0,.5), 0 0 30px rgba(225, 29, 42, .55); animation: ma-distwarn-in .25s ease-out; }
+.ma-distwarn[data-side="right"] { left: auto; right: 2vw; top: 50%; transform: translateY(-50%); animation: none; }
+.ma-distwarn-map { display: block; width: 100%; height: auto; }
+.ma-distwarn-label { margin: 0 -10px; padding: 8px 6px 10px; background: #0d0f16; color: #f3efe9;
+  font-size: clamp(18px, 2.6vh, 30px); font-weight: 800; line-height: 1.1; text-transform: uppercase; letter-spacing: .02em; }
+/* The dot (you) sits past the base of the view when too far, in the orange when too close. */
+.ma-distwarn-you { transform-box: view-box; transform-origin: 0 0; }
+.ma-distwarn[data-kind="forward"] .ma-distwarn-you { animation: ma-distwarn-fwd 1.2s ease-in-out infinite; }
+.ma-distwarn[data-kind="back"] .ma-distwarn-you { animation: ma-distwarn-back 1.2s ease-in-out infinite; }
+@keyframes ma-distwarn-fwd { 0%, 100% { transform: translate(100px, 184px); } 50% { transform: translate(100px, 164px); } }
+@keyframes ma-distwarn-back { 0%, 100% { transform: translate(100px, 58px) rotate(180deg); } 50% { transform: translate(100px, 78px) rotate(180deg); } }
+@keyframes ma-distwarn-in { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
