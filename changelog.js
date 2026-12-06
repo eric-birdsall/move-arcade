@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-06T10:13:51-07:00',
+    title: 'New game: Number Hop',
+    items: [
+      'Numbered lily pads lie in front of you, behind you and to each side. Hop to the number the frog asks for.',
+      'Later questions count on: hop to three, then to one more than three. Big kids also add two numbers.',
+      'A wrong pad just says its number, and the right pad lights up if you need help.',
+    ],
+  },
+  {
     time: '2026-12-06T09:15:18-07:00',
     title: 'New game: Tower Builder',
     items: [

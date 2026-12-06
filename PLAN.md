@@ -201,6 +201,14 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **View:** a drawn kid firefighter (seen from behind) works the left cannon, which turns toward the water; a translucent live silhouette sits behind the cannon (hidden when Camera picture is Hidden). HUD column on the left: stars, then one dot per stop and the station.
 - **Fallbacks:** mouse/touch hold to spray at a spot (not in `?sim=1`, where the mouse is the right hand); arrow keys aim and Space sprays for 2.5 s after the last key.
 
+## Number Hop
+
+`games/number-hop/number-hop.js`. Hop between real spots on the floor to answer number questions. Four numbered lily pads (front, back, left, right) around a middle pad; the frog on screen follows where you stand; the front pad is drawn at the top.
+- **Sensing (`HopSense`):** a home spot is taken after 1.2 s seen at the start. Sideways = hip x offset in body units (threshold 0.6); forward/back = log(body size / home size) (threshold ±0.095, ≈ ×1.1 / ×0.91: a ~35 cm kid hop from 2.5 m is ≈ ±0.13). Larger axis wins; 0.3 s on a pad counts as landing. While in the middle, home follows slow drift. Stays under the engine's Move forward / Move back thresholds (×1.4 / ×0.7).
+- **Questions:** 8 per game (kids) or 10. Kids: numbers 1–5, then 1–10, then counting on ("Hop to three. Now hop to one more than three!", standing on 3 to find 4). Big kids: 1–10, one more / one less, then adding ("two plus three"). After each answer: "Hop back to the middle!" (after 12 s the current spot becomes the middle).
+- **No-fail:** a wrong pad wiggles and says its number; after 2 wrong pads or 9 s the right pad glows and the voice says where it is ("Four is behind you!").
+- **Testing in the simulator:** ←/→ twice = left/right pad, [ = forward, ] = back.
+
 ## Tower Builder
 
 `games/tower-builder/tower-builder.js`. Squat-to-reach reps that teach counting. Each block: **ready** (block bobs on the cart, bottom left; `signals.squatting` or S grabs it) → **carry** (block rides above your hands; standing with a wrist 0.15 body units above the nose, or Space, throws it) → **fly** (0.6 s arc to the tower top) → land with a squash wobble.

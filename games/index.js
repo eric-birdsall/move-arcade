@@ -5,6 +5,13 @@
 
 export const GAMES = [
   {
+    id: 'number-hop',
+    title: 'Number Hop',
+    thumb: 'games/number-hop/thumb.svg',
+    say: 'Number Hop',
+    load: () => import('./number-hop/number-hop.js').then((m) => m.numberHop),
+  },
+  {
     id: 'tower-builder',
     title: 'Tower Builder',
     thumb: 'games/tower-builder/thumb.svg',
