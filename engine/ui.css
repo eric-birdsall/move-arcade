@@ -116,10 +116,20 @@ html, body { margin: 0; height: 100%; background: var(--ma-bg); color: var(--ma-
 .ma-hub { position: fixed; inset: 0; }
 .ma-hub-title { position: absolute; top: 3vh; left: 3vw; font-size: clamp(20px, 2.4vw, 34px); font-weight: 800; letter-spacing: .02em;
   text-shadow: 0 0 20px color-mix(in srgb, var(--ma-accent) 60%, transparent); }
-.ma-hub-games { position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%);
-  display: grid; grid-template-columns: repeat(4, min(16vw, 22vh)); gap: 2.4vh 2vw; }
-.ma-game-card { flex-direction: column; width: 100%; min-width: 0; min-height: 0; padding: 8px 8px 10px; gap: 6px;
-  border-radius: 20px; font-size: clamp(14px, 1.5vw, 24px); line-height: 1.1; }
+.ma-hub-games { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: grid; grid-template-columns: repeat(4, min(17vw, 33vh)); gap: 4vh 2.2vw; }
+.ma-game-card { flex-direction: column; width: 100%; min-width: 0; min-height: 0; padding: 10px 10px 12px; gap: 8px;
+  border-radius: 22px; font-size: clamp(15px, 1.7vw, 28px); line-height: 1.1; }
+/* Page arrows either side of the tiles, and dots showing which page this is */
+.ma-page-btn { position: absolute; top: 50%; transform: translateY(-50%); min-width: 0; min-height: 0;
+  width: clamp(64px, 7vw, 120px); height: clamp(110px, 24vh, 220px); padding: 0; border-radius: 28px; }
+.ma-page-btn.ma-hover, .ma-page-btn:hover { transform: translateY(-50%) scale(1.06); }
+.ma-page-btn .ma-icon { width: 70%; height: auto; }
+.ma-page-prev { left: max(2vw, calc(50% - 2 * min(17vw, 33vh) - 3.3vw - clamp(64px, 7vw, 120px) - 2vw)); }
+.ma-page-next { right: max(2vw, calc(50% - 2 * min(17vw, 33vh) - 3.3vw - clamp(64px, 7vw, 120px) - 2vw)); }
+.ma-page-dots { position: absolute; left: 50%; bottom: 12vh; transform: translateX(-50%); display: flex; gap: 14px; }
+.ma-page-dots span { width: 16px; height: 16px; border-radius: 50%; background: rgba(255,255,255,0.3); }
+.ma-page-dots span.ma-on { background: var(--ma-accent); box-shadow: 0 0 12px var(--ma-accent); }
 .ma-game-card.ma-hover, .ma-game-card:hover { transform: scale(1.08); }
 .ma-game-thumb { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px;
   border: 2px solid rgba(255,255,255,0.12); background: #05070d; }

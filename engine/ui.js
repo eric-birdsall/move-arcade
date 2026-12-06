@@ -76,15 +76,23 @@ export function buildUI(root, { title, games = null, changelog = null }) {
         <button class="ma-btn${games ? '' : ' ma-hidden'}" data-hover data-say="Main menu" id="ma-home">${ICONS.home}<span>Main menu</span></button>
       </div>
     </div>`);
-  // Main menu: small game tiles in a 4-column grid, sized so four rows fit (empty slots stay blank).
+  // Main menu: game tiles in pages of 4 × 2, with big arrow buttons to flip pages (they wrap around).
   // Inside [data-fist-only] a button is picked by closing a hand into a fist (no hover timer) when fist moves are on.
+  const PER_PAGE = 8;
+  const pages = [];
+  for (let i = 0; i < (games || []).length; i += PER_PAGE) pages.push(games.slice(i, i + PER_PAGE));
+  const arrow = (dir) => `<svg class="ma-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="${dir < 0 ? 'M15 4l-8 8 8 8' : 'M9 4l8 8-8 8'}"/></svg>`;
   const menu = h('div', { class: 'ma-hub ma-hidden', 'data-fist-only': '' }, `
     <div class="ma-hub-title">${title}</div>
-    <div class="ma-hub-games">
-      ${(games || []).map((g) => `<button class="ma-btn ma-game-card" data-hover data-say="${g.say || g.title}" data-game="${g.id}">
-        ${g.thumb ? `<img class="ma-game-thumb" src="${g.thumb}" alt="">` : ''}<span>${g.title}</span>
+    ${pages.map((pg, i) => `<div class="ma-hub-games${i ? ' ma-hidden' : ''}" data-page="${i}">
+      ${pg.map((g) => `<button class="ma-btn ma-game-card" data-hover data-say="${g.say || g.title}" data-game="${g.id}">
+        ${g.thumb ? `<img class="ma-game-thumb" src="${g.thumb}" alt="" loading="lazy">` : ''}<span>${g.title}</span>
       </button>`).join('')}
-    </div>
+    </div>`).join('')}
+    ${pages.length > 1 ? `
+    <button class="ma-btn ma-page-btn ma-page-prev" data-hover data-say="Back" data-page-step="-1" aria-label="Previous page">${arrow(-1)}</button>
+    <button class="ma-btn ma-page-btn ma-page-next" data-hover data-say="More games" data-page-step="1" aria-label="Next page">${arrow(1)}</button>
+    <div class="ma-page-dots">${pages.map((_, i) => `<span${i ? '' : ' class="ma-on"'}></span>`).join('')}</div>` : ''}
     <div class="ma-hub-corner ma-hub-left">
       <button class="ma-btn" data-hover data-say="Settings" data-settings><span>Settings</span></button>
     </div>
@@ -168,6 +176,21 @@ export function buildUI(root, { title, games = null, changelog = null }) {
   // Menu and pause screens open the big hand-friendly settings screen.
   ui.querySelectorAll('[data-settings]').forEach((b) => b.addEventListener('click', () => big.open()));
   ui.querySelectorAll('[data-whatsnew]').forEach((b) => b.addEventListener('click', () => news.open()));
+
+  // Menu pages: arrow buttons (hands, clicks) and the ← / → keys while the menu is up.
+  let page = 0;
+  const showPage = (n) => {
+    if (pages.length < 2) return;
+    page = (n + pages.length) % pages.length;
+    menu.querySelectorAll('[data-page]').forEach((el) => el.classList.toggle('ma-hidden', Number(el.dataset.page) !== page));
+    menu.querySelectorAll('.ma-page-dots span').forEach((d, i) => d.classList.toggle('ma-on', i === page));
+  };
+  menu.querySelectorAll('[data-page-step]').forEach((b) => b.addEventListener('click', () => showPage(page + Number(b.dataset.pageStep))));
+  addEventListener('keydown', (e) => {
+    if (menu.classList.contains('ma-hidden') || e.target.closest?.('input, select, textarea')) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') showPage(page + 1);
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') showPage(page - 1);
+  });
 
   let promptText = '';
   prompt.addEventListener('click', () => say(promptText, { force: true }));

@@ -3,6 +3,14 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-06T11:26:13-07:00',
+    title: 'Main menu pages',
+    items: [
+      'The main menu shows eight bigger game pictures at a time.',
+      'Point at the big arrows on each side and make a fist (or hold your hand there) to see more games.',
+    ],
+  },
+  {
     time: '2026-12-06T10:13:51-07:00',
     title: 'New game: Number Hop',
     items: [
