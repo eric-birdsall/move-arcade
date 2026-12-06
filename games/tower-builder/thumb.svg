@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb0ee"/><stop offset="1" stop-color="#cdeeff"/></linearGradient></defs>
+  <rect width="320" height="180" fill="url(#sky)"/>
+  <ellipse cx="80" cy="166" rx="130" ry="30" fill="#8fd07a"/>
+  <rect y="160" width="320" height="20" fill="#5aa84a"/>
+  <g font-family="ui-rounded, system-ui, sans-serif" font-weight="900" font-size="17" fill="#fff" text-anchor="middle" stroke="rgba(0,0,0,0.3)" stroke-width="1">
+    <rect x="215" y="134" width="46" height="26" rx="5" fill="#ff5a6e"/><text x="238" y="153">1</text>
+    <rect x="215" y="108" width="46" height="26" rx="5" fill="#ffb02e"/><text x="238" y="127">2</text>
+    <rect x="215" y="82" width="46" height="26" rx="5" fill="#ffe14d"/><text x="238" y="101">3</text>
+    <rect x="215" y="56" width="46" height="26" rx="5" fill="#4ade80"/><text x="238" y="75">4</text>
+    <rect x="90" y="30" width="46" height="26" rx="5" fill="#3ec5ff"/><text x="113" y="49">5</text>
+  </g>
+  <path d="M215 56 L261 56" stroke="#fff" stroke-dasharray="6 5" stroke-width="2" transform="translate(0,-26)"/>
+  <g transform="translate(288 34)"><ellipse rx="16" ry="12" fill="#ffcf3e"/><path d="M13 -1 l9 3 -9 3z" fill="#ff8a3d"/><circle cx="-4" cy="-3" r="2" fill="#222"/><circle cx="5" cy="-3" r="2" fill="#222"/></g>
+  <g fill="#fff" opacity="0.85" stroke="#fff" stroke-linecap="round" stroke-width="9">
+    <circle cx="113" cy="74" r="10" stroke="none"/>
+    <path d="M105 90 L121 90 L119 124 L107 124 Z" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M106 92 L100 62 M120 92 L126 62" fill="none"/>
+    <path d="M108 124 L104 158 M118 124 L122 158" fill="none"/>
+  </g>
+  <rect x="20" y="128" width="58" height="26" rx="4" fill="#b07a45"/><circle cx="32" cy="157" r="7" fill="#3b3b3b"/><circle cx="66" cy="157" r="7" fill="#3b3b3b"/>
+</svg>

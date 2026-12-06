@@ -201,6 +201,23 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **View:** a drawn kid firefighter (seen from behind) works the left cannon, which turns toward the water; a translucent live silhouette sits behind the cannon (hidden when Camera picture is Hidden). HUD column on the left: stars, then one dot per stop and the station.
 - **Fallbacks:** mouse/touch hold to spray at a spot (not in `?sim=1`, where the mouse is the right hand); arrow keys aim and Space sprays for 2.5 s after the last key.
 
+## Tower Builder
+
+`games/tower-builder/tower-builder.js`. Squat-to-reach reps that teach counting. Each block: **ready** (block bobs on the cart, bottom left; `signals.squatting` or S grabs it) → **carry** (block rides above your hands; standing with a wrist 0.15 body units above the nose, or Space, throws it) → **fly** (0.6 s arc to the tower top) → land with a squash wobble.
+- **Goals:** cumulative heights 5/10/15/20 (kids 3/5/7/10), each with a friend beside the tower at that height (bird, cloud, rainbow, moon) and a dashed goal line. After each block the voice says the number and how many more to the friend; numbers are spoken as words. Reaching one: jingle, confetti, the friend smiles, the sky changes, then "Now let's reach the cloud! Five more blocks!".
+- **Zoom:** block height = min(0.09, 0.66 / (goal + 1.6)) screen heights, eased, so the next goal always fits.
+- **Hints** after 7 s without progress ("like sitting on a tiny chair", "like a giraffe"). Prompts get shorter after the first two blocks.
+- **View:** whole camera frame fitted to the screen; the game draws a translucent figure and its own hand glows (`drawsHands` except on the finish screen, where "Build again" topples the tower).
+
+## Freeze Dance Party
+
+`games/freeze-dance/freeze-dance.js`. Rounds of dance (7–13 s; kids 8–12 s) then freeze (3.5–5 s; kids 4–4.5 s); 8 rounds (kids 6), then a gallery of every ice statue with a "Dance again" button.
+- **Music:** a small Web Audio band (`Band`): four-on-the-floor kick, clap, hats, square bass, triangle chord stabs and a seeded two-bar pentatonic tune, 5 songs (118–128 BPM), scheduled 0.12 s ahead each frame. Stop = 0.12 s fade plus a falling sweep. Pause suspends the AudioContext.
+- **Movement:** average speed of 13 joints in body units/s, smoothed over 0.3 s (`energy`). Still in a freeze = energy < 0.45 (kids 0.75). A move is called out partway through each dance, or after 2 s of standing still.
+- **Ice:** after a reaction time (0.55 s; kids 0.9 s) the body's bounding box (padded) is cropped into a canvas: camera pixels when Camera picture is Dimmed/Bright (never in `?sim=1`), else the pose drawn as a figure. Frost tint, edge glow, shine and bubbles are baked in; the block grows up from the feet. Moving cracks it and shakes it. Thaw shatters it into 20 shards; the statue joins the shelf along the top.
+- **Stars:** one for a good freeze (few cracks, or still for 60% of it), one bonus for a named pose (jumping, flamingo, frog squat, both arms up, airplane, one arm up).
+- **View:** the whole camera frame is fitted to the screen (not the engine's play box), so feet stay in view; the game draws its own figure and hand sparkles (`drawsHands` except in the gallery).
+
 ## Balloon Swords
 
 `games/balloon-swords/balloon-swords.js` (game) and `engine/sword.js` (reusable virtual sword). Hold a foam pool noodle, or nothing, and swing to pop balloons floating up. No timer, no score to lose; a pop counter sits top right.

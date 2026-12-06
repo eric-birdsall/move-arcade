@@ -5,6 +5,20 @@
 
 export const GAMES = [
   {
+    id: 'tower-builder',
+    title: 'Tower Builder',
+    thumb: 'games/tower-builder/thumb.svg',
+    say: 'Tower Builder',
+    load: () => import('./tower-builder/tower-builder.js').then((m) => m.towerBuilder),
+  },
+  {
+    id: 'freeze-dance',
+    title: 'Freeze Dance Party',
+    thumb: 'games/freeze-dance/thumb.svg',
+    say: 'Freeze Dance Party',
+    load: () => import('./freeze-dance/freeze-dance.js').then((m) => m.freezeDance),
+  },
+  {
     id: 'big-step',
     title: 'Big Step Adventure',
     thumb: 'games/big-step/thumb.svg',

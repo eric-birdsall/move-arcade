@@ -3,6 +3,24 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-06T09:15:18-07:00',
+    title: 'New game: Tower Builder',
+    items: [
+      'Squat down to pick up a numbered block, then stand up tall and reach high to put it on your tower.',
+      'Count the blocks out loud together, and build up to a bird, a cloud, a rainbow and the moon.',
+      'Little-kids mode has shorter towers. Build again makes the tower tumble down.',
+    ],
+  },
+  {
+    time: '2026-12-06T08:57:34-07:00',
+    title: 'New game: Freeze Dance Party',
+    items: [
+      'Dance while the music plays. When it stops, freeze! An ice block forms around a picture of your frozen pose.',
+      'Silly poses earn a bonus star: arms up, flamingo, frog squat, airplane, or a jump.',
+      'At the end, see all your ice statues together. Moving in a freeze just cracks the ice a little.',
+    ],
+  },
+  {
     time: '2026-12-06T06:22:07-07:00',
     title: 'Too close / too far card',
     items: [
