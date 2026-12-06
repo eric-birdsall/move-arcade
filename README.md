@@ -17,7 +17,7 @@ Games:
 - **Mole Stomp** — step left and right along five holes, jump and land on the moles to score. A one-minute round; little-kids mode keeps moles up and ends at ten stomps. In the simulator, use ←/→ to move and J to jump.
 - **Fruit Swipe** — swipe the fruit with an open hand to slice it, or punch it with a fist to smash it; avoid the bombs. Little-kids mode: bigger, slower fruit and no bombs.
 - **Air Paint** — make a fist to paint in the air, open your hand to stop; close your hand on a paint pot to change that hand's colour. No score, no timer.
-- **Jungle Run** — a hurdles-style race against a frog: the monkey runs by itself, and you jump for real to jump the logs, hurdles, rocks, mud and crocodile. No-fail; little-kids mode waits for your jump before each obstacle.
+- **Jungle Run** — a first-person 3D race down a jungle path against a frog: you run by yourself, and you jump for real to jump the logs, hurdles, rocks, mud and crocodile coming toward you. No-fail; little-kids mode waits for your jump before each obstacle.
 - **Toy Tidy-Up**: a puppy drops toys around the room. Pick each one up, walk it across to the box with the same colour, and put it in. A box only opens when you stand next to it, so you walk from side to side. Little-kids mode: ten toys, no clock.
 - **Shape Gate**: walls roll toward you with a body-shaped hole (T, star, squat, flamingo, jump and more); make the shape to pass through. No-fail; little-kids mode waits at each wall until you make the shape.
 - **Rocket Pump**: fill the rocket with jumping jacks, lean or step to steer through stars and space rocks (keep pumping for fuel), then squat to land on a new planet. No-fail; little-kids mode needs fewer pumps and squats.

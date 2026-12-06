@@ -123,12 +123,13 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 
 ## Jungle Run
 
-`games/jungle-run/jungle-run.js`. A side-scrolling race against a frog, drawn in code (monkey, frog, jungle parallax, obstacles).
-- **Control:** the monkey runs by itself; a body jump (`signals` 'jump' event) makes it jump. Space / up arrow / a tap also jump (in `?sim=1` use J or Space).
-- **Obstacles:** race 1 logs + bamboo hurdles; race 2 adds rocks and mud; race 3+ adds a sleeping crocodile. Each won race adds two obstacles and speed (level kept in `moveArcade.jungleRun.level`).
-- **No-fail:** bumping an obstacle knocks it over and slows the monkey for a moment; mud only slows. The frog runs a bit slower than a clean run and is kept within reach, so it only wins after several trips near the end. Results: gold or silver medal + banana count; Next race / Race again, Main menu.
-- **Helper:** before an obstacle the race slows, then stops, with a bouncing JUMP! until you jump. Every obstacle in little-kids mode (which is also 15% slower); the first three of race 1 otherwise. Gaps are wider than a tap game so a real jump has time to land.
-- Bananas follow the arc of a well-timed jump. A small mirrored self view sits bottom right (hidden when the camera picture is off). Engine hand glows are hidden while racing.
+`games/jungle-run/jungle-run.js`. A first-person race down a jungle path against a frog, all drawn in code with Canvas 2D (no WebGL, no images).
+- **View:** a pinhole camera at the runner's eyes (world x sideways, y up, z along the path, in the race's own units; camera 90 behind the runner's body so obstacles stay in view up close). Ground, path, jungle walls and the leafy roof are projected planes with depth haze; trees, ferns, vines, obstacles, bananas, the frog and the finish arch are billboards drawn far to near. Running bobs the camera; a jump lifts it (and tips the view down a little), landing dips it, a bump tilts and shakes it. Your monkey arms pump at the bottom of the view and fling up in a jump.
+- **Control:** you run by yourself; a body jump (`signals` 'jump' event) jumps. Space / up arrow / a tap also jump (in `?sim=1` use J or Space).
+- **Obstacles:** race 1 logs + bamboo hurdles; race 2 adds rocks and mud; race 3+ adds a sleeping crocodile lying across the path. Each won race adds two obstacles and speed (level kept in `moveArcade.jungleRun.level`).
+- **No-fail:** bumping an obstacle knocks it off the side of the path and slows you for a moment; mud only slows you (and splashes mud on the view). The frog hops in the lane to your right; it starts just ahead, runs a bit slower than a clean run and is kept within reach, so it only wins after several trips near the end. You see it ahead when it's winning, alongside as you pass. Results: gold or silver medal + banana count; Next race / Race again, Main menu.
+- **Helper:** before an obstacle the race slows, then stops, with a bouncing JUMP! and a glow on the obstacle until you jump. Every obstacle in little-kids mode (which is also 15% slower); the first three of race 1 otherwise. A jump made while the helper has stopped time restarts it, so the jump always takes off. Gaps are wider than a tap game so a real jump has time to land.
+- Bananas follow the arc of a well-timed jump and fly up to the counter when caught. A small mirrored self view sits bottom right (hidden when the camera picture is off). Engine hand glows are hidden while racing.
 
 ## Toy Tidy-Up
 

@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-06T04:45:27-07:00',
+    title: 'Jungle Run in 3D',
+    items: [
+      'Jungle Run is now seen through your own eyes: run down a jungle path while logs, bamboo hurdles, rocks, mud and a sleepy crocodile come toward you.',
+      'When you jump, the view jumps with you. Your monkey arms swing as you run.',
+      'The frog hops in the lane next to you, so you can see it when you pass it, or when it gets ahead.',
+    ],
+  },
+  {
     time: '2026-12-05T23:33:53-07:00',
     title: 'New game: Scratch Magic',
     items: [

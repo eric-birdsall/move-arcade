@@ -1,9 +1,14 @@
-// Jungle Run: a hurdles-style race through the jungle against a frog. The monkey runs by itself;
+// Jungle Run: a first-person hurdles race down a jungle path against a frog. You run by yourself;
 // jump with your whole body (signals 'jump' event) to jump the logs, bamboo hurdles, rocks, mud and
-// a sleepy crocodile. Space / up arrow / a tap also jump. No-fail: bumping an obstacle knocks it over
-// and slows you down; the frog only wins after several trips near the end.
-// Little-kids mode: slower, and the game pauses before every obstacle until you jump.
+// a sleepy crocodile coming toward you. Space / up arrow / a tap also jump. No-fail: bumping an
+// obstacle knocks it aside and slows you down; the frog only wins after several trips near the end.
+// Little-kids mode: slower, and the race pauses before every obstacle until you jump.
 // Normal mode: only the first three obstacles of race 1 wait for you. Each won race is a bit faster.
+//
+// The view is a Canvas 2D pinhole camera at the runner's eyes: world x = sideways, y = up,
+// z = distance along the path (the same "virtual px" units the race logic has always used).
+// Ground, walls and canopy are projected planes with distance haze; everything standing on the
+// path is a billboard drawn at its own depth, back to front. Jumping lifts the camera.
 
 import { say } from '../../engine/voice.js';
 import { settings } from '../../engine/settings.js';
@@ -20,7 +25,42 @@ const OOPS = ['Oops! Keep going!', 'Up you get!', 'Whoa! Keep running!'];
 const GREAT = ['Great jump!', 'Wow, so high!', 'Super jumping!'];
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const hash = (i, s = 0) => { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); };
+
+// ---------- 3D world ----------
+const EYE = 110;      // eye height on the ground
+const BACK = 90;      // camera sits this far behind the runner's body, so obstacles stay in view up close
+const LANE = -30;     // runner's lane (sideways); the frog races in the lane to the right
+const FROG_X = 95;
+const PATH = 170;     // half width of the dirt path
+const WALL = 560;     // jungle walls either side
+const ROOF = 640;     // leafy canopy overhead
+const DRAW = 3000;    // draw distance; haze reaches full at the end
+const NEAR = 10;
+const HAZE = [205, 228, 178];
+const SLOT = 110;     // scenery spacing along the path
+
+const rgbCache = new Map();
+function rgbOf(hex) {
+  let v = rgbCache.get(hex);
+  if (!v) {
+    const n = parseInt(hex.slice(1), 16);
+    v = hex.length === 4
+      ? [((n >> 8) & 15) * 17, ((n >> 4) & 15) * 17, (n & 15) * 17]
+      : [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    rgbCache.set(hex, v);
+  }
+  return v;
+}
+const fogK = (d) => clamp((d - 250) / (DRAW - 250), 0, 1) ** 0.85;
+function fogged(hex, d) {
+  if (hex[0] !== '#') return hex;
+  const k = fogK(d);
+  if (k < 0.01) return hex;
+  const c = rgbOf(hex);
+  return `rgb(${Math.round(c[0] + (HAZE[0] - c[0]) * k)},${Math.round(c[1] + (HAZE[1] - c[1]) * k)},${Math.round(c[2] + (HAZE[2] - c[2]) * k)})`;
+}
 
 const STYLE = `
 .jr-tap { position: fixed; inset: 0; }
@@ -122,7 +162,7 @@ export const jungleRun = {
     const lv = this.level;
     this.kid = kid;
     const speed = Math.min(330 + 26 * (lv - 1), 520) * (kid ? 0.85 : 1);
-    const R = { lv, speed, obs: [], bananas: [], L: 0, got: 0, trips: 0, streak: 0, winner: null, helped: 0, said: {}, fin: 0, frogRel: -60 };
+    const R = { lv, speed, obs: [], bananas: [], L: 0, got: 0, trips: 0, streak: 0, winner: null, helped: 0, said: {}, fin: 0, frogRel: 100 };
     const ts = typesFor(lv);
     let x = 1000, last = null;
     // Bananas sit on the path of a well-timed jump.
@@ -133,7 +173,7 @@ export const jungleRun = {
       if (type === last) type = pick(ts);
       last = type;
       const T = TYPES[type];
-      R.obs.push({ type, x, w: T.w, h: T.h, hit: false, passed: false, kt: 0 });
+      R.obs.push({ type, x, w: T.w, h: T.h, hit: false, passed: false, kt: 0, side: Math.random() < 0.5 ? -1 : 1, seed: Math.random() * 100 });
       if (type !== 'mud' && Math.random() < 0.75) {
         const c = x + T.w / 2;
         for (const dx of [-95, 0, 95]) R.bananas.push({ x: c + dx, y: arcY(dx), got: false });
@@ -149,11 +189,16 @@ export const jungleRun = {
     R.L = x + 400;
     this.R = R;
     this.P = { x: 0, y: 0, vy: 0, ground: true, pace: 1, stumble: 0, phase: 0, buf: 0, squash: 0, mud: 0 };
-    this.F = { x: -60, hop: 0 };
+    // The frog starts just ahead, in its own lane to the right, so you can see who you're racing.
+    this.F = { x: 100, hop: 0 };
     this.parts = [];
+    this.splats = [];
+    this.flyers = [];
     this.confetti = [];
+    this.arm = { lx: 0, ly: 0, rx: 0, ry: 0 };
     this.timeScale = 1;
     this.helpOn = false;
+    this.helpO = null;
     this.lastSay = -9;
     this.goT = -9;
     this.phase = 'ready';
@@ -190,7 +235,6 @@ export const jungleRun = {
         say('Go!', { force: true });
         this.engine.ui.prompt(null);
       }
-      this.camX = P.x - this.PX;
       return;
     }
     if (this.phase === 'results') { this._updateParts(dt, dt); return; }
@@ -198,6 +242,7 @@ export const jungleRun = {
     // Helper: slow time, then stop, before an obstacle until the player jumps.
     let target = 1;
     this.helpOn = false;
+    this.helpO = null;
     const helping = this.kid || (R.lv === 1 && R.helped < 3);
     if (this.phase === 'run' && helping) {
       const o = R.obs.find((q) => !q.passed && !q.hit);
@@ -206,6 +251,7 @@ export const jungleRun = {
         if (P.ground && P.stumble <= 0 && d > 0 && d < R.speed * 0.3) {
           target = d < R.speed * 0.2 ? 0 : 0.05;
           this.helpOn = true;
+          this.helpO = o;
           if (!o.helpSaid) { o.helpSaid = true; this.lastSay = this.time; say('Jump!', { force: true }); }
         }
       }
@@ -227,16 +273,17 @@ export const jungleRun = {
     if (P.stumble > 0) P.stumble -= sdt;
     if (P.mud > 0) P.mud -= sdt;
     if (P.buf > 0 && P.ground && P.stumble <= 0 && this.phase === 'run') {
-      P.vy = JV; P.ground = false; P.buf = 0; sfx.jump(); this._dust(P.x, 6);
+      P.vy = JV; P.ground = false; P.buf = 0; sfx.jump(); this._dust(6);
+      // If the helper had stopped time, restart it now so the jump takes off (and doesn't land at once).
+      if (this.timeScale < 0.3) this.timeScale = 0.3;
     }
     if (!P.ground) {
       P.vy -= G * sdt; P.y += P.vy * sdt;
-      if (P.y <= 0) { P.y = 0; P.vy = 0; P.ground = true; P.squash = 1; sfx.land(); this._dust(P.x, 4); }
+      if (P.y <= 0 && P.vy <= 0) { P.y = 0; P.vy = 0; P.ground = true; P.squash = 1; sfx.land(); this._dust(8); }
     }
     P.squash = Math.max(0, P.squash - sdt * 5);
     if (this.phase === 'finish' && R.winner === 'you' && P.ground && R.fin > 1.3 && R.fin < 3) { P.vy = 620; P.ground = false; }
 
-    const GY = this.GY;
     for (const o of R.obs) {
       if (o.hit) { o.kt += sdt; continue; }
       if (!o.passed && P.x - 16 > o.x + o.w) {
@@ -250,22 +297,22 @@ export const jungleRun = {
       if (o.type === 'mud') {
         if (P.y < 4) {
           o.hit = true; R.streak = 0; P.pace = Math.min(P.pace, 0.45); P.mud = 1.6; sfx.splash();
-          for (let i = 0; i < 16; i++) this.parts.push({ x: P.x + rnd(-10, 30), y: GY - 4, vx: rnd(-60, 200), vy: rnd(-320, -120), life: rnd(0.4, 0.7), t: 0, r: rnd(3, 6), col: '#6d4424', g: 900 });
+          this._mudSplash();
           this._say('Splish splash! Muddy feet!', 3);
         }
       } else if (P.y < o.h - 10) {
-        o.hit = true; R.streak = 0; R.trips++; P.pace = 0.2; P.stumble = 0.45; sfx.bonk(); this._dust(P.x + 10, 10);
+        o.hit = true; R.streak = 0; R.trips++; P.pace = 0.2; P.stumble = 0.45; sfx.bonk(); this._dust(10);
         this._say(pick(OOPS), 3);
       }
     }
     for (const b of R.bananas) {
       if (b.got) continue;
       if (Math.abs(b.x - P.x) < 36 && Math.abs(b.y - (P.y + 38)) < 50) {
-        b.got = true; R.got++; sfx.banana(); this._sparkle(b.x, GY - b.y);
+        b.got = true; R.got++; sfx.banana(); this._grabBanana(b);
       }
     }
 
-    // Frog: steady hops, a bit slower than a clean run, kept near the monkey so the race stays close.
+    // Frog: steady hops, a bit slower than a clean run, kept near the runner so the race stays close.
     const fv0 = R.speed * (R.lv === 1 || this.kid ? 0.88 : R.lv < 4 ? 0.92 : 0.94);
     let fv = fv0;
     const rel = F.x - P.x;
@@ -289,27 +336,42 @@ export const jungleRun = {
       }
     }
     if (this.phase === 'finish' && R.fin > 2.6) this._showResults();
-    this.camX = P.x - this.PX;
     this._updateParts(sdt, dt);
   },
 
   _layout(W, H) {
-    // Virtual units: at least 760 wide and 540 tall, scaled to the screen.
+    // HUD units: at least 760 wide and 540 tall, scaled to the screen.
+    this.W = W; this.H = H;
     this.SC = Math.min(H / 540, W / 760);
     this.VW = W / this.SC;
     this.VH = H / this.SC;
-    this.GY = this.VH - 95;
-    this.PX = Math.round(this.VW * 0.3);
   },
 
-  _dust(x, n, col = '#d8b27a') {
-    for (let i = 0; i < n; i++) this.parts.push({ x: x + rnd(-10, 10), y: this.GY - rnd(0, 6), vx: rnd(-120, 40), vy: rnd(-140, -30), life: rnd(0.3, 0.6), t: 0, r: rnd(3, 7), col, g: 300 });
-  },
-  _sparkle(x, y) {
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      this.parts.push({ x, y, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, life: 0.4, t: 0, r: 4, col: '#fff3a0', g: 0, star: true });
+  // Screen-space effects (screen px).
+  _dust(n) {
+    const { W, H } = this;
+    for (let i = 0; i < n; i++) {
+      const side = i % 2 ? 1 : -1;
+      this.parts.push({ x: W / 2 + side * rnd(W * 0.1, W * 0.35), y: H + 10, vx: side * rnd(40, 220), vy: rnd(-420, -200), life: rnd(0.35, 0.6), t: 0, r: rnd(H * 0.02, H * 0.045), col: '#d8b27a', g: 900 });
     }
+  },
+  _mudSplash() {
+    const { W, H } = this;
+    for (let i = 0; i < 9; i++) {
+      const side = i % 2 ? 1 : -1;
+      this.splats.push({ x: W / 2 + side * rnd(W * 0.12, W * 0.46), y: rnd(H * 0.55, H * 0.98), r: rnd(H * 0.03, H * 0.07), t: 0, life: 1.6, seed: Math.random() * 10 });
+    }
+    for (let i = 0; i < 18; i++) this.parts.push({ x: W / 2 + rnd(-W * 0.3, W * 0.3), y: H + 10, vx: rnd(-300, 300), vy: rnd(-700, -350), life: rnd(0.4, 0.7), t: 0, r: rnd(H * 0.012, H * 0.03), col: '#6d4424', g: 1400 });
+  },
+  _grabBanana(b) {
+    const p = this._proj(LANE, b.y, b.x);
+    const x = p ? clamp(p.x, this.W * 0.2, this.W * 0.8) : this.W / 2;
+    const y = p ? clamp(p.y, this.H * 0.2, this.H * 0.8) : this.H * 0.7;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2, sp = this.H * 0.35;
+      this.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.4, t: 0, r: this.H * 0.012, col: '#fff3a0', g: 0, star: true });
+    }
+    this.flyers.push({ x, y, t: 0 });
   },
   _burstConfetti() {
     const cols = ['#ff6b8b', '#ffd23f', '#7cdb5a', '#4fc3f7', '#ff9f43', '#c58bff'];
@@ -318,6 +380,10 @@ export const jungleRun = {
   _updateParts(sdt, dt) {
     for (const p of this.parts) { p.t += sdt; p.x += p.vx * sdt; p.y += p.vy * sdt; p.vy += p.g * sdt; }
     this.parts = this.parts.filter((p) => p.t < p.life);
+    for (const s of this.splats) s.t += dt;
+    this.splats = this.splats.filter((s) => s.t < s.life);
+    for (const f of this.flyers) f.t += dt;
+    this.flyers = this.flyers.filter((f) => f.t < 0.55);
     for (const c of this.confetti) { c.y += c.vy * dt; c.x += (c.vx + Math.sin(this.time * 2 + c.rot) * 40) * dt; c.rot += c.vr * dt; }
     this.confetti = this.confetti.filter((c) => c.y < this.VH + 20);
   },
@@ -381,31 +447,97 @@ export const jungleRun = {
     this._newRace(won ? 'next' : 'again');
   },
 
+  // ---------- camera ----------
+  _camera(W, H) {
+    const P = this.P, R = this.R;
+    const running = this.phase === 'run' || (this.phase === 'finish' && R.fin < 1.3);
+    const bob = P.ground && running ? Math.abs(Math.sin(P.phase)) * 7 : 0;
+    let dip = P.squash * 16, roll = 0;
+    if (P.stumble > 0) {
+      const k = 1 - P.stumble / 0.45;
+      dip += Math.sin(k * Math.PI) * 34;
+      roll = Math.sin(k * Math.PI * 2) * 0.09;
+    }
+    const air = clamp(P.y / 208, 0, 1);
+    this.cam = {
+      W, H,
+      f: H * 0.8,
+      vx: W / 2,
+      // Looking a little down while high in the air keeps the obstacle under you in view.
+      hy: H * (0.38 - air * 0.07),
+      x: LANE + (running && P.ground ? Math.sin(P.phase * 0.5) * 5 : 0),
+      y: EYE + P.y + bob - dip,
+      z: P.x - BACK,
+      roll,
+    };
+  },
+  _proj(x, y, z) {
+    const C = this.cam;
+    const d = z - C.z;
+    if (d < NEAR) return null;
+    const s = C.f / d;
+    return { x: C.vx + (x - C.x) * s, y: C.hy + (C.y - y) * s, s, d };
+  },
+  // A gradient along one screen axis for a plane whose screen coordinate is v + K / depth, hazed with depth.
+  _fogGrad(v, K, edge, horiz, base) {
+    const c = this.ctx;
+    let d0 = K / (edge - v);
+    if (!(d0 > NEAR)) d0 = NEAR;
+    const a = v + K / d0, b = v + K / DRAW;
+    const g = horiz ? c.createLinearGradient(a, 0, b, 0) : c.createLinearGradient(0, a, 0, b);
+    if (Math.abs(b - a) < 1) { g.addColorStop(0, fogged(base, DRAW)); return g; }
+    for (let k = 0; k <= 8; k++) {
+      const d = d0 * (DRAW / d0) ** (k / 8);
+      g.addColorStop(clamp((K / d - K / d0) / (K / DRAW - K / d0), 0, 1), fogged(base, d));
+    }
+    return g;
+  },
+  // Fill a polygon of world points, clipping each edge against the near plane.
+  _poly(pts, fill) {
+    const C = this.cam, zn = C.z + NEAR, out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      const ain = a[2] >= zn, bin = b[2] >= zn;
+      if (ain) out.push(a);
+      if (ain !== bin) {
+        const t = (zn - a[2]) / (b[2] - a[2]);
+        out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, zn]);
+      }
+    }
+    if (out.length < 3) return;
+    const c = this.ctx;
+    c.fillStyle = fill;
+    c.beginPath();
+    for (const q of out) { const p = this._proj(q[0], q[1], Math.max(q[2], zn + 0.001)); c.lineTo(p.x, p.y); }
+    c.fill();
+  },
+  _groundQuad(x0, x1, z0, z1, fill) { this._poly([[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1]], fill); },
+  // Flat ellipse lying on the ground (puddles, sun spots, pebbles).
+  _groundEllipse(cx, cz, rx, rz, fill, n = 20) {
+    const pts = [];
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; pts.push([cx + Math.cos(a) * rx, 0, cz + Math.sin(a) * rz]); }
+    this._poly(pts, fill);
+  },
+
   // ---------- drawing ----------
   render(ctx, input) {
     if (!this.R) return;
-    this._layout(input.W, input.H);
+    const { W, H } = input;
+    this._layout(W, H);
+    this._camera(W, H);
     this.ctx = ctx;
+    this.fd = 0;
+    const C = this.cam;
+    ctx.save();
+    if (C.roll) { ctx.translate(W / 2, H / 2); ctx.rotate(C.roll); ctx.scale(1.08, 1.08); ctx.translate(-W / 2, -H / 2); }
+    this._drawPlanes();
+    this._drawGround();
+    this._drawThings();
+    ctx.restore();
+    this._drawScreenFx();
+    this._drawArms();
     ctx.save();
     ctx.scale(this.SC, this.SC);
-    this._drawBackground();
-    this._drawGround();
-    this._drawStartFinish();
-    this._drawFrog(this.F.x - this.camX, this.GY - 36);
-    for (const o of this.R.obs) this._drawObstacle(o);
-    for (const b of this.R.bananas) {
-      if (b.got) continue;
-      const sx = b.x - this.camX;
-      if (sx > -30 && sx < this.VW + 30) this._drawBanana(sx, this.GY - b.y);
-    }
-    this._drawMonkey(this.PX, this.GY - this.P.y + 4);
-    for (const p of this.parts) {
-      ctx.globalAlpha = Math.max(0, 1 - p.t / p.life);
-      if (p.star) this._star(p.x - this.camX, p.y, p.r * 1.6, p.col); else this._circle(p.x - this.camX, p.y, p.r, p.col);
-    }
-    ctx.globalAlpha = 1;
-    this._drawFinishFront();
-    this._drawForeground();
     this._drawHelp();
     for (const c of this.confetti) {
       ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot);
@@ -438,18 +570,15 @@ export const jungleRun = {
     ctx.stroke();
   },
 
-  _layer(par, seg, fn) {
-    const off = this.camX * par;
-    const i0 = Math.floor(off / seg) - 2, i1 = Math.floor((off + this.VW) / seg) + 2;
-    for (let i = i0; i <= i1; i++) fn(i * seg - off, i);
-  },
-  _circle(x, y, r, col) { const c = this.ctx; c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); },
-  _ellipse(x, y, rx, ry, col, rot = 0) { const c = this.ctx; c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); c.fill(); },
-  _rrect(x, y, w, h, r, col) { const c = this.ctx; c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); },
+  // Drawing helpers: colours are hazed by this.fd, the depth of what is being drawn (0 = no haze).
+  _col(col) { return this.fd ? fogged(col, this.fd) : col; },
+  _circle(x, y, r, col) { const c = this.ctx; c.fillStyle = this._col(col); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); },
+  _ellipse(x, y, rx, ry, col, rot = 0) { const c = this.ctx; c.fillStyle = this._col(col); c.beginPath(); c.ellipse(x, y, Math.abs(rx), Math.abs(ry), rot, 0, Math.PI * 2); c.fill(); },
+  _rrect(x, y, w, h, r, col) { const c = this.ctx; c.fillStyle = this._col(col); c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); },
   _leaf(x, y, len, ang, col) {
     const c = this.ctx;
     c.save(); c.translate(x, y); c.rotate(ang);
-    c.fillStyle = col; c.beginPath(); c.moveTo(0, 0);
+    c.fillStyle = this._col(col); c.beginPath(); c.moveTo(0, 0);
     c.quadraticCurveTo(len * 0.5, -len * 0.28, len, 0); c.quadraticCurveTo(len * 0.5, len * 0.28, 0, 0); c.fill();
     c.restore();
   },
@@ -460,198 +589,301 @@ export const jungleRun = {
     c.fill();
   },
 
-  _drawBackground() {
-    const c = this.ctx, { VW, GY, time } = this;
-    const sky = c.createLinearGradient(0, 0, 0, GY);
-    sky.addColorStop(0, '#9fdcc8'); sky.addColorStop(0.6, '#d6f0b2'); sky.addColorStop(1, '#eef6c4');
-    c.fillStyle = sky; c.fillRect(0, 0, VW, GY);
-    c.save(); c.globalAlpha = 0.13; c.fillStyle = '#fffbe0';
-    this._layer(0.05, 380, (x, i) => {
-      if (hash(i, 9) < 0.5) return;
-      c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 70, 0); c.lineTo(x + 220, GY); c.lineTo(x + 120, GY); c.fill();
-    });
-    c.restore();
-    this._layer(0.12, 70, (x, i) => this._circle(x, GY - 150 - hash(i) * 80, 55 + hash(i, 1) * 40, '#7fb87a'));
-    c.fillStyle = '#7fb87a'; c.fillRect(0, GY - 150, VW, 150);
-    this._layer(0.22, 90, (x, i) => this._circle(x, GY - 95 - hash(i, 2) * 60, 50 + hash(i, 3) * 35, '#5d9d5e'));
-    c.fillStyle = '#5d9d5e'; c.fillRect(0, GY - 95, VW, 95);
-    this._layer(0.45, 240, (x, i) => {
-      if (hash(i, 4) < 0.3) return;
-      const tw = 26 + hash(i, 5) * 26, tx = x + hash(i, 6) * 120;
-      this._rrect(tx, -20, tw, GY - 30, 8, '#6b4a2b');
-      c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(tx + 5, -20, tw * 0.25, GY - 30);
-      c.strokeStyle = 'rgba(40,25,10,.3)'; c.lineWidth = 2;
-      for (let k = 1; k < 6; k++) { const y = ((GY - 40) * k) / 6 + hash(i, k) * 30; c.beginPath(); c.moveTo(tx + 4, y); c.lineTo(tx + tw - 6, y + 6); c.stroke(); }
-      for (let k = 0; k < 2; k++) {
-        const ly = GY * (0.25 + 0.3 * k) + hash(i, 10 + k) * 60;
-        this._leaf(tx + tw / 2, ly, 60, -0.5 - hash(i, 12 + k) * 0.5, '#3f8a43');
-        this._leaf(tx + tw / 2, ly + 10, 54, Math.PI + 0.5 + hash(i, 14 + k) * 0.4, '#357a3a');
-      }
-    });
-    this._layer(0.6, 110, (x, i) => {
-      const len = 60 + hash(i, 20) * (GY * 0.45);
-      if (hash(i, 21) <= 0.45) return;
-      c.strokeStyle = '#3d7a2f'; c.lineWidth = 4; c.beginPath(); c.moveTo(x, 0);
-      c.quadraticCurveTo(x + 30 * Math.sin(time * 0.8 + i), len / 2, x + 8 * Math.sin(time + i), len); c.stroke();
-      for (let k = 1; k < 5; k++) this._leaf(x + 6 * Math.sin(time * 0.8 + i) * (k / 5), (len * k) / 5, 18, k % 2 ? 0.6 : Math.PI - 0.6, '#4f9a3c');
-    });
-    this._layer(0.6, 80, (x, i) => {
-      this._circle(x, -10, 40 + hash(i, 22) * 34, '#2f6d34');
-      this._circle(x + 30, 10 + hash(i, 23) * 14, 26 + hash(i, 24) * 16, '#3c8040');
-    });
-    this._layer(0.75, 120, (x, i) => {
-      const r = 34 + hash(i, 30) * 26;
-      this._circle(x, GY - 46, r, hash(i, 31) > 0.5 ? '#2e7d32' : '#388e3c');
-      this._circle(x + r * 0.7, GY - 46, r * 0.7, '#43a047');
-      if (hash(i, 32) > 0.6) { this._circle(x - 8, GY - 46 - r * 0.6, 5, '#ff7aa8'); this._circle(x + 14, GY - 46 - r * 0.4, 5, '#ffd23f'); }
-    });
+  // Sky glow, canopy roof and the two jungle walls, all fading into haze down the path.
+  _drawPlanes() {
+    const c = this.ctx, C = this.cam, { W, H } = C;
+    c.fillStyle = `rgb(${HAZE.join(',')})`;
+    c.fillRect(-W, -H, W * 3, H * 3);
+    // Canopy roof, with patches of sky showing through.
+    c.fillStyle = this._fogGrad(C.hy, -(ROOF - C.y) * C.f, -H * 0.1, false, '#1f4f25');
+    c.fillRect(-W, -H, W * 3, C.hy + H);
+    const i0 = Math.floor((C.z + NEAR) / SLOT), i1 = Math.floor((C.z + DRAW) / SLOT);
+    for (let i = i1; i >= i0; i--) {
+      if (hash(i, 61) < 0.45) continue;
+      const z = i * SLOT + hash(i, 62) * SLOT, x = (hash(i, 63) - 0.5) * WALL * 1.4, r = 60 + hash(i, 64) * 90;
+      const pts = [];
+      for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; pts.push([x + Math.cos(a) * r * 1.3, ROOF, z + Math.sin(a) * r]); }
+      this._poly(pts, fogged('#e9f6c6', z - C.z));
+    }
+    // Ground below the horizon.
+    c.fillStyle = this._fogGrad(C.hy, C.y * C.f, H * 1.1, false, '#3f8a35');
+    c.fillRect(-W, C.hy, W * 3, H * 2);
+    // Walls.
+    for (const side of [-1, 1]) {
+      const K = (side * WALL - C.x) * C.f;
+      c.fillStyle = this._fogGrad(C.vx, K, side < 0 ? -W * 0.1 : W * 1.1, true, '#2c6630');
+      this._poly([[side * WALL, 0, C.z], [side * WALL, 0, C.z + DRAW], [side * WALL, ROOF, C.z + DRAW], [side * WALL, ROOF, C.z]], c.fillStyle);
+    }
+    // Light at the end of the path.
+    const far = this._proj(0, ROOF * 0.45, C.z + DRAW);
+    const g = c.createRadialGradient(far.x, far.y, 0, far.x, far.y, H * 0.45);
+    g.addColorStop(0, 'rgba(255,252,215,0.85)');
+    g.addColorStop(0.35, 'rgba(240,248,200,0.35)');
+    g.addColorStop(1, 'rgba(240,248,200,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
   },
 
   _drawGround() {
-    const c = this.ctx, { VW, VH, GY } = this;
-    c.fillStyle = '#c9965a'; c.fillRect(0, GY - 52, VW, 40);
-    c.fillStyle = '#d6a76a'; c.fillRect(0, GY - 14, VW, 24);
-    c.fillStyle = '#8a5a2e'; c.fillRect(0, GY + 10, VW, VH - GY);
-    c.fillStyle = '#4c9a3f';
-    this._layer(1, 14, (x, i) => { c.beginPath(); c.moveTo(x, GY - 50); c.lineTo(x + 5, GY - 60 - hash(i, 40) * 8); c.lineTo(x + 10, GY - 50); c.fill(); });
-    c.fillRect(0, GY - 54, VW, 5);
-    this._layer(1, 46, (x) => this._ellipse(x, GY - 13, 9, 3.5, 'rgba(255,245,220,.55)'));
-    this._layer(1, 70, (x, i) => {
-      this._ellipse(x + hash(i, 41) * 40, GY + 30 + hash(i, 42) * (VH - GY - 40), 8 + hash(i, 43) * 6, 4, '#7a4e26');
-      if (hash(i, 44) > 0.7) { c.strokeStyle = '#6e4420'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, GY + 12); c.quadraticCurveTo(x + 10, GY + 40, x + 30, GY + 55); c.stroke(); }
-    });
-    c.fillStyle = '#5b9b45'; c.fillRect(0, GY + 8, VW, 4);
-  },
-  _drawForeground() {
-    this._layer(1.35, 300, (x, i) => {
-      if (hash(i, 50) < 0.5) return;
-      const h = 50 + hash(i, 51) * 30, cx = x + hash(i, 52) * 100;
-      for (let k = -3; k <= 3; k++) this._leaf(cx, this.VH + 6, h, -Math.PI / 2 + k * 0.32, k % 2 ? '#1f5a2a' : '#2a6b33');
-    });
-  },
-
-  _drawStartFinish() {
-    const c = this.ctx, { GY, VW } = this;
-    const s = -this.camX;
-    if (s > -60 && s < VW + 60) {
-      c.fillStyle = 'rgba(255,255,255,.8)';
-      c.beginPath(); c.moveTo(s - 4, GY - 52); c.lineTo(s + 6, GY - 52); c.lineTo(s + 16, GY + 10); c.lineTo(s + 6, GY + 10); c.fill();
-    }
-    const f = this.R.L - this.camX;
-    if (f < -120 || f > VW + 160) return;
-    const rows = 8, cell = 62 / rows;
-    for (let r = 0; r < rows; r++) for (let k = 0; k < 2; k++) {
-      c.fillStyle = (r + k) % 2 ? '#222' : '#fff';
-      c.fillRect(f + k * 10 + r * cell * 0.18, GY - 52 + r * cell, 10, cell + 0.5);
-    }
-    this._pole(f - 6, GY - 50, 150, 0.75);
-  },
-  _pole(x, base, h, sc) {
+    const C = this.cam, R = this.R, zFar = C.z + DRAW;
     const c = this.ctx;
-    c.save(); c.translate(x, base); c.scale(sc, sc);
-    this._rrect(-5, -h, 10, h, 4, '#a3c94a');
-    c.strokeStyle = '#7d8f22'; c.lineWidth = 2;
-    for (let y = -h + 30; y < 0; y += 34) { c.beginPath(); c.moveTo(-5, y); c.lineTo(5, y); c.stroke(); }
-    const fw = 90, fh = 56, cols = 6, rows = 4;
-    for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
-      const wave = Math.sin(this.time * 6 - k * 0.8) * 5 * (k / cols);
-      c.fillStyle = (r + k) % 2 ? '#222' : '#fff';
-      c.fillRect(5 + (k * fw) / cols, -h + 4 + (r * fh) / rows + wave, fw / cols + 0.6, fh / rows + 0.6);
-    }
-    this._circle(0, -h - 4, 8, '#ffd23f');
-    c.restore();
-  },
-  _drawFinishFront() {
-    const f = this.R.L - this.camX;
-    if (f < -120 || f > this.VW + 160) return;
-    this._pole(f + 14, this.GY + 12, 200, 1);
-  },
-
-  _drawObstacle(o) {
-    const c = this.ctx, { GY, time } = this;
-    const sx = o.x - this.camX;
-    if (sx < -200 || sx > this.VW + 200) return;
-    const k = o.hit ? Math.min(1, o.kt / 0.25) : 0;
+    // Dirt path.
     c.save();
-    if (o.type === 'hurdle') {
-      // Bamboo hurdle; tips over forward when bumped.
-      c.translate(sx + o.w, GY); c.rotate(k * 1.35);
-      const lx = -o.w;
-      this._rrect(lx + 2, -o.h, 8, o.h, 3, '#b5c93a'); this._rrect(-10, -o.h, 8, o.h, 3, '#a3b832');
-      c.strokeStyle = '#7d8f22'; c.lineWidth = 2;
-      for (const y of [-20, -44]) { c.beginPath(); c.moveTo(lx + 2, y); c.lineTo(lx + 10, y); c.moveTo(-10, y); c.lineTo(-2, y); c.stroke(); }
-      this._rrect(lx - 8, -o.h - 4, o.w + 16, 14, 7, '#e9d35b');
-      c.fillStyle = '#e24a3b';
-      for (let x = lx - 2; x < 8; x += 14) c.fillRect(x, -o.h - 4, 6, 14);
-    } else if (o.type === 'log') {
-      // A log lying across the path, seen end-on; rolls forward when bumped.
-      const roll = o.hit ? Math.min(o.kt, 0.8) * 90 : 0;
-      const r = o.h / 2, cx = sx + o.w / 2 + roll, cy = GY - r;
-      this._rrect(cx - r - 10, cy - r + 4, 20, o.h - 8, 6, '#6e4420');
-      this._circle(cx, cy, r, '#8d5a2b');
-      this._circle(cx, cy, r - 6, '#e2b77a');
-      c.save(); c.translate(cx, cy); c.rotate(roll / r);
-      c.strokeStyle = '#b98550'; c.lineWidth = 2.5;
-      for (const rr of [r - 13, r - 19]) { c.beginPath(); c.arc(0, 0, rr, 0.3, Math.PI * 2 - 0.2); c.stroke(); }
-      this._circle(0, 0, 3, '#8d5a2b');
-      c.restore();
-      if (!o.hit) this._ellipse(cx - 4, cy - r + 2, 14, 5, '#5aa043');
-    } else if (o.type === 'rock') {
-      const wob = o.hit ? Math.sin(o.kt * 30) * Math.max(0, 0.3 - o.kt) * 0.5 : 0;
-      c.translate(sx + o.w / 2, GY); c.rotate(wob);
-      c.fillStyle = '#868e91'; c.beginPath();
-      c.moveTo(-o.w / 2, 0); c.quadraticCurveTo(-o.w / 2 - 4, -o.h * 0.7, -o.w * 0.15, -o.h);
-      c.quadraticCurveTo(o.w * 0.3, -o.h - 4, o.w / 2, -o.h * 0.45); c.quadraticCurveTo(o.w / 2 + 6, -o.h * 0.1, o.w / 2, 0); c.fill();
-      this._ellipse(-o.w * 0.12, -o.h * 0.7, 12, 7, '#aab3b6', -0.4);
-      this._ellipse(o.w * 0.15, -o.h * 0.3, 8, 5, '#737a7d', 0.3);
-      this._ellipse(-o.w * 0.05, -o.h + 3, 16, 5, '#5aa043');
-    } else if (o.type === 'mud') {
-      this._ellipse(sx + o.w / 2, GY - 2, o.w / 2 + 6, 11, '#8a5a2e');
-      this._ellipse(sx + o.w / 2, GY - 2, o.w / 2, 8, '#5c3a1c');
-      this._ellipse(sx + o.w * 0.35, GY - 5, o.w * 0.18, 2.5, 'rgba(255,255,255,.18)');
-      for (let b = 0; b < 3; b++) {
-        const ph = (time * 0.8 + b * 0.33) % 1;
-        if (ph < 0.5) { c.strokeStyle = 'rgba(40,20,5,.6)'; c.lineWidth = 2; c.beginPath(); c.arc(sx + o.w * (0.25 + b * 0.25), GY - 2, 2 + ph * 8, Math.PI, 0); c.stroke(); }
-      }
-    } else if (o.type === 'croc') {
-      const awake = o.hit && o.kt < 1.6;
-      c.translate(sx, GY);
-      const w = o.w, h = o.h;
-      c.fillStyle = '#4f7a30'; c.beginPath(); c.moveTo(w - 30, -h + 6); c.quadraticCurveTo(w + 40, -8, w + 46, -2); c.lineTo(w - 30, 0); c.fill();
-      this._rrect(18, -h, w - 40, h, 16, '#5d8a3a');
-      c.fillStyle = '#4f7a30';
-      for (let x = 30; x < w - 26; x += 16) { c.beginPath(); c.moveTo(x, -h + 2); c.lineTo(x + 7, -h - 8); c.lineTo(x + 14, -h + 2); c.fill(); }
-      this._ellipse(w * 0.45, -4, w * 0.32, 6, '#c9d98a');
-      this._ellipse(40, -2, 12, 5, '#4f7a30'); this._ellipse(w - 40, -2, 12, 5, '#4f7a30');
-      const jaw = awake ? Math.min(1, o.kt * 4) * 0.35 : 0;
-      this._rrect(-10, -h + 6, 46, h - 6, 12, '#5d8a3a');
-      c.save(); c.translate(30, -h + 10); c.rotate(-jaw);
-      this._rrect(-66, -2, 66, 16, 8, '#6a9a43');
-      c.fillStyle = '#fff';
-      for (let x = -56; x < -8; x += 10) { c.beginPath(); c.moveTo(x, 14); c.lineTo(x + 4, 19); c.lineTo(x + 8, 14); c.fill(); }
-      this._circle(-60, 3, 2.5, '#2d4a1b');
-      c.restore();
-      this._rrect(-36, -14, 66, 14, 7, '#5d8a3a');
-      this._circle(22, -h + 4, 10, '#5d8a3a');
-      if (awake) { this._circle(22, -h + 3, 6, '#fff'); this._circle(20, -h + 3, 3, '#222'); }
-      else {
-        c.strokeStyle = '#2d4a1b'; c.lineWidth = 2.5; c.beginPath(); c.arc(22, -h + 2, 5, 0.2, Math.PI - 0.2); c.stroke();
-        c.fillStyle = 'rgba(255,255,255,.9)'; c.font = 'bold 18px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
-        for (let z = 0; z < 3; z++) {
-          const ph = (time * 0.5 + z / 3) % 1;
-          c.globalAlpha = 1 - ph; c.fillText('z', 30 + ph * 30, -h - 10 - ph * 40); c.globalAlpha = 1;
-        }
+    const pathFill = this._fogGrad(C.hy, C.y * C.f, C.H * 1.1, false, '#c9965a');
+    this._groundQuad(-PATH, PATH, C.z, zFar, pathFill);
+    c.restore();
+    // Stripes, pebbles and sun spots at fixed places on the path, so running forward feels like moving.
+    const B = 90;
+    for (let k = Math.floor((C.z + NEAR) / B); k * B < zFar; k++) {
+      const z = k * B, d = z - C.z;
+      if (k % 2 === 0) this._groundQuad(-PATH, PATH, z, z + B / 2, fogged('#bb8a50', d));
+      if (hash(k, 70) > 0.35) this._groundEllipse((hash(k, 71) - 0.5) * PATH * 1.6, z + hash(k, 72) * B, 9, 5, fogged('#8c6236', d), 8);
+      if (hash(k, 73) > 0.5) this._groundEllipse((hash(k, 74) - 0.5) * PATH * 1.6, z + hash(k, 75) * B, 7, 4, fogged('#efe0c0', d), 8);
+      if (hash(k, 76) > 0.7) {
+        c.globalAlpha = 0.22;
+        this._groundEllipse((hash(k, 77) - 0.5) * PATH * 1.4, z + hash(k, 78) * B, 40 + hash(k, 79) * 50, 30, '#fff7c2', 14);
+        c.globalAlpha = 1;
       }
     }
-    c.restore();
+    // Grassy edges of the path.
+    for (const side of [-1, 1]) this._groundQuad(side * PATH - 14, side * PATH + 14, C.z, zFar, fogged('#5f9e3e', 600));
+    // Start line and finish line.
+    this._groundQuad(-PATH, PATH, 0, 14, 'rgba(255,255,255,0.85)');
+    if (R.L - C.z < DRAW) {
+      const n = 10, cw = (PATH * 2) / n;
+      for (let r = 0; r < 2; r++) for (let k = 0; k < n; k++) {
+        this._groundQuad(-PATH + k * cw, -PATH + (k + 1) * cw, R.L + r * 22, R.L + (r + 1) * 22, fogged((r + k) % 2 ? '#222222' : '#ffffff', R.L - C.z));
+      }
+    }
+    // Mud puddles lie flat on the path.
+    for (const o of R.obs) {
+      if (o.type !== 'mud') continue;
+      const zc = o.x + o.w / 2, d = zc - C.z;
+      if (d > DRAW || zc + o.w < C.z) continue;
+      this._groundEllipse(0, zc, PATH + 10, o.w / 2 + 12, fogged('#8a5a2e', d), 28);
+      this._groundEllipse(0, zc, PATH - 6, o.w / 2, fogged('#5c3a1c', d), 28);
+      this._groundEllipse(-40, zc - o.w * 0.12, PATH * 0.45, o.w * 0.12, 'rgba(255,255,255,0.16)', 16);
+      for (let b = 0; b < 4; b++) {
+        const ph = (this.time * 0.8 + b * 0.27) % 1;
+        if (ph > 0.5) continue;
+        const p = this._proj(-110 + b * 75, 0, zc + (b % 2 ? 20 : -25));
+        if (!p) continue;
+        c.strokeStyle = fogged('#2e1a08', d); c.lineWidth = 3 * p.s;
+        c.beginPath(); c.arc(p.x, p.y, (3 + ph * 12) * p.s, Math.PI, 0); c.stroke();
+      }
+    }
   },
 
-  _drawBanana(x, y, s = 1) {
+  // Everything standing up, sorted far to near.
+  _drawThings() {
+    const C = this.cam, R = this.R, list = [];
+    const zMin = C.z + NEAR, zMax = C.z + DRAW;
+    const i0 = Math.floor(zMin / SLOT) - 1, i1 = Math.floor(zMax / SLOT);
+    for (let i = i0; i <= i1; i++) {
+      for (const side of [-1, 1]) {
+        const s = side > 0 ? 0 : 50;
+        list.push({ x: side * (WALL - 30 - hash(i, s + 1) * 70), z: i * SLOT + hash(i, s + 2) * SLOT, fn: this._bush, k: (i + 1000) * 2 + s, side });
+        list.push({ x: side * (WALL - 60), y: ROOF, z: i * SLOT + hash(i, s + 3) * SLOT, fn: this._canopy, k: (i + 1000) * 2 + s, side });
+        if (hash(i, s + 4) < 0.45) list.push({ x: side * (PATH + 130 + hash(i, s + 5) * 230), z: i * SLOT + hash(i, s + 6) * SLOT, fn: this._tree, k: (i + 1000) * 2 + s, side });
+        list.push({ x: side * (PATH + 40 + hash(i, s + 7) * 50), z: i * SLOT + hash(i, s + 8) * SLOT, fn: this._fern, k: (i + 1000) * 2 + s, side });
+        if (hash(i, s + 9) < 0.5) list.push({ x: side * (PATH + 8), z: i * SLOT + hash(i, s + 10) * SLOT, fn: this._tuft, k: (i + 1000) * 2 + s, side });
+      }
+      if (hash(i, 40) < 0.3) list.push({ x: (hash(i, 41) - 0.5) * 2 * (PATH + 160), y: ROOF, z: i * SLOT + hash(i, 42) * SLOT, fn: this._vine, k: i });
+    }
+    for (const o of R.obs) {
+      if (o.type === 'mud') continue;
+      const kt = o.hit ? o.kt : 0;
+      if (kt > 1.2) continue;
+      list.push({ x: o.side * (1 - (1 - Math.min(kt, 0.6) / 0.6) ** 2) * (o.type === 'croc' ? 320 : 480), z: o.x + o.w / 2, fn: this._obstacle, o });
+    }
+    for (const b of R.bananas) if (!b.got) list.push({ x: LANE, y: b.y, z: b.x, fn: this._banana, b });
+    list.push({ x: FROG_X, z: this.F.x, fn: this._frog });
+    list.push({ x: 0, z: R.L, fn: this._finishArch });
+    list.sort((a, b) => b.z - a.z);
     const c = this.ctx;
-    c.save(); c.translate(x, y + Math.sin(this.time * 4 + x * 0.05) * 3); c.scale(s, s); c.rotate(-0.3);
+    for (const it of list) {
+      if (it.z > zMax || it.z < zMin) continue;
+      const p = this._proj(it.x, it.y || 0, it.z);
+      if (!p) continue;
+      if (p.x < -C.W * 3 || p.x > C.W * 4) continue;
+      c.save();
+      c.translate(p.x, p.y);
+      c.scale(p.s, p.s);
+      c.globalAlpha = clamp((DRAW - p.d) / 500, 0, 1);
+      this.fd = p.d;
+      it.fn.call(this, it, p);
+      c.restore();
+    }
+    this.fd = 0;
+  },
+
+  // ----- scenery (billboards in world units, origin on the ground, y up is negative) -----
+  _bush(it) {
+    const k = it.k, r = 90 + hash(k, 1) * 80;
+    const cols = ['#24592a', '#2d6b31', '#357a37'];
+    this._circle(0, -r * 0.6, r, cols[k % 3]);
+    this._circle(-it.side * r * 0.7, -r * 0.4, r * 0.75, cols[(k + 1) % 3]);
+    this._circle(-it.side * r * 0.2, -r * 1.3, r * 0.7, cols[(k + 2) % 3]);
+    if (hash(k, 2) > 0.65) { this._circle(-it.side * r * 0.6, -r * 0.9, 11, '#ff7aa8'); this._circle(-it.side * r * 0.3, -r * 0.5, 11, '#ffd23f'); }
+  },
+  _canopy(it) {
+    const k = it.k, r = 120 + hash(k, 11) * 90;
+    this._circle(0, 0, r, k % 2 ? '#1d4a22' : '#245627');
+    this._circle(-it.side * r * 0.8, r * 0.2, r * 0.6, '#2b6430');
+    for (let j = 0; j < 4; j++) this._leaf(-it.side * (r * 0.4 + j * 30), r * 0.5, 70, Math.PI / 2 + (j - 1.5) * 0.35, '#2f6e33');
+  },
+  _tree(it) {
+    const k = it.k, w = 44 + hash(k, 20) * 36, h = ROOF + 40;
+    this._rrect(-w / 2, -h, w, h, 12, '#6b4a2b');
+    this._rrect(-w / 2 + w * 0.15, -h, w * 0.22, h, 6, '#7d5a37');
+    const c = this.ctx;
+    c.strokeStyle = this._col('#4f341c'); c.lineWidth = 4;
+    for (let j = 1; j < 7; j++) { const y = -j * 85 - hash(k, j) * 30; c.beginPath(); c.moveTo(-w / 2 + 5, y); c.lineTo(w / 2 - 6, y + 8); c.stroke(); }
+    // Root flare.
+    c.fillStyle = this._col('#5e3f22');
+    c.beginPath(); c.moveTo(-w / 2 - 34, 0); c.quadraticCurveTo(-w / 2, -10, -w / 2, -70); c.lineTo(w / 2, -70); c.quadraticCurveTo(w / 2, -10, w / 2 + 34, 0); c.fill();
+    for (let j = 0; j < 2; j++) {
+      const y = -ROOF * (0.45 + 0.25 * j) - hash(k, 30 + j) * 60;
+      this._leaf(0, y, 110, -0.5 - hash(k, 32 + j) * 0.5, '#3f8a43');
+      this._leaf(0, y + 14, 100, Math.PI + 0.5 + hash(k, 34 + j) * 0.4, '#357a3a');
+    }
+  },
+  _fern(it) {
+    const k = it.k, h = 70 + hash(k, 40) * 60;
+    const sway = Math.sin(this.time * 1.5 + k) * 0.05;
+    for (let j = -3; j <= 3; j++) this._leaf(0, 0, h, -Math.PI / 2 + j * 0.34 + sway, (j + k) % 2 ? '#2f7a33' : '#3d9040');
+    if (hash(k, 41) > 0.7) { this._circle(-15, -h * 0.55, 9, '#ff8fb8'); this._circle(14, -h * 0.7, 9, '#ffe066'); this._circle(0, -h * 0.85, 8, '#c58bff'); }
+  },
+  _tuft(it) {
+    const c = this.ctx;
+    c.fillStyle = this._col('#4f9a3c');
+    for (let j = 0; j < 5; j++) {
+      const x = -24 + j * 12;
+      c.beginPath(); c.moveTo(x - 5, 0); c.lineTo(x + Math.sin(this.time * 2 + j) * 3, -22 - (j % 2) * 10); c.lineTo(x + 5, 0); c.fill();
+    }
+  },
+  _vine(it) {
+    const k = it.k, len = 160 + hash(k, 50) * 120;
+    const sw = Math.sin(this.time * 0.9 + k) * 18;
+    const c = this.ctx;
+    c.strokeStyle = this._col('#3d7a2f'); c.lineWidth = 7;
+    c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(sw * 1.5, len / 2, sw, len); c.stroke();
+    for (let j = 1; j < 6; j++) this._leaf(sw * (j / 6), (len * j) / 6, 34, j % 2 ? 0.6 : Math.PI - 0.6, '#4f9a3c');
+  },
+
+  // ----- race things -----
+  _obstacle(it) {
+    const o = it.o, c = this.ctx, kt = o.hit ? o.kt : 0;
+    c.globalAlpha *= clamp(1 - (kt - 0.5) / 0.6, 0, 1);
+    if (this.helpO === o) {
+      // While the helper waits, the obstacle glows so it's clear what to jump.
+      c.save(); c.globalAlpha *= 0.3 + 0.2 * Math.sin(this.time * 8);
+      this._ellipse(0, -o.h * 0.5, o.type === 'croc' ? 280 : 200, o.h * 0.8 + 14, '#fff27a');
+      c.restore();
+    }
+    // Shadow.
+    this._ellipse(0, 0, o.type === 'croc' ? 240 : 200, 12, 'rgba(40,25,10,0.25)');
+    if (o.type === 'hurdle') {
+      // Bamboo hurdle; topples over sideways when bumped.
+      if (kt) { c.translate(-o.side * 120, 0); c.rotate(o.side * Math.min(kt / 0.35, 1) * 1.45); c.translate(o.side * 120, 0); }
+      for (const x of [-125, 115]) {
+        this._rrect(x, -o.h, 12, o.h, 4, '#b5c93a');
+        c.strokeStyle = this._col('#7d8f22'); c.lineWidth = 2.5;
+        for (const y of [-22, -46]) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 12, y); c.stroke(); }
+        this._rrect(x - 8, -4, 28, 8, 4, '#7d8f22');
+      }
+      this._rrect(-140, -o.h - 6, 280, 18, 9, '#e9d35b');
+      c.fillStyle = this._col('#e24a3b');
+      for (let x = -130; x < 130; x += 32) c.fillRect(x, -o.h - 6, 14, 18);
+      this._rrect(-132, -o.h - 4, 264, 4, 2, 'rgba(255,255,255,0.35)');
+    } else if (o.type === 'log') {
+      // A fat log lying across the path; rolls off to the side when bumped.
+      const r = o.h / 2;
+      c.save();
+      const g = c.createLinearGradient(0, -o.h, 0, 0);
+      g.addColorStop(0, this._col('#a46a35')); g.addColorStop(0.45, this._col('#8d5a2b')); g.addColorStop(1, this._col('#5c3818'));
+      c.fillStyle = g; c.beginPath(); c.roundRect(-250, -o.h, 500, o.h, r); c.fill();
+      c.restore();
+      c.strokeStyle = this._col('#6e4420'); c.lineWidth = 3;
+      const roll = kt * 120;
+      for (let j = 0; j < 9; j++) {
+        const x = -230 + ((j * 57 + roll) % 470);
+        c.beginPath(); c.moveTo(x, -o.h + 8); c.quadraticCurveTo(x + 10, -r, x + 2, -6); c.stroke();
+      }
+      // Cut end on the near side, with rings.
+      const ex = o.side < 0 ? -250 : 250;
+      this._ellipse(ex, -r, 12, r, '#e2b77a');
+      c.strokeStyle = this._col('#b98550'); c.lineWidth = 2;
+      c.beginPath(); c.ellipse(ex, -r, 7, r * 0.6, 0, 0, Math.PI * 2); c.stroke();
+      if (!kt) { this._ellipse(-60, -o.h + 2, 46, 8, '#5aa043'); this._ellipse(90, -o.h + 1, 30, 6, '#5aa043'); }
+    } else if (o.type === 'rock') {
+      // A mossy boulder across the path; wobbles and slides away when bumped.
+      const wob = kt ? Math.sin(kt * 30) * Math.max(0, 0.3 - kt) * 0.4 : 0;
+      c.rotate(wob);
+      const h = o.h;
+      c.fillStyle = this._col('#868e91'); c.beginPath();
+      c.moveTo(-185, 0); c.quadraticCurveTo(-200, -h * 0.75, -120, -h * 0.95);
+      c.quadraticCurveTo(-60, -h * 1.25, 10, -h); c.quadraticCurveTo(80, -h * 1.15, 140, -h * 0.85);
+      c.quadraticCurveTo(200, -h * 0.5, 185, 0); c.closePath(); c.fill();
+      this._ellipse(-100, -h * 0.7, 34, 12, '#aab3b6', -0.3);
+      this._ellipse(70, -h * 0.75, 26, 9, '#aab3b6', 0.2);
+      this._ellipse(20, -h * 0.3, 30, 9, '#737a7d', 0.1);
+      this._ellipse(-60, -h * 1.02, 50, 9, '#5aa043');
+      this._ellipse(90, -h * 0.9, 34, 7, '#5aa043');
+    } else if (o.type === 'croc') {
+      this._croc(o, kt);
+    }
+  },
+  _croc(o, kt) {
+    // A sleepy crocodile lying across the path, head on one side. Bump it and it wakes up and scuttles off.
+    const c = this.ctx, h = o.h, f = o.side;
+    const awake = kt > 0;
+    c.scale(f * 0.75, 1); // head faces the side it will run off to; squeezed to stay on the path
+    c.fillStyle = this._col('#4f7a30');
+    c.beginPath(); c.moveTo(-120, -h + 6); c.quadraticCurveTo(-230, -10, -260, -2); c.lineTo(-120, 0); c.fill(); // tail
+    this._rrect(-140, -h, 250, h, 18, '#5d8a3a');
+    c.fillStyle = this._col('#4f7a30');
+    for (let x = -130; x < 90; x += 22) { c.beginPath(); c.moveTo(x, -h + 2); c.lineTo(x + 10, -h - 12); c.lineTo(x + 20, -h + 2); c.fill(); }
+    const step = awake ? Math.sin(kt * 30) * 6 : 0;
+    for (const x of [-100, 60]) this._ellipse(x + step, -2, 20, 7, '#4f7a30');
+    // Head and snout.
+    this._rrect(90, -h + 4, 70, h - 4, 14, '#5d8a3a');
+    const jaw = awake ? Math.min(1, kt * 4) * 0.35 : 0;
+    this._rrect(150, -14, 100, 14, 7, '#5d8a3a');
+    c.save(); c.translate(150, -h + 12); c.rotate(-jaw);
+    this._rrect(0, -4, 104, 18, 9, '#6a9a43');
+    c.fillStyle = this._col('#ffffff');
+    for (let x = 10; x < 96; x += 12) { c.beginPath(); c.moveTo(x, 14); c.lineTo(x + 5, 21); c.lineTo(x + 10, 14); c.fill(); }
+    this._circle(94, 0, 3.5, '#2d4a1b');
+    c.restore();
+    this._circle(130, -h + 2, 15, '#5d8a3a');
+    if (awake) { this._circle(130, -h + 1, 9, '#ffffff'); this._circle(133, -h + 1, 4.5, '#222222'); }
+    else {
+      c.strokeStyle = this._col('#2d4a1b'); c.lineWidth = 3.5;
+      c.beginPath(); c.arc(130, -h, 8, 0.2, Math.PI - 0.2); c.stroke();
+      c.save(); c.scale(f / 0.75, 1);
+      c.fillStyle = 'rgba(255,255,255,.9)'; c.font = 'bold 30px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+      for (let z = 0; z < 3; z++) {
+        const ph = (this.time * 0.5 + z / 3) % 1;
+        c.globalAlpha = (1 - ph) * c.globalAlpha; c.fillText('z', f * (120 + ph * 50) * 0.75 - 8, -h - 20 - ph * 70);
+      }
+      c.restore();
+    }
+  },
+  _banana(it) {
+    const c = this.ctx;
+    const pulse = 0.25 + 0.1 * Math.sin(this.time * 5 + it.z * 0.01);
+    c.save(); c.globalAlpha *= pulse;
+    this._circle(0, 0, 22, '#fff59a');
+    c.restore();
+    this._drawBanana(0, 0, 1.1, it.z);
+  },
+  _drawBanana(x, y, s = 1, seed = x) {
+    const c = this.ctx;
+    c.save(); c.translate(x, y + Math.sin(this.time * 4 + seed * 0.05) * 3); c.scale(s, s); c.rotate(-0.3 + Math.sin(this.time * 2 + seed) * 0.2);
     c.lineCap = 'round';
     for (const [col, w] of [['#b07f00', 12], ['#ffd84d', 8]]) {
-      c.strokeStyle = col; c.lineWidth = w;
+      c.strokeStyle = this._col(col); c.lineWidth = w;
       c.beginPath(); c.moveTo(-14, -8); c.quadraticCurveTo(-10, 14, 16, 8); c.stroke();
     }
     c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2.5;
@@ -659,92 +891,125 @@ export const jungleRun = {
     this._circle(-14, -9, 2.8, '#6b4a12'); this._circle(16.5, 8, 2.3, '#6b4a12');
     c.restore();
   },
-
-  _limb(x0, y0, a, len, col, w, endCol, endR) {
-    const c = this.ctx;
-    const x1 = x0 + Math.sin(a) * len, y1 = y0 + Math.cos(a) * len;
-    c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
-    if (endCol) this._circle(x1, y1, endR, endCol);
-  },
-  _drawMonkey(x, y) {
-    const c = this.ctx, P = this.P;
-    const fur = '#7a4a24', furD = '#5b3519', skin = '#f0c99a';
-    c.save(); c.translate(x, y);
-    this._ellipse(0, this.GY - y + 2, 22 * Math.max(0.4, 1 - P.y / 300), 5, 'rgba(0,0,0,.18)');
-    if (P.stumble > 0) {
-      const k = 1 - P.stumble / 0.45;
-      c.translate(0, -40 - Math.sin(k * Math.PI) * 18); c.rotate(k * Math.PI * 2); c.translate(0, 40);
-    }
-    c.scale(1 + P.squash * 0.15, 1 - P.squash * 0.15);
-    const running = this.phase === 'run' || (this.phase === 'finish' && this.R.fin < 1.3);
-    if (P.ground && running) c.translate(0, -Math.abs(Math.sin(P.phase)) * 4);
-    const air = !P.ground;
-    const la = running ? Math.sin(P.phase) * 0.9 : 0, aa = -la * 0.8;
-    c.strokeStyle = fur; c.lineWidth = 6; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(-12, -30);
-    c.bezierCurveTo(-38, -28, -44, -58, -30, -62); c.bezierCurveTo(-20, -64, -20, -52, -27, -52); c.stroke();
-    const footCol = P.mud > 0 ? '#5c3a1c' : skin;
-    if (air) { this._limb(-2, -24, 0.9, 22, furD, 8, footCol, 5); this._limb(0, -50, Math.PI - 0.2, 22, furD, 7, skin, 5); }
-    else { this._limb(-2, -24, -la, 24, furD, 8, footCol, 5); this._limb(0, -50, -aa, 22, furD, 7, skin, 5); }
-    this._ellipse(0, -38, 15, 18, fur);
-    this._ellipse(4, -35, 9, 12, skin);
-    this._circle(-9, -70, 7, fur); this._circle(-9, -70, 4, skin);
-    this._circle(5, -68, 16, fur);
-    this._circle(13, -74, 6, fur);
-    this._ellipse(10, -63, 11, 10, skin);
-    this._ellipse(5, -74, 5, 4.5, skin); this._ellipse(15, -74, 5, 4.5, skin);
-    if (P.stumble > 0) {
-      c.strokeStyle = '#2a1608'; c.lineWidth = 2;
-      for (const ex of [5, 15]) { c.beginPath(); c.moveTo(ex - 2.5, -76); c.lineTo(ex + 2.5, -71); c.moveTo(ex + 2.5, -76); c.lineTo(ex - 2.5, -71); c.stroke(); }
-      this._circle(13, -59, 3.5, '#2a1608');
-    } else {
-      this._circle(6.5, -73.5, 2.4, '#2a1608'); this._circle(16.5, -73.5, 2.4, '#2a1608');
-      this._circle(7.3, -74.3, 0.9, '#fff'); this._circle(17.3, -74.3, 0.9, '#fff');
-      c.strokeStyle = '#2a1608'; c.lineWidth = 2; c.beginPath(); c.arc(12, -63, 5, 0.2, Math.PI - 0.4); c.stroke();
-      this._circle(9, -66, 1.1, '#2a1608'); this._circle(13, -66, 1.1, '#2a1608');
-    }
-    if (air) { this._limb(2, -24, 1.4, 22, fur, 8, footCol, 5); this._limb(4, -50, Math.PI - 0.7, 22, fur, 7, skin, 5); }
-    else { this._limb(2, -24, la, 24, fur, 8, footCol, 5); this._limb(4, -50, aa, 22, fur, 7, skin, 5); }
-    c.restore();
-  },
-  _drawFrog(x, y) {
+  // The frog, seen from behind as it hops down its lane.
+  _frog() {
     const c = this.ctx;
     const hop = Math.abs(Math.sin(this.F.hop * Math.PI));
-    c.save();
-    this._ellipse(x, y + 2, 18 * (1 - hop * 0.4), 4, 'rgba(0,0,0,.15)');
-    c.translate(x, y - hop * 30); c.scale(0.85, 0.85);
+    this._ellipse(0, 0, 55 * (1 - hop * 0.4), 12, 'rgba(20,50,20,0.25)');
+    c.translate(0, -hop * 55);
     const g = '#43a047', gD = '#2e7d32';
-    if (hop > 0.25) { this._limb(-14, -12, -1.9, 26, gD, 8); this._ellipse(-38, -4, 8, 3.5, gD); }
-    else { this._ellipse(-12, -8, 13, 9, gD); this._ellipse(-6, -1, 12, 4, gD); }
-    this._ellipse(0, -16, 21, 14, g);
-    this._ellipse(5, -11, 13, 7, '#c5e1a5');
-    this._ellipse(-6, -20, 4, 3, gD); this._ellipse(-14, -14, 3, 2, gD);
-    this._limb(12, -8, hop > 0.25 ? 1.2 : 0.3, 10, g, 6);
-    this._circle(4, -30, 7, g); this._circle(15, -29, 7, g);
-    this._circle(5, -31, 4.5, '#fff'); this._circle(16, -30, 4.5, '#fff');
-    this._circle(6, -31, 2.4, '#222'); this._circle(17, -30, 2.4, '#222');
-    c.strokeStyle = '#1b5e20'; c.lineWidth = 2; c.beginPath(); c.arc(12, -20, 8, 0.15, Math.PI * 0.7); c.stroke();
-    this._ellipse(18, -18, 3, 2, '#f48fb1');
-    c.restore();
+    if (hop > 0.25) {
+      for (const s of [-1, 1]) { this._ellipse(s * 30, 4, 15, 30, gD, s * 0.3); this._ellipse(s * 38, 34, 20, 8, gD); }
+    } else {
+      for (const s of [-1, 1]) { this._ellipse(s * 40, -18, 28, 20, gD); this._ellipse(s * 56, -3, 22, 7, gD); }
+    }
+    this._ellipse(0, -42, 50, 40, g);
+    this._ellipse(-16, -52, 9, 7, gD); this._ellipse(18, -36, 7, 5, gD); this._ellipse(4, -64, 6, 4, gD);
+    // Little arms on the ground in front, peeking out.
+    for (const s of [-1, 1]) this._ellipse(s * 44, -10, 10, 14, g);
+    // Eye bumps on top, looking back over its shoulder at you.
+    for (const s of [-1, 1]) {
+      this._circle(s * 24, -80, 17, g);
+      this._circle(s * 24, -83, 11, '#ffffff');
+      this._circle(s * 22, -84, 5.5, '#222222');
+    }
+  },
+  _finishArch() {
+    const c = this.ctx, X = PATH + 50, top = 420, bh = 80;
+    for (const s of [-1, 1]) {
+      this._rrect(s * X - 9, -top, 18, top, 6, '#a3c94a');
+      c.strokeStyle = this._col('#7d8f22'); c.lineWidth = 3;
+      for (let y = -top + 40; y < 0; y += 46) { c.beginPath(); c.moveTo(s * X - 9, y); c.lineTo(s * X + 9, y); c.stroke(); }
+      this._circle(s * X, -top - 10, 16, '#ffd23f');
+    }
+    const n = 14, cw = (X * 2) / n;
+    for (let r = 0; r < 3; r++) for (let k = 0; k < n; k++) {
+      const wave = Math.sin(this.time * 5 - k * 0.6) * 5;
+      c.fillStyle = this._col((r + k) % 2 ? '#222222' : '#ffffff');
+      c.fillRect(-X + k * cw, -top + 6 + (r * bh) / 3 + wave, cw + 0.8, bh / 3 + 0.8);
+    }
+    // Balloons.
+    const cols = ['#ff6b8b', '#ffd23f', '#4fc3f7', '#7cdb5a'];
+    for (let j = 0; j < 4; j++) {
+      const s = j < 2 ? -1 : 1, bx = s * (X + 30 + (j % 2) * 36), by = -top - 40 - (j % 2) * 30 + Math.sin(this.time * 2 + j) * 6;
+      c.strokeStyle = this._col('#ffffff'); c.lineWidth = 2;
+      c.beginPath(); c.moveTo(s * X, -top + 10); c.lineTo(bx, by + 30); c.stroke();
+      this._ellipse(bx, by, 24, 30, cols[j]);
+      this._ellipse(bx - 8, by - 10, 6, 9, 'rgba(255,255,255,0.45)');
+    }
   },
 
-  // While the helper holds the race: a bouncing "JUMP!" with arrows pointing up over the monkey.
+  // Screen-space dust, mud on the lens, sparkles, and bananas flying to the counter.
+  _drawScreenFx() {
+    const c = this.ctx, { W, H } = this;
+    for (const s of this.splats) {
+      c.globalAlpha = clamp(1 - (s.t - 0.6) / (s.life - 0.6), 0, 1) * 0.85;
+      this._circle(s.x, s.y + s.t * H * 0.03, s.r, '#5c3a1c');
+      for (let k = 0; k < 5; k++) { const a = s.seed + k * 1.3; this._circle(s.x + Math.cos(a) * s.r * 1.2, s.y + Math.sin(a) * s.r * 1.1 + s.t * H * 0.03, s.r * 0.35, '#6d4424'); }
+      this._circle(s.x - s.r * 0.3, s.y - s.r * 0.35, s.r * 0.25, 'rgba(255,255,255,0.25)');
+    }
+    for (const p of this.parts) {
+      c.globalAlpha = Math.max(0, 1 - p.t / p.life);
+      if (p.star) this._star(p.x, p.y, p.r * 1.6, p.col); else this._circle(p.x, p.y, p.r, p.col);
+    }
+    c.globalAlpha = 1;
+    const tx = 36 * this.SC, ty = 34 * this.SC;
+    for (const f of this.flyers) {
+      const k = clamp(f.t / 0.55, 0, 1), e = k * k;
+      const x = f.x + (tx - f.x) * e, y = f.y + (ty - f.y) * e - Math.sin(k * Math.PI) * H * 0.12;
+      this._drawBanana(x, y, this.SC * (2.4 - 1.2 * k), 0);
+    }
+  },
+
+  // Your own monkey arms at the bottom of the view: pumping while running, flung up and out in a jump.
+  _drawArms() {
+    const c = this.ctx, { W, H } = this, P = this.P, A = this.arm, u = H / 100;
+    const running = this.phase === 'run' || (this.phase === 'finish' && this.R.fin < 1.3);
+    let lx, ly, rx, ry;
+    if (P.stumble > 0) {
+      lx = -38 + Math.sin(this.time * 31) * 6; ly = 78 + Math.cos(this.time * 27) * 6;
+      rx = 38 + Math.cos(this.time * 29) * 6; ry = 78 + Math.sin(this.time * 33) * 6;
+    } else if (!P.ground) {
+      lx = -46; ly = 70; rx = 46; ry = 70;
+    } else if (running) {
+      const sw = Math.sin(P.phase);
+      lx = -30; ly = 92 - sw * 8; rx = 30; ry = 92 + sw * 8;
+    } else {
+      lx = -30; ly = 104; rx = 30; ry = 104;
+    }
+    const k = this.phase === 'ready' || !this.lastArm ? 1 : clamp((this.time - this.lastArm) * 14, 0, 1);
+    this.lastArm = this.time;
+    A.lx += (lx - A.lx) * k; A.ly += (ly - A.ly) * k; A.rx += (rx - A.rx) * k; A.ry += (ry - A.ry) * k;
+    const fur = '#7a4a24', skin = '#f0c99a';
+    c.lineCap = 'round';
+    for (const [hx, hy, s] of [[A.lx, A.ly, -1], [A.rx, A.ry, 1]]) {
+      const x = W / 2 + hx * u, y = hy * u, sx = W / 2 + s * 26 * u, sy = 118 * u;
+      c.strokeStyle = '#5b3519'; c.lineWidth = 11 * u;
+      c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx + s * 6 * u, (sy + y) / 2 + 6 * u, x, y); c.stroke();
+      c.strokeStyle = fur; c.lineWidth = 8.5 * u;
+      c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx + s * 6 * u, (sy + y) / 2 + 6 * u, x, y); c.stroke();
+      this._ellipse(x, y - 2 * u, 5.5 * u, 5 * u, skin);
+      for (let f = 0; f < 3; f++) this._ellipse(x - s * (3 - f * 2.4) * u, y - 7 * u, 1.6 * u, 2.6 * u, skin);
+      this._ellipse(x + s * 5 * u, y - 1 * u, 1.8 * u, 2.6 * u, skin, s * 0.6);
+    }
+  },
+
+  // While the helper holds the race: a bouncing "JUMP!" with arrows pointing up.
   _drawHelp() {
     if (!this.helpOn) return;
     const c = this.ctx;
-    const x = this.PX, y = this.GY - 190 - Math.abs(Math.sin(this.time * 5)) * 18;
+    const x = this.VW / 2, y = this.VH * 0.26 - Math.abs(Math.sin(this.time * 5)) * 18;
     c.save();
     c.fillStyle = '#ffe066'; c.strokeStyle = '#2e6b1f'; c.lineWidth = 6; c.lineJoin = 'round';
-    for (const dx of [-105, 105]) {
+    for (const dx of [-125, 125]) {
       c.beginPath();
       c.moveTo(x + dx, y - 34); c.lineTo(x + dx + 22, y - 8); c.lineTo(x + dx + 9, y - 8); c.lineTo(x + dx + 9, y + 20);
       c.lineTo(x + dx - 9, y + 20); c.lineTo(x + dx - 9, y - 8); c.lineTo(x + dx - 22, y - 8); c.closePath();
       c.stroke(); c.fill();
     }
-    c.font = '800 44px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+    c.font = '800 52px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.lineWidth = 9; c.strokeText('JUMP!', x, y - 4);
+    c.lineWidth = 10; c.strokeText('JUMP!', x, y - 4);
     c.fillText('JUMP!', x, y - 4);
     c.restore();
   },
@@ -760,7 +1025,7 @@ export const jungleRun = {
     const bw = Math.min(VW * 0.4, 420), bx = (VW - bw) / 2, by = 18;
     this._rrect(bx - 4, by - 4, bw + 8, 22, 11, 'rgba(0,0,0,.25)');
     this._rrect(bx, by, bw, 14, 7, 'rgba(255,255,255,.5)');
-    const pp = Math.max(0, Math.min(1, P.x / R.L)), fp = Math.max(0, Math.min(1, F.x / R.L));
+    const pp = clamp(P.x / R.L, 0, 1), fp = clamp(F.x / R.L, 0, 1);
     this._rrect(bx, by, Math.max(14, bw * pp), 14, 7, '#ffd23f');
     c.fillStyle = '#fff'; c.fillRect(bx + bw + 8, by - 12, 3, 32);
     for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) { c.fillStyle = (r + k) % 2 ? '#222' : '#fff'; c.fillRect(bx + bw + 11 + k * 5, by - 12 + r * 5, 5, 5); }
@@ -772,7 +1037,7 @@ export const jungleRun = {
     if (this.phase === 'run' && this.time - this.goT < 0.8) {
       const k = this.time - this.goT;
       c.save(); c.globalAlpha = Math.max(0, 1 - k / 0.8);
-      c.translate(VW / 2, this.GY * 0.45); c.scale(1 + k * 0.5, 1 + k * 0.5);
+      c.translate(VW / 2, this.VH * 0.32); c.scale(1 + k * 0.5, 1 + k * 0.5);
       c.font = '800 150px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
       c.textAlign = 'center';
       c.lineWidth = 16; c.strokeStyle = '#2e6b1f'; c.strokeText('GO!', 0, 0);

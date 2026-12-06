@@ -82,7 +82,7 @@ export const GAMES = [
   {
     id: 'jungle-run',
     title: 'Jungle Run',
-    thumb: 'games/jungle-run/thumb.jpg',
+    thumb: 'games/jungle-run/thumb.svg',
     say: 'Jungle Run',
     load: () => import('./jungle-run/jungle-run.js').then((m) => m.jungleRun),
   },
