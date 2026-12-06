@@ -5,6 +5,34 @@
 
 export const GAMES = [
   {
+    id: 'snowball-fight',
+    title: 'Snowball Fight',
+    thumb: 'games/snowball-fight/thumb.svg',
+    say: 'Snowball Fight',
+    load: () => import('./snowball-fight/snowball-fight.js').then((m) => m.snowballFight),
+  },
+  {
+    id: 'karate-boards',
+    title: 'Karate Boards',
+    thumb: 'games/karate-boards/thumb.svg',
+    say: 'Karate Boards',
+    load: () => import('./karate-boards/karate-boards.js').then((m) => m.karateBoards),
+  },
+  {
+    id: 'valley-wings',
+    title: 'Valley Wings',
+    thumb: 'games/valley-wings/thumb.svg',
+    say: 'Valley Wings',
+    load: () => import('./valley-wings/valley-wings.js').then((m) => m.valleyWings),
+  },
+  {
+    id: 'firefighter-rescue',
+    title: 'Firefighter Rescue',
+    thumb: 'games/firefighter-rescue/thumb.svg',
+    say: 'Firefighter Rescue',
+    load: () => import('./firefighter-rescue/firefighter-rescue.js').then((m) => m.firefighterRescue),
+  },
+  {
     id: 'penguin-ice-slide',
     title: 'Penguin Ice Slide',
     thumb: 'games/penguin-ice-slide/thumb.svg',

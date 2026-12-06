@@ -170,3 +170,34 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - Normal: 15 alternating obstacles; a bump slows the penguin briefly without ending the run. Cracks have a get-ready announcement followed by a timed jump cue.
 - Little kids: nine obstacles, slower speed, wider fish collection and a helper that stops 100 course units before an obstacle until its move is satisfied. Completing the requested move guarantees passage, so a real jump never needs to be held in the air.
 - Fish and collision checks resolve once when passing the object. Results show fish, cleared obstacles and a per-mode personal best using existing local score tables. Replay/menu buttons support hover selection. Keyboard listeners are removed when leaving, and held keys clear on pause/blur.
+
+## Firefighter Rescue
+
+`games/firefighter-rescue/firefighter-rescue.js` and `movement.js`. Three rescue calls (little kids: two). Each call is drive → pick up hose → extinguish fire → climb ladder → reach for cat → climb down → five-second recovery break. No countdown pressure or automatic exercise completion.
+- Drive: 12 alternating high knees (kids 6). Ladder up: 8 alternating knee lifts paired with the same-side overhead reach (kids 4); down: 6 (kids 3). Each side must lower before rearming; holding a pose never repeats. Hidden knees switch to alternating overhead reaches, with a spoken cue.
+- Hose pickup requires a squat followed by standing. Spray requires 6 alternating body-relative left/right hand sweeps (kids 4), held for 0.2 s each. The water stream follows the hands; the next target is highlighted.
+- Rescue: both wrists above the head for 1 s (kids 0.65 s). Partial holds reset when the pose breaks or the game pauses. The cat becomes safe only after the descent.
+- Keyboard: Space/M advances one move per press; hold to reach. Key repeat cannot generate reps. Pose geometry uses mirrored frame coordinates, visibility checks and body scale. Pause/blur clear held keys; stop removes listeners.
+- Animated move guide, fire engine, hose, flames, ladder and cats use Canvas art; results show cats rescued and exercise moves, with hover replay/menu buttons.
+
+## Valley Wings
+
+`games/valley-wings/valley-wings.js` and `movement.js`. Flapping-powered runway takeoff, a perspective alpine valley with alternating ridge climbs/gliding turns, then a squat-and-stand landing-gear check and level-wing landing.
+- Full flap = both visible wrists below shoulders by 0.45 body widths, then above by 0.18; 0.35 s debounce. Holding arms high, a single wrist or missing tracking cannot repeat flaps. Wings flex with the tracked arm height. Takeoff needs 8 flaps (kids 4).
+- Flight: lean to bank, flap to gain height, arms out wide at shoulder level to glide with less height loss. Six passes (kids four), alternating climbs and gliding breaks. Insufficient lift pauses progress before a ridge. Missed rings give encouraging feedback. Kids get wider alignment, stronger lift, slower speed, steering assist and waits at gliding gates.
+- Stars are collected once when passing their depth, based on lateral/vertical alignment. Local scores are separated by mode. Successful landings unlock incrementally higher, tighter routes (capped at route 6).
+- Landing: squat then stand to lower gear, then hold level gliding wings for 3 s (kids 2 s). No timeout; pauses clear held keys, partial flap cycles and landing-gear squat state.
+- Keyboard alternatives: Space/M flap (non-repeating press), A/D bank, G glide, S/Down squat. Simulator: L raises left arm, mouse raises right; lower both and raise again for a flap. Keyboard listeners are removed when leaving.
+
+## Karate Boards
+
+`games/karate-boards/karate-boards.js` and `movement.js`. Friendly dojo partners hold high punch boards and low kick boards at alternating edges. Twelve boards (kids eight), with a four-second recovery break halfway. Each side gets a punch/kick pair before the player turns to the other side. No timer or failed attempts; boards wait.
+- Face-on setup holds 1.25 s to establish shoulder width, torso length, body scale, position and standing foot height. Full-body mode waits for visible feet; the setup has Hands only and My spot buttons.
+- Sideways stance is an approximate 2D cue: projected shoulder width must shrink below 76% of the face-on reference (distance-adjusted using torso length), and the nose must be displaced toward the target. Hold for 0.3 s; 0.35 s grace accommodates a strike. This cannot establish exact 3D body orientation.
+- Punches use shoulder/elbow/wrist geometry; kicks use hip/knee/ankle. Require retraction, outward body-relative extension speed, a mostly straight joint, and a swept hit against the board rectangle. Kicks also require a lifted foot. Missing landmarks reset prior samples; camera reappearance cannot create a strike.
+- Avatar and collision use a fixed body-relative play space with extra horizontal reach, keeping feet visible while edge targets remain reachable. Kids get closer/larger boards and a gentler strike speed threshold.
+- Keyboard alternative: hold T for stance, Space punch, K kick (no key-repeat scoring). Pause/blur clears keys; pause resets strike history. Results count boards, punches and kicks; no score pressure.
+
+## Snowball Fight
+
+`games/snowball-fight/` — 60-second first-person snowball rounds. Both hands can scoop from their corresponding foreground pile. With grip tracking, make a fist at the pile and open while standing to throw; without grip tracking, dwell 0.25 seconds at the pile and swing upward. Hand x aims at the opponent's lane. Crouching prevents throws and blocks incoming snowballs at impact. The opponent alternates hiding, a visible windup, flight, and recovery; hits count only while exposed. Little-kids mode gives longer warnings, slower throws, and wider targets. Scores and bests use the existing per-mode storage. Pause clears held balls and resets the enemy warning.
