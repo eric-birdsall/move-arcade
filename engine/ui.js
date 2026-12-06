@@ -33,6 +33,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
       <p>Uses your webcam to see you move. Video stays on this computer; nothing is recorded or sent.</p>
       <button class="ma-btn ma-primary" id="ma-startBtn"><span>Start</span></button>
       <div class="ma-status"></div>
+      ${changelog?.length ? `<div class="ma-start-updated">Last updated ${formatTime(changelog[0].time)}</div>` : ''}
     </div>`);
   const prompt = h('div', { class: 'ma-prompt ma-hidden', role: 'status' });
   const count = h('div', { class: 'ma-count ma-hidden' });

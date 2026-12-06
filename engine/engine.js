@@ -108,7 +108,7 @@ export class Engine {
     onSettingChange((k, v) => this._settingChanged(k, v));
 
     this.ui.startBtn.addEventListener('click', () => this._begin());
-    this.ui.onPickDistance((d) => setSetting('distance', d));
+    this.ui.onPickDistance((d) => { this._distAuto = false; setSetting('distance', d); });
     this.ui.resumeBtn.addEventListener('click', () => this.resume());
     this.ui.recalBtn.addEventListener('click', () => this.recalibrate());
     this.ui.homeBtn.addEventListener('click', () => this.toMenu());
@@ -294,6 +294,8 @@ export class Engine {
       this.cal = null;
       this._calProgress = 0;
       this._calPrev = null;
+      this._distAuto = true; // guess the distance until the player picks one
+      this._distCand = null;
       this.playerManager.release();
     }
   }
@@ -343,6 +345,7 @@ export class Engine {
 
   _calibrateStep(t, dt, p) {
     const m = p?.present ? p.metrics : null;
+    if (m && this._distAuto && this._calProgress < 0.3) this._autoDistance(p, dt);
     const g = this._calGuide();
     let msg, ok = false;
     this._calFit = false;
@@ -620,17 +623,40 @@ export class Engine {
 
   // Where to stand: a dashed body outline sized for the chosen distance (Close = head and shoulders,
   // Middle = waist up, Far = whole body). The player's tracked joints show as dots, green when inside it.
-  _calGuide() {
+  _calGuide(dist = settings.distance) {
     const { W, H } = this;
-    const dist = GUIDES[settings.distance] ? settings.distance : 'far';
+    if (!GUIDES[dist]) dist = 'far';
     const key = `${W}x${H}:${dist}`;
-    if (this._guide?.key !== key) {
+    this._guides = this._guides || {};
+    if (!this._guides[key]) {
       const gd = GUIDES[dist];
       const u = Math.min(gd.u * H, (W * 0.3) / 1.7); // keep the arms clear of the distance buttons
       const cx = W / 2, top = gd.top * H;
-      this._guide = { key, dist, cx, top, u, path: bodyOutline(cx, top, u) };
+      this._guides[key] = { key, dist, cx, top, u, path: bodyOutline(cx, top, u) };
     }
-    return this._guide;
+    return this._guides[key];
+  }
+
+  // On the setup screen, guess the distance from how big the player looks and pick it, until they pick
+  // one themselves (or start fitting the outline). No hips in view means they're close, at a laptop.
+  // A new guess has to hold for a moment before it switches, so the outline doesn't flicker.
+  _autoDistance(p, dt) {
+    const m = p.metrics;
+    const ls = this.view.toScreen(p.lm[LM.leftShoulder]), rs = this.view.toScreen(p.lm[LM.rightShoulder]);
+    const sw = Math.hypot(ls.x - rs.x, ls.y - rs.y);
+    let best = 'near', bestErr = Infinity;
+    for (const d of ['near', 'mid', 'far']) {
+      if (d !== 'near' && !m.hipsOk) continue;
+      const err = Math.abs(Math.log(sw / (SHOULDERS_U * this._calGuide(d).u)));
+      if (err < bestErr) { bestErr = err; best = d; }
+    }
+    if (best === settings.distance) { this._distCand = null; return; }
+    if (this._distCand !== best) { this._distCand = best; this._distCandT = 0; }
+    this._distCandT += dt;
+    if (this._distCandT > 0.6) {
+      this._distCand = null;
+      setSetting('distance', best);
+    }
   }
 
   _drawCalibration() {

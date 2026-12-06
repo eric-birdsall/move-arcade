@@ -3,6 +3,21 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-05T18:19:26-07:00',
+    title: 'Setup guesses your distance',
+    items: [
+      'The setup screen now looks at how big you appear and picks Close, Middle or Far for you.',
+      'You can still pick a different one, and then it stays the way you chose.',
+    ],
+  },
+  {
+    time: '2026-12-05T18:17:04-07:00',
+    title: 'Update time on the start screen',
+    items: [
+      'The first screen, with the Start button, now shows when the game was last updated, so you can tell you have the newest version.',
+    ],
+  },
+  {
     time: '2026-12-05T18:15:59-07:00',
     title: 'Better setup: pick your distance',
     items: [
