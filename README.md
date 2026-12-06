@@ -12,6 +12,7 @@ Games:
 - **Jungle Run** — a hurdles-style race against a frog: the monkey runs by itself, and you jump for real to jump the logs, hurdles, rocks, mud and crocodile. No-fail; little-kids mode waits for your jump before each obstacle.
 - **Toy Tidy-Up**: a puppy drops toys around the room. Pick each one up, walk it across to the box with the same colour, and put it in. A box only opens when you stand next to it, so you walk from side to side. Little-kids mode: ten toys, no clock.
 - **Shape Gate**: walls roll toward you with a body-shaped hole (T, star, squat, flamingo, jump and more); make the shape to pass through. No-fail; little-kids mode waits at each wall until you make the shape.
+- **Rocket Pump**: fill the rocket with jumping jacks, lean or step to steer through stars and space rocks (keep pumping for fuel), then squat to land on a new planet. No-fail; little-kids mode needs fewer pumps and squats.
 - **Bubble Playground** — an engine test area for popping and catching bubbles (close your hand on one), jumps, squats and poses.
 
 ## Run locally

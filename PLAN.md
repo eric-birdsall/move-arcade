@@ -139,3 +139,11 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **Drawing:** the hole and the guide figure inside it are sized to fit the screen feet included (the camera framing puts the hips near the bottom edge), lined up with where the player stands. Guide limbs turn green when matched and yellow when not; the part still wrong is spoken as a hint.
 - **No-fail:** little kids: the wall stops at the gate and waits (repeating the shape every 6 s). Normal: it waits 1.4 s, then bumps ("boing") and rolls on with no point. 15 gates, walls speed up from 5 s to 3.2 s; stars at 8 / 12; best score saved.
 - `?sim=1`: hold M to pretend the body matches (the sim body can only raise its arms, squat, jump and lean). Space jumps when not in sim.
+
+## Rocket Pump
+
+`games/rocket-pump/rocket-pump.js`. A trip in three parts, each a different exercise: jumping jacks to fuel up, leaning / side steps to steer, squats to land. Every trip goes to the next planet (Moon, red, ringed, ice, purple, green), kept in `moveArcade.rocketPump.level`.
+- **Pump** = both wrists go from 0.55 shoulder widths below the shoulders to 0.35 above them. Normal mode also needs the feet more than 1.15 shoulder widths apart at the top, when the ankles are visible ("Jump your feet out wide too!"). Little kids: a body jump also counts. Tank: 15 pumps (kids 8).
+- **Fly:** steer = body position across the screen (±0.22 W = full) plus lean. Fuel drains (empty in 13 s; kids 22 s) and each pump adds 11% (kids 20%). An empty tank only slows the rocket to 30%. Stars in short arcs; clouds, then space rocks, just wobble the rocket. About 25 s per trip.
+- **Land:** each `squat` event lowers the rocket one step; 5 squats (kids 3). Results: stars caught, then Next trip / Main menu.
+- Keys outside `?sim=1`: Space = pump, ←/→ = steer, ↓ = squat. A small self view sits bottom right.

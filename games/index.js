@@ -40,6 +40,13 @@ export const GAMES = [
     load: () => import('./shape-gate/shape-gate.js').then((m) => m.shapeGate),
   },
   {
+    id: 'rocket-pump',
+    title: 'Rocket Pump',
+    thumb: 'games/rocket-pump/thumb.jpg',
+    say: 'Rocket pump',
+    load: () => import('./rocket-pump/rocket-pump.js').then((m) => m.rocketPump),
+  },
+  {
     id: 'playground',
     title: 'Bubble Playground',
     thumb: 'games/playground/thumb.jpg',

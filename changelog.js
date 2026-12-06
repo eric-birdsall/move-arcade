@@ -3,6 +3,17 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-05T17:05:16-07:00',
+    title: 'New game: Rocket Pump',
+    items: [
+      'Fill your rocket with fuel by doing jumping jacks: hands down by your sides, then jump and reach up high.',
+      'Blast off! Lean or step left and right to steer, catch stars, and dodge clouds and space rocks.',
+      'The fuel runs down as you fly, so keep pumping your arms to keep it full.',
+      'Squat down to land the rocket on a new planet, one squat at a time. Every trip goes somewhere new.',
+      'Little kids: fewer pumps and squats, a jump counts as a pump, and the fuel lasts longer.',
+    ],
+  },
+  {
     time: '2026-12-05T16:44:56-07:00',
     title: 'New game: Shape Gate',
     items: [
