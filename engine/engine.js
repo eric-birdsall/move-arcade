@@ -22,6 +22,17 @@ import { GripTracker } from './grip.js';
 
 const GRACE_S = 3; // player missing: game keeps running this long before auto-pause
 const PAUSE_HOLD_S = 1; // forearms crossed in an X this long = pause
+// Setup outlines per distance, in screen heights: u = one head-height, top = top of the head.
+const GUIDES = {
+  near: { u: 0.27, top: 0.15 }, // Close: head and shoulders (laptop)
+  mid: { u: 0.17, top: 0.16 }, // Middle: waist up
+  far: { u: 0.096, top: 0.155 }, // Far: whole body (TV)
+};
+const SHOULDERS_U = 1.8; // shoulder-joint width in head-heights, as drawn in the outline
+const FIT_MIN = 0.72, FIT_MAX = 1.3; // how far off the outline's size still counts as fitting
+const DOTS = [LM.nose, LM.leftShoulder, LM.rightShoulder, LM.leftElbow, LM.rightElbow, LM.leftWrist, LM.rightWrist,
+  LM.leftHip, LM.rightHip, LM.leftKnee, LM.rightKnee, LM.leftAnkle, LM.rightAnkle];
+const DOT_SET = new Set(DOTS);
 const CAL_HOLD_S = 2; // hold still this long to finish the "stand in the box" check
 const RETURN_HOLD_S = 1; // after auto-pause: visible this long before the countdown
 const COUNT_STEP_S = 0.8;
@@ -97,6 +108,7 @@ export class Engine {
     onSettingChange((k, v) => this._settingChanged(k, v));
 
     this.ui.startBtn.addEventListener('click', () => this._begin());
+    this.ui.onPickDistance((d) => setSetting('distance', d));
     this.ui.resumeBtn.addEventListener('click', () => this.resume());
     this.ui.recalBtn.addEventListener('click', () => this.recalibrate());
     this.ui.homeBtn.addEventListener('click', () => this.toMenu());
@@ -272,6 +284,7 @@ export class Engine {
     this.stateT = this.t;
     this.ui.gameLayer.classList.toggle('ma-hidden', !(state === 'running' || state === 'grace'));
     this.ui.showMenu(state === 'menu');
+    this.ui.showDistancePick(state === 'calibrating');
     this._syncMusic();
     if (state === 'menu') this.ui.prompt(this.gripOn ? 'Point, then make a fist!' : 'Pick a game!');
     else if (this._wasMenu) this.ui.prompt(null);
@@ -330,23 +343,26 @@ export class Engine {
 
   _calibrateStep(t, dt, p) {
     const m = p?.present ? p.metrics : null;
-    const vw = this.view.vw;
+    const g = this._calGuide();
     let msg, ok = false;
+    this._calFit = false;
     if (!m) {
       msg = 'Stand where the camera can see you!';
     } else {
-      const frac = m.shoulderWidth / vw;
-      const near = settings.distance === 'near' || (settings.distance === 'auto' && frac > 0.2);
+      // Fit the outline: shoulders about as wide as the outline's, and roughly in the middle.
+      const ls = this.view.toScreen(p.lm[LM.leftShoulder]), rs = this.view.toScreen(p.lm[LM.rightShoulder]);
+      const ratio = Math.hypot(ls.x - rs.x, ls.y - rs.y) / (SHOULDERS_U * g.u);
+      const offCentre = Math.abs((ls.x + rs.x) / 2 - g.cx) / g.u;
       const head = p.lm[LM.nose];
       const motion = this._calPrev ? Math.hypot(m.shoulderMid.x - this._calPrev.x, m.shoulderMid.y - this._calPrev.y) / Math.max(dt, 1e-3) / m.scale : 0;
       this._calPrev = m.shoulderMid;
-      const offCentre = Math.abs(m.shoulderMid.x / vw - 0.5);
-      if (frac > 0.45 || head.v < 0.5 || head.y < 0) msg = 'Step back a little!';
-      else if (!near && !m.hipsOk) msg = 'Step back a little!';
-      else if (offCentre > 0.3) msg = 'Move to the middle!';
-      else if (motion > 0.8) msg = 'Now stand still!';
-      else { ok = true; msg = 'Hold still…'; }
-      if (ok) this._calNear = near;
+      if (head.v < 0.5 || head.y < 0 || ratio > FIT_MAX) msg = 'Step back a little!';
+      else if (ratio < FIT_MIN) msg = 'Come a little closer!';
+      else if (g.dist !== 'near' && !m.hipsOk) msg = 'Step back a little!';
+      else if (offCentre > 1.3) msg = 'Move to the middle!';
+      else if (motion > 0.8) { this._calFit = true; msg = 'Now stand still!'; }
+      else { this._calFit = true; ok = true; msg = 'Hold still…'; }
+      this._calNear = g.dist === 'near';
     }
     this._calProgress = Math.max(0, Math.min(CAL_HOLD_S, this._calProgress + (ok ? dt : -2 * dt)));
     this.ui.prompt(this._calProgress > 0.15 && !ok ? 'Hold still…' : msg);
@@ -602,32 +618,71 @@ export class Engine {
     }
   }
 
-  // A dashed body outline shows where to stand: fit yourself inside it. Full body by default (TV distance);
-  // head and shoulders only when the distance setting is Near (laptop). It fills green while holding still.
-  // It's a guide only: calibration still accepts any distance where the body is seen well enough.
+  // Where to stand: a dashed body outline sized for the chosen distance (Close = head and shoulders,
+  // Middle = waist up, Far = whole body). The player's tracked joints show as dots, green when inside it.
+  _calGuide() {
+    const { W, H } = this;
+    const dist = GUIDES[settings.distance] ? settings.distance : 'far';
+    const key = `${W}x${H}:${dist}`;
+    if (this._guide?.key !== key) {
+      const gd = GUIDES[dist];
+      const u = Math.min(gd.u * H, (W * 0.3) / 1.7); // keep the arms clear of the distance buttons
+      const cx = W / 2, top = gd.top * H;
+      this._guide = { key, dist, cx, top, u, path: bodyOutline(cx, top, u) };
+    }
+    return this._guide;
+  }
+
   _drawCalibration() {
     const { ctx, W, H } = this;
-    const near = settings.distance === 'near';
-    const u = near ? H * 0.2 : H * 0.096; // one head-height
-    const top = H * (near ? 0.17 : 0.155);
+    const g = this._calGuide();
     const k = this._calProgress / CAL_HOLD_S;
-    const path = bodyOutline(W / 2, top, u);
     ctx.save();
     if (k > 0) {
       ctx.save();
-      ctx.clip(path);
+      ctx.clip(g.path);
       ctx.fillStyle = 'rgba(74, 222, 128, 0.22)';
-      const bottom = top + 8.1 * u, y = bottom - (bottom - top) * k;
+      const bottom = Math.min(H, g.top + 8.1 * g.u), y = bottom - (bottom - g.top) * k;
       ctx.fillRect(0, y, W, H - y);
       ctx.restore();
     }
     ctx.setLineDash([16, 12]);
     ctx.lineWidth = 6;
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = k > 0 ? '#4ade80' : 'rgba(255,255,255,0.75)';
+    ctx.strokeStyle = this._calFit ? '#4ade80' : 'rgba(255,255,255,0.75)';
     ctx.shadowColor = 'rgba(0,0,0,0.6)';
     ctx.shadowBlur = 8;
-    ctx.stroke(path);
+    ctx.stroke(g.path);
+    ctx.restore();
+
+    // Tracked body parts: dots joined by thin lines.
+    const p = this.player;
+    if (!p?.lm) return;
+    const pts = p.lm.map((q) => ({ ...this.view.toScreen(q), v: q.v }));
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = Math.max(2, H / 300);
+    ctx.beginPath();
+    for (const [a, b] of CONNECTIONS) {
+      if (!DOT_SET.has(a) || !DOT_SET.has(b) || pts[a].v < 0.5 || pts[b].v < 0.5) continue;
+      ctx.moveTo(pts[a].x, pts[a].y);
+      ctx.lineTo(pts[b].x, pts[b].y);
+    }
+    ctx.stroke();
+    const sx = this.canvas.width / W, sy = this.canvas.height / H;
+    const r = Math.max(6, H / 70);
+    for (const i of DOTS) {
+      const q = pts[i];
+      if (q.v < 0.5) continue;
+      const inside = ctx.isPointInPath(g.path, q.x * sx, q.y * sy);
+      ctx.fillStyle = inside ? '#4ade80' : '#fbbf24';
+      ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, i === LM.nose ? r * 1.4 : r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -742,7 +797,8 @@ export class Engine {
       await this._openCamera();
       this._recalSoon();
     }
-    if (key === 'distance' && this.state !== 'boot') this._recalSoon();
+    if (key === 'distance' && this.state === 'calibrating') { this._calProgress = 0; this.ui.syncDistancePick(); }
+    else if (key === 'distance' && this.state !== 'boot') this._recalSoon();
     if (key === 'fistSelect' && value && this.state !== 'boot') this._loadGrip();
     if (key === 'music') this._syncMusic();
   }

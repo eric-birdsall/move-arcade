@@ -3,6 +3,16 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-05T18:15:59-07:00',
+    title: 'Better setup: pick your distance',
+    items: [
+      'On the setup screen, pick how far away you are: Close (laptop, head and shoulders), Middle (waist up) or Far (TV, whole body).',
+      'The body outline changes size to match, and you need to actually fit inside it before you start.',
+      'Dots show the body parts the camera can see: green inside the outline, yellow outside.',
+      'If you are too far away, it now says to come a little closer.',
+    ],
+  },
+  {
     time: '2026-12-05T18:06:51-07:00',
     title: 'Music on the main menu',
     items: [

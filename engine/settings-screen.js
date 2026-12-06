@@ -9,7 +9,7 @@ const CHOICES = [
   { key: 'kidMode', label: 'Little kids', values: [false, true], names: ['Off', 'On'] },
   { key: 'voice', label: 'Talking', values: [true, false], names: ['On', 'Off'] },
   { key: 'music', label: 'Menu music', values: [true, false], names: ['On', 'Off'] },
-  { key: 'distance', label: 'Distance', values: ['auto', 'near', 'far'], names: ['Auto', 'Near (laptop)', 'Far (TV)'] },
+  { key: 'distance', label: 'Distance', values: ['near', 'mid', 'far'], names: ['Close', 'Middle', 'Far'] },
   { key: 'feed', label: 'Camera picture', values: ['dim', 'full', 'off'], names: ['Dimmed', 'Bright', 'Hidden'] },
   { key: 'fistSelect', label: 'Fist moves', values: [true, false], names: ['On', 'Off'] },
   { key: 'model', label: 'Tracking', values: ['full', 'lite'], names: ['Accurate', 'Fast'] },

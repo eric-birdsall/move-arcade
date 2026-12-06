@@ -3,7 +3,7 @@
 const KEY = 'moveArcade.settings';
 
 export const DEFAULTS = {
-  distance: 'auto', // auto | near (laptop) | far (TV)
+  distance: 'far', // near (Close: laptop, head and shoulders) | mid (Middle: waist up) | far (Far: TV, whole body)
   reach: 1, // >1 = bigger movements needed, <1 = smaller movements
   kidMode: false,
   feed: 'dim', // dim | full | off
@@ -19,6 +19,7 @@ export const settings = { ...DEFAULTS };
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}'));
 } catch {}
+if (!['near', 'mid', 'far'].includes(settings.distance)) settings.distance = 'far'; // old 'auto'
 
 const listeners = new Set();
 

@@ -70,6 +70,22 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     ${changelog?.length ? `<div class="ma-hub-corner ma-hub-right"><button class="ma-btn ma-updated-btn" data-hover data-say="What's new" data-whatsnew>
       <span class="ma-bs-text"><span class="ma-bs-label">Last Updated</span><span class="ma-updated-time">${formatTime(changelog[0].time)}</span></span>
     </button></div>` : ''}`);
+  // Setup screen: pick how far from the screen you'll stand. Each changes the outline you fit into.
+  const FIGURE = '<circle cx="20" cy="7" r="4.2"/><rect x="13.5" y="12" width="13" height="13" rx="4"/>'
+    + '<rect x="14.5" y="23" width="4.5" height="14" rx="2.2"/><rect x="21" y="23" width="4.5" height="14" rx="2.2"/>';
+  const DISTANCES = [
+    { id: 'near', name: 'Close', hint: 'Laptop', say: 'Close. Show your head and shoulders.', zoom: 2.7 },
+    { id: 'mid', name: 'Middle', hint: 'Waist up', say: 'Middle. Show from your waist up.', zoom: 1.7 },
+    { id: 'far', name: 'Far', hint: 'Whole body', say: 'Far. Show your whole body.', zoom: 1 },
+  ];
+  const distPick = h('div', { class: 'ma-dist-pick ma-hidden' }, DISTANCES.map((d) => `
+    <button class="ma-btn ma-dist-btn" data-hover data-say="${d.say}" data-distance="${d.id}">
+      <svg class="ma-dist-icon" viewBox="0 0 40 40" aria-hidden="true"><g fill="currentColor" transform="translate(20 3) scale(${d.zoom}) translate(-20 -3)">${FIGURE}</g></svg>
+      <span class="ma-bs-text"><span class="ma-bs-value">${d.name}</span><span class="ma-bs-label">${d.hint}</span></span>
+    </button>`).join(''));
+  const syncDistancePick = () => distPick.querySelectorAll('[data-distance]').forEach((b) =>
+    b.classList.toggle('ma-on', b.dataset.distance === settings.distance));
+  syncDistancePick();
   const toast = h('div', { class: 'ma-toast ma-hidden' });
   const camdot = h('div', { class: 'ma-camdot off', title: 'Camera on' });
   const gear = h('button', { class: 'ma-gear', title: 'Grown-ups settings', 'aria-label': 'Settings' }, GEAR_SVG);
@@ -77,9 +93,9 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     <h3>Grown-ups settings</h3>
     <label>Distance from camera
       <select data-key="distance">
-        <option value="auto">Auto (measured)</option>
-        <option value="near">Near (laptop)</option>
-        <option value="far">Far (TV)</option>
+        <option value="near">Close (laptop)</option>
+        <option value="mid">Middle (waist up)</option>
+        <option value="far">Far (TV, whole body)</option>
       </select></label>
     <label>Reach <span class="ma-hint" data-reach></span>
       <input type="range" min="0.7" max="1.4" step="0.05" data-key="reach"></label>
@@ -109,7 +125,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
   const gameLayer = h('div', { class: 'ma-game-layer ma-hidden' });
   const big = buildSettingsScreen({ cameraSelect: panel.querySelector('[data-camera]') });
   const news = buildChangelogScreen(changelog || []);
-  ui.append(gameLayer, menu, prompt, count, pause, big.el, news.el, toast, camdot, gear, panel, debug, start);
+  ui.append(gameLayer, menu, distPick, prompt, count, pause, big.el, news.el, toast, camdot, gear, panel, debug, start);
 
   // Settings wiring
   for (const el of panel.querySelectorAll('[data-key]')) {
@@ -170,6 +186,14 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     resumeBtn: pause.querySelector('#ma-resume'),
     homeBtn: pause.querySelector('#ma-home'),
     menu,
+    showDistancePick(on) {
+      distPick.classList.toggle('ma-hidden', !on);
+      if (on) syncDistancePick();
+    },
+    syncDistancePick,
+    onPickDistance(fn) {
+      distPick.querySelectorAll('[data-distance]').forEach((b) => b.addEventListener('click', () => fn(b.dataset.distance)));
+    },
     showMenu(on) {
       menu.classList.toggle('ma-hidden', !on);
     },
