@@ -3,6 +3,17 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-05T17:40:08-07:00',
+    title: 'New game: Animal Parade',
+    items: [
+      'Animals join a parade one at a time and show you how they move. Copy them!',
+      'Hop like a frog, squat like a bear, walk sideways like a crab, flap like a bird, waddle like a penguin, balance like a flamingo, and stretch up like a giraffe.',
+      'Each animal counts your moves out loud, then cheers and marches on.',
+      'At the end the whole parade marches past together.',
+      'Little kids: five animals and fewer moves each. Nobody can lose: if a move is tricky, the animal says good try and the parade goes on.',
+    ],
+  },
+  {
     time: '2026-12-05T17:05:16-07:00',
     title: 'New game: Rocket Pump',
     items: [

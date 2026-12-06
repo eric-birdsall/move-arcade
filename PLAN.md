@@ -147,3 +147,11 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **Fly:** steer = body position across the screen (±0.22 W = full) plus lean. Fuel drains (empty in 13 s; kids 22 s) and each pump adds 11% (kids 20%). An empty tank only slows the rocket to 30%. Stars in short arcs; clouds, then space rocks, just wobble the rocket. About 25 s per trip.
 - **Land:** each `squat` event lowers the rocket one step; 5 squats (kids 3). Results: stars caught, then Next trip / Main menu.
 - Keys outside `?sim=1`: Space = pump, ←/→ = steer, ↓ = squat. A small self view sits bottom right.
+
+## Animal Parade
+
+`games/animal-parade/animal-parade.js`. Copy-along exercise with no score. Each animal walks on, says and shows its move (repeating the demo every 3 s), counts your reps aloud, cheers, and walks off; at the end everyone marches past together. All seven animals are drawn in code (`_frog`, `_bear`, …) from shared animation values (hop, squash, lean, flap, leg, stretch, side, wave).
+- **Moves** (`ANIMALS`): frog = `jump` events (6; kids 4); bear = `squat` events (6; 4); crab = body crosses from < 0.42 W to > 0.58 W and back (6; 4); bird = both wrists from 0.5 shoulder widths below the shoulders to above them (8; 5); penguin = lean past ±0.3 to alternate sides (8; 6); flamingo = hold one knee up near hip height (4 s; 3 s), or arms out like wings when the legs are out of view; giraffe = hold both hands above the head (4 s; 3 s).
+- **Order:** normal = frog first, then the other six shuffled. Little kids = frog, bear, bird, giraffe, penguin.
+- **No-fail:** after 35 s (kids 28 s) with 6 s of no progress, the animal says "Good try!" and moves on. Hold moves drain slowly instead of resetting when you wobble.
+- Keys: Space does the move outside `?sim=1` (hold it for hold moves); M in `?sim=1`. A self view sits bottom right; the parade line top left shows who is next.

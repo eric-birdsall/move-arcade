@@ -13,6 +13,7 @@ Games:
 - **Toy Tidy-Up**: a puppy drops toys around the room. Pick each one up, walk it across to the box with the same colour, and put it in. A box only opens when you stand next to it, so you walk from side to side. Little-kids mode: ten toys, no clock.
 - **Shape Gate**: walls roll toward you with a body-shaped hole (T, star, squat, flamingo, jump and more); make the shape to pass through. No-fail; little-kids mode waits at each wall until you make the shape.
 - **Rocket Pump**: fill the rocket with jumping jacks, lean or step to steer through stars and space rocks (keep pumping for fuel), then squat to land on a new planet. No-fail; little-kids mode needs fewer pumps and squats.
+- **Animal Parade**: copy-along exercise. A frog, bear, crab, bird, penguin, flamingo and giraffe each show a move (jump, squat, side steps, flap, waddle, balance on one leg, reach up), count your moves aloud, then join the parade. No score; little-kids mode has five animals.
 - **Bubble Playground** — an engine test area for popping and catching bubbles (close your hand on one), jumps, squats and poses.
 
 ## Run locally

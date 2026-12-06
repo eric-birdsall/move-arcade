@@ -47,6 +47,13 @@ export const GAMES = [
     load: () => import('./rocket-pump/rocket-pump.js').then((m) => m.rocketPump),
   },
   {
+    id: 'animal-parade',
+    title: 'Animal Parade',
+    thumb: 'games/animal-parade/thumb.jpg',
+    say: 'Animal parade',
+    load: () => import('./animal-parade/animal-parade.js').then((m) => m.animalParade),
+  },
+  {
     id: 'playground',
     title: 'Bubble Playground',
     thumb: 'games/playground/thumb.jpg',
