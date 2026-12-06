@@ -55,18 +55,15 @@ export function buildUI(root, { title, games = null, changelog = null }) {
         <button class="ma-btn${games ? '' : ' ma-hidden'}" data-hover data-say="Main menu" id="ma-home">${ICONS.home}<span>Main menu</span></button>
       </div>
     </div>`);
-  // Main menu: small game tiles in a ring around the edge, so the player sees themself in the empty middle.
+  // Main menu: small game tiles in a 4-column grid, sized so four rows fit (empty slots stay blank).
   // Inside [data-fist-only] a button is picked by closing a hand into a fist (no hover timer) when fist moves are on.
-  const list = games || [];
   const menu = h('div', { class: 'ma-hub ma-hidden', 'data-fist-only': '' }, `
     <div class="ma-hub-title">${title}</div>
-    ${list.map((g, i) => {
-      const [x, y] = ringSpot(i, list.length);
-      return `<button class="ma-btn ma-game-card" data-hover data-say="${g.say || g.title}" data-game="${g.id}"
-        style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%">
+    <div class="ma-hub-games">
+      ${(games || []).map((g) => `<button class="ma-btn ma-game-card" data-hover data-say="${g.say || g.title}" data-game="${g.id}">
         ${g.thumb ? `<img class="ma-game-thumb" src="${g.thumb}" alt="">` : ''}<span>${g.title}</span>
-      </button>`;
-    }).join('')}
+      </button>`).join('')}
+    </div>
     <div class="ma-hub-corner ma-hub-left">
       <button class="ma-btn" data-hover data-say="Settings" data-settings><span>Settings</span></button>
     </div>
@@ -210,12 +207,4 @@ export function buildUI(root, { title, games = null, changelog = null }) {
       if (text !== null) debug.textContent = text;
     },
   };
-}
-
-// Where game tile i of n sits on the menu ring, as % of the screen (centre of the tile).
-// Spread round an ellipse, leaving a gap at the top for the prompt.
-function ringSpot(i, n) {
-  const gap = (70 * Math.PI) / 180;
-  const a = -Math.PI / 2 + gap / 2 + (n > 1 ? i * (2 * Math.PI - gap) / (n - 1) : Math.PI);
-  return [50 + 38 * Math.cos(a), 55 + 33 * Math.sin(a)];
 }

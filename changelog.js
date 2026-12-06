@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-05T18:03:59-07:00',
+    title: 'Main menu: night-sky background and a tidy grid',
+    items: [
+      'The main menu has a colourful night-sky background with twinkling stars instead of the camera picture. Glowing dots show where your hands are.',
+      'Games sit in a neat grid, four across.',
+      'The "point, then make a fist" reminder is smaller and sits at the bottom of the screen.',
+    ],
+  },
+  {
     time: '2026-12-05T17:59:16-07:00',
     title: 'Body outline when you start',
     items: [

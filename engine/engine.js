@@ -466,21 +466,60 @@ export class Engine {
     const { ctx, W, H } = this;
     ctx.fillStyle = '#05070d';
     ctx.fillRect(0, 0, W, H);
-    if (settings.feed !== 'off' && this.view.box) {
+    const onMenu = this.state === 'menu';
+    if (onMenu) this._drawMenuBackdrop();
+    else if (settings.feed !== 'off' && this.view.box) {
       this.view.drawFeed(ctx, this.video);
       if (settings.feed === 'dim') {
         ctx.fillStyle = 'rgba(5, 7, 13, 0.45)';
         ctx.fillRect(0, 0, W, H);
       }
     }
-    if (this.sim) this._drawSimBackdrop();
+    if (this.sim && !onMenu) this._drawSimBackdrop();
     if (this.game && this.started) this.game.render?.(ctx, this.input);
-    if (settings.debug || this.sim) this._drawSkeleton();
+    if (settings.debug || (this.sim && !onMenu)) this._drawSkeleton();
     if (this.state === 'calibrating') this._drawCalibration();
     this.hctx.clearRect(0, 0, W, H);
     if (!this.game?.drawsHands) this.drawHands(this.hctx);
     if (settings.debug) { this._drawMinimap(); this._drawGripCrops(); }
     this.ui.debug(settings.debug ? this._debugText() : null);
+  }
+
+  // Main menu backdrop: a night-sky gradient with slow drifting colour blobs and twinkling stars,
+  // instead of the camera picture. Only the hand glows show where the player is.
+  _drawMenuBackdrop() {
+    const { ctx, W, H, t } = this;
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#1b1046');
+    g.addColorStop(0.55, '#2a1a6e');
+    g.addColorStop(1, '#0b3d5c');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    const blobs = [
+      ['#ff4fa3', 0.18, 0.25, 0.32, 0.05], ['#3ee6ff', 0.82, 0.3, 0.3, 0.04],
+      ['#ffd23e', 0.7, 0.85, 0.28, 0.06], ['#7c5cff', 0.25, 0.8, 0.34, 0.035],
+    ];
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [c, bx, by, r, sp] of blobs) {
+      const x = W * (bx + 0.06 * Math.sin(t * sp * 6 + bx * 9));
+      const y = H * (by + 0.06 * Math.cos(t * sp * 5 + by * 7));
+      const rad = Math.max(W, H) * r;
+      const rg = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      rg.addColorStop(0, c + '55');
+      rg.addColorStop(1, c + '00');
+      ctx.fillStyle = rg;
+      ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 70; i++) {
+      const sx = ((i * 0.6180339) % 1) * W, sy = ((i * 0.7548777 + 0.13) % 1) * H;
+      ctx.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 1.3 + i * 2.1));
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1 + (i % 3) * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   // Glowing hand blades with trails. Games may call this themselves (set drawsHands: true).
