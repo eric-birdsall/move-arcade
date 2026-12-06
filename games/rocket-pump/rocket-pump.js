@@ -692,7 +692,7 @@ export const rocketPump = {
   // Small mirrored camera picture, bottom right, so players can see their jumping jacks.
   _drawSelfView(ctx, input) {
     const video = this.engine.video;
-    if (settings.feed === 'off' || this.engine.sim || !video || video.readyState < 2 || !input.view?.box) return;
+    if (['off', 'silhouette'].includes(settings.feed) || this.engine.sim || !video || video.readyState < 2 || !input.view?.box) return;
     const { W, H } = input;
     const k = 0.2, w = W * k, h = H * k, x = W - w - 16, y = H - h - 16;
     ctx.save();

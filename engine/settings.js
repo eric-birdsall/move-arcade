@@ -6,7 +6,7 @@ export const DEFAULTS = {
   distance: 'far', // near (Close: laptop, head and shoulders) | mid (Middle: waist up) | far (Far: TV, whole body)
   reach: 1, // >1 = bigger movements needed, <1 = smaller movements
   kidMode: false,
-  feed: 'dim', // dim | full | off
+  feed: 'silhouette', // silhouette | dim | full | off
   model: 'full', // full | lite
   voice: true,
   music: true, // main-menu background music

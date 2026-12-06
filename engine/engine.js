@@ -492,7 +492,7 @@ export class Engine {
     ctx.fillRect(0, 0, W, H);
     const onMenu = this.state === 'menu';
     if (onMenu) this._drawMenuBackdrop();
-    else if (settings.feed !== 'off' && this.view.box) {
+    else if (settings.feed !== 'off' && settings.feed !== 'silhouette' && this.view.box) {
       this.view.drawFeed(ctx, this.video);
       if (settings.feed === 'dim') {
         ctx.fillStyle = 'rgba(5, 7, 13, 0.45)';
@@ -500,6 +500,7 @@ export class Engine {
       }
     }
     if (this.sim && !onMenu) this._drawSimBackdrop();
+    if (settings.feed === 'silhouette') this._drawSilhouette();
     if (this.game && this.started) this.game.render?.(ctx, this.input);
     if (settings.debug || (this.sim && !onMenu)) this._drawSkeleton();
     if (this.state === 'calibrating') this._drawCalibration();
@@ -585,6 +586,32 @@ export class Engine {
       ctx.arc(h.x, h.y, radius * 2, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  // Filled pose silhouette: no camera pixels are shown in this mode.
+  _drawSilhouette() {
+    const p = this.player;
+    if (!p?.present || !p.lm || !this.view.box) return;
+    const c = this.ctx;
+    const pts = p.lm.map((q) => ({ ...this.view.toScreen(q), v: q.v }));
+    const visible = (i) => pts[i] && pts[i].v >= 0.5;
+    const width = Math.max(12, Math.min(this.H * 0.12,
+      Math.hypot(pts[11].x - pts[12].x, pts[11].y - pts[12].y) * 0.32));
+    c.save(); c.fillStyle = '#82a8bd'; c.strokeStyle = '#82a8bd';
+    c.globalAlpha = 0.65; c.lineCap = 'round'; c.lineJoin = 'round';
+    if ([11, 12, 24, 23].every(visible)) {
+      c.beginPath();
+      [11, 12, 24, 23].forEach((i, n) => n ? c.lineTo(pts[i].x, pts[i].y) : c.moveTo(pts[i].x, pts[i].y));
+      c.closePath(); c.fill();
+    }
+    for (const [a, b] of [[11,12],[11,13],[13,15],[12,14],[14,16],[23,25],[25,27],[24,26],[26,28]]) {
+      if (!visible(a) || !visible(b)) continue;
+      c.lineWidth = width; c.beginPath(); c.moveTo(pts[a].x, pts[a].y); c.lineTo(pts[b].x, pts[b].y); c.stroke();
+    }
+    if (visible(0)) {
+      c.beginPath(); c.ellipse(pts[0].x, pts[0].y, width * 0.8, width, 0, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
   }
 
   _drawSkeleton() {

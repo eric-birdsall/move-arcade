@@ -106,6 +106,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     <label class="ma-check"><input type="checkbox" data-key="fistSelect"> Fist moves</label>
     <label>Camera picture
       <select data-key="feed">
+        <option value="silhouette">Silhouette</option>
         <option value="dim">Dimmed</option>
         <option value="full">Full brightness</option>
         <option value="off">Hidden</option>

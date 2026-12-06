@@ -475,7 +475,7 @@ export const animalParade = {
 
   _drawSelfView(ctx, input) {
     const video = this.engine.video;
-    if (settings.feed === 'off' || this.engine.sim || !video || video.readyState < 2 || !input.view?.box) return;
+    if (['off', 'silhouette'].includes(settings.feed) || this.engine.sim || !video || video.readyState < 2 || !input.view?.box) return;
     const { W, H } = input;
     const k = 0.26, w = W * k, h = H * k, x = W - w - 16, y = H - h - 16;
     ctx.save();

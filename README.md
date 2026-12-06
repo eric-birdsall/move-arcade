@@ -7,6 +7,9 @@ Body tracking runs on your device with [MediaPipe Pose Landmarker](https://ai.go
 Pick a game by holding an open hand over it, or closing your hand into a fist over it. Pause any time by crossing your forearms in an X.
 
 Games:
+- **Penguin Ice Slide** — lean or step to steer a penguin home, jump over cracks, squat under ice arches, and dodge snowbanks while collecting fish. Bumps only slow you down. Little-kids mode has a shorter course and waits for each move. Keyboard alternative: A/D steer, Space/↑ jump, S/↓ squat.
+- **Monster Goalkeeper** — friendly monsters kick soft balls toward your goal. Watch the golden target, step sideways, and block with your hands, feet, or body. Twelve shots per round; little-kids mode has eight bigger, slower balls. Saves and personal bests are remembered per mode.
+- **Mole Stomp** — step left and right along five holes, jump and land on the moles to score. A one-minute round; little-kids mode keeps moles up and ends at ten stomps. In the simulator, use ←/→ to move and J to jump.
 - **Fruit Swipe** — swipe the fruit with an open hand to slice it, or punch it with a fist to smash it; avoid the bombs. Little-kids mode: bigger, slower fruit and no bombs.
 - **Air Paint** — make a fist to paint in the air, open your hand to stop; close your hand on a paint pot to change that hand's colour. No score, no timer.
 - **Jungle Run** — a hurdles-style race against a frog: the monkey runs by itself, and you jump for real to jump the logs, hurdles, rocks, mud and crocodile. No-fail; little-kids mode waits for your jump before each obstacle.
@@ -25,3 +28,5 @@ python3 tools/serve.py 8123
 Then open http://localhost:8123/. Add `?sim=1` to play with a mouse-driven pretend body (no camera).
 
 No build step: plain HTML and JavaScript modules. See [PLAN.md](PLAN.md) for the design and the engine API.
+
+Camera picture options include Silhouette (the default), Dimmed, Bright and Hidden. Silhouette draws a filled pose outline on the main menu and in camera-backed games without showing camera pixels. Existing saved camera preferences are kept.

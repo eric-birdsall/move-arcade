@@ -14,7 +14,7 @@ plus a set of small mini-games. First game: **Fruit Swipe** (an original slicing
 | Navigation | Hover-and-hold (1.5 s ring) for menus, labels spoken on hover. Reserved in-game pause gesture: forearms crossed in an X for 1 s (games may not use it). Mouse/keyboard/touch always work. |
 | Tech | Plain static files: HTML + ES modules, no build step. MediaPipe Tasks Vision (Pose Landmarker), WASM + models stored in `vendor/`. Local dev server now; static hosting later for sharing. |
 | Rendering | Canvas 2D, layered canvases (a game may add three.js later). |
-| Self view | Setting; default = mirrored, dimmed camera feed + glowing hand blades. Silhouette mode later. |
+| Self view | Setting; default = filled pose silhouette + glowing hand blades; mirrored dimmed/bright feed and hidden modes are also available. |
 | Persistence | Local top-5 high scores per game (pick a picture, no typing). Games report `result {score, stars, duration}`. Storage designed for profiles later. |
 | Tracking loss | 3 s grace period (game keeps running, gentle spoken "come back!"), then auto-pause; resume with 3-2-1. Partial visibility → arrow hint + "step back a little". Low FPS (<20) → auto switch to lite model + light tip. |
 | Privacy | Nothing recorded or sent; all on-device. "Camera on" indicator; camera off on home screen when idle. |
@@ -93,7 +93,7 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 3. **Fruit Swipe (normal)** — spawning/physics, swipe slicing, combos, bombs, 60 s round, high scores.
 4. **Kid mode + polish** — skipped for now (Dec 2026): silly items, kid celebrations, SFX, Kokoro voice.
 5. **Hub + settings** — game picker, hand-friendly settings, Last Updated + change log ✓; still to do: per-game high-score view, "how to add a game" doc (voice choice waits on milestone 4).
-6. **Later** — silhouette mode, profiles, 2-player. Hosting ✓ (GitHub Pages).
+6. **Later** — profiles, 2-player. Hosting ✓ (GitHub Pages).
 
 ## Fist to select
 
@@ -155,3 +155,18 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **Order:** normal = frog first, then the other six shuffled. Little kids = frog, bear, bird, giraffe, penguin.
 - **No-fail:** after 35 s (kids 28 s) with 6 s of no progress, the animal says "Good try!" and moves on. Hold moves drain slowly instead of resetting when you wobble.
 - Keys: Space does the move outside `?sim=1` (hold it for hold moves); M in `?sim=1`. A self view sits bottom right; the parade line top left shows who is next.
+
+## Monster Goalkeeper
+
+`games/monster-goalkeeper/monster-goalkeeper.js`. A friendly stadium with three monster kickers, a goal net, a tracked keeper outline and yellow gloves. Twelve shots per round (eight in little-kids mode). Each kick announces left/middle/right and marks its destination before the ball approaches. Targets adapt vertically to the visible shoulders/hips.
+- Saves count only in the final 16% of the flight, using visible body segments, filled torso, head, and swept hand paths. Missing landmarks cannot block shots.
+- Little kids get bigger balls, longer aim previews and slower flights. Misses have encouraging feedback; every round completes.
+- Pause restarts the current shot preview. Results show saves, best score and longest streak, with hover-enabled replay/menu buttons. Scores use the existing per-mode local tables.
+- Simulator: mouse moves the right glove; arrows move the body. The usual crossed-arms pause applies.
+
+## Penguin Ice Slide
+
+`games/penguin-ice-slide/penguin-ice-slide.js`. A perspective ice course under an aurora, with a scarf-wearing penguin, fish, snowbanks, cracks and ice arches. Lean or step relative to the starting position to steer. Body jump events trigger a virtual jump; squatting ducks under arches. Keyboard alternatives: A/D steer, Space/Up jump, S/Down squat; simulator J/C and arrows also work.
+- Normal: 15 alternating obstacles; a bump slows the penguin briefly without ending the run. Cracks have a get-ready announcement followed by a timed jump cue.
+- Little kids: nine obstacles, slower speed, wider fish collection and a helper that stops 100 course units before an obstacle until its move is satisfied. Completing the requested move guarantees passage, so a real jump never needs to be held in the air.
+- Fish and collision checks resolve once when passing the object. Results show fish, cleared obstacles and a per-mode personal best using existing local score tables. Replay/menu buttons support hover selection. Keyboard listeners are removed when leaving, and held keys clear on pause/blur.

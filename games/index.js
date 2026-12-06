@@ -5,6 +5,27 @@
 
 export const GAMES = [
   {
+    id: 'penguin-ice-slide',
+    title: 'Penguin Ice Slide',
+    thumb: 'games/penguin-ice-slide/thumb.svg',
+    say: 'Penguin Ice Slide',
+    load: () => import('./penguin-ice-slide/penguin-ice-slide.js').then((m) => m.penguinIceSlide),
+  },
+  {
+    id: 'monster-goalkeeper',
+    title: 'Monster Goalkeeper',
+    thumb: 'games/monster-goalkeeper/thumb.svg',
+    say: 'Monster Goalkeeper',
+    load: () => import('./monster-goalkeeper/monster-goalkeeper.js').then((m) => m.monsterGoalkeeper),
+  },
+  {
+    id: 'mole-stomp',
+    title: 'Mole Stomp',
+    thumb: 'games/mole-stomp/thumb.svg',
+    say: 'Mole Stomp',
+    load: () => import('./mole-stomp/mole-stomp.js').then((m) => m.moleStomp),
+  },
+  {
     id: 'fruit-swipe',
     title: 'Fruit Swipe',
     thumb: 'games/fruit-swipe/thumb.jpg',
