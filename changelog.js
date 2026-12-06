@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-06T06:13:46-07:00',
+    title: 'New game: Big Step Adventure',
+    items: [
+      'Play with a real ottoman or a sturdy step! Help a fox along a forest trail to its den.',
+      'Climb up and down to get the fox over walls, jump or climb off a big rock into the leaves, and stay up high while a friendly crocodile swims by.',
+      'A short setup measures your ottoman first. Grown-ups can switch jumping off on or off on the setup screen.',
+    ],
+  },
+  {
     time: '2026-12-06T06:03:30-07:00',
     title: 'New game: Hose Heroes',
     items: [

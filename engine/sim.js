@@ -1,7 +1,7 @@
 // Mouse-driven fake body, for developing without a camera (open any page with ?sim=1).
 // Mouse = right hand.  Hold L = left hand up too.  P = cross forearms in an X (pause gesture).
 // J = jump.  C (hold) = squat.  ←/→ = step sideways.  , / . = lean.  A = leave / come back.
-// [ / ] = step closer / further away.  G (hold) = right hand makes a fist.  H (hold) = left hand makes a fist.
+// [ / ] = step closer / further away.  U = step up onto / down off a pretend ottoman (J while up = jump off).  G (hold) = right hand makes a fist.  H (hold) = left hand makes a fist.
 
 const VW = 1280, VH = 720;
 
@@ -16,6 +16,10 @@ export class SimBody {
     this.absent = false;
     this.jumpT = -1;
     this.squat = false;
+    this.onStep = false; // standing on a pretend ottoman
+    this.stepLift = 0; // frame px the whole body is raised by it
+    this.stepOffAt = -1; // jump off: leave the ottoman at this time
+    this._t = null;
     this.leftUp = false;
     this.fist = { left: false, right: false };
     this.armsX = false;
@@ -35,7 +39,11 @@ export class SimBody {
     if (k === 'g') this.fist.right = down;
     if (k === 'h') this.fist.left = down;
     if (!down) return;
-    if (k === 'j') this.jumpT = performance.now() / 1000;
+    if (k === 'j') {
+      this.jumpT = performance.now() / 1000;
+      if (this.onStep) this.stepOffAt = this.jumpT + 0.25; // push off from the top, come down on the floor
+    }
+    if (k === 'u' && !e.repeat) this.onStep = !this.onStep;
     if (k === 'a') this.absent = !this.absent;
     if (k === 'arrowleft') this.cx -= 40;
     if (k === 'arrowright') this.cx += 40;
@@ -54,6 +62,11 @@ export class SimBody {
     const jt = t - this.jumpT;
     if (jt >= 0 && jt < 0.5) lift = Math.sin((jt / 0.5) * Math.PI) * 0.6 * s;
     if (this.squat) lift = -0.7 * s;
+    if (this.stepOffAt > 0 && t >= this.stepOffAt) { this.onStep = false; this.stepLift = 0; this.stepOffAt = -1; }
+    const sdt = this._t === null ? 0 : Math.min(0.1, t - this._t);
+    this._t = t;
+    this.stepLift += ((this.onStep ? 1.0 * s : 0) - this.stepLift) * Math.min(1, sdt * 6);
+    lift += this.stepLift;
     const sy = VH * 0.42 - lift;
     const tilt = this.lean * 0.35 * s;
     const P = {}; // mirrored frame px

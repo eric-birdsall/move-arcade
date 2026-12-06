@@ -131,6 +131,16 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **Helper:** before an obstacle the race slows, then stops, with a bouncing JUMP! and a glow on the obstacle until you jump. Every obstacle in little-kids mode (which is also 15% slower); the first three of race 1 otherwise. A jump made while the helper has stopped time restarts it, so the jump always takes off. Gaps are wider than a tap game so a real jump has time to land.
 - Bananas follow the arc of a well-timed jump and fly up to the counter when caught. A small mirrored self view sits bottom right (hidden when the camera picture is off). Engine hand glows are hidden while racing.
 
+## Big Step Adventure
+
+`games/big-step/big-step.js` (game) and `sense.js` (ottoman sensing, no imports). Played with a real ottoman or step. A fox walks a forest trail to its den; each obstacle waits for the player.
+- **Setup (every launch):** stand beside the ottoman, head to feet in view, still for 1 s → floor foot height, hip height and body scale. Climb up → 0.7 s of foot heights → ottoman height `top` (body units, saved in `moveArcade.bigStep`). Climb down → trail. Setup card has grown-up safety text, a written-only camera tip when the head leaves the frame on top, and a "Jumping off: On/Off" switch (saved). Play again skips setup.
+- **Sensing:** elevation = lower ankle above the floor ÷ scale (hips when the feet are hidden). On top = above max(0.35, top/2) for 0.35 s (a plain jump comes down sooner; one lifted foot doesn't count). Down = below max(0.2, 0.3·top) for 0.12 s. Jumped = hips rose 0.2 above their on-top level in the last 1.2 s. Crossed = landed on the other side of where you stood on top. Floor drifts slowly while standing on it. Tracking loss keeps the state.
+- **Obstacles:** kids 6, normal 9, equal share of each, the first a wall, never two alike in a row. Wall: up then down on either side (crossing = sparkles + "Over the top!"). Ledge: up, then jump (leaf splash, "Great jump!") or climb down (still counts); with jumping off, always "climb down carefully". Stump: stay up 3 s (kids 2 s) while a crocodile swims by; it pauses while you're down. Arriving while still on top asks "Climb down first!"
+- **Help:** prompt repeats every 6 s, tap the bubble to replay; after 12 s a bouncing arrow (scene and self view); "Help the fox" button does the current step. Keys ↑ / ↓ / Space. Sim: U toggles a pretend ottoman, J on top jumps off.
+- **Self view:** bottom right, silhouette from the whole camera frame with floor and top lines (top glows green while up). Den finish: fox family cheers; Play again / Main menu. No score.
+- Tests: `node tools/test-big-step.mjs`.
+
 ## Toy Tidy-Up
 
 `games/tidy-up/tidy-up.js`. A puppy drops toys on one side of the room; each toy goes in the toy box of its colour on the other side (red box with a star on the left, blue box with a heart on the right). Built to get players walking from one side of the screen to the other.

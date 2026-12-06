@@ -5,6 +5,13 @@
 
 export const GAMES = [
   {
+    id: 'big-step',
+    title: 'Big Step Adventure',
+    thumb: 'games/big-step/thumb.svg',
+    say: 'Big Step Adventure',
+    load: () => import('./big-step/big-step.js').then((m) => m.bigStep),
+  },
+  {
     id: 'hose-heroes',
     title: 'Hose Heroes',
     thumb: 'games/hose-heroes/thumb.svg',
