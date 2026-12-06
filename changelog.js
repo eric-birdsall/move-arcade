@@ -3,6 +3,16 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-05T17:51:05-07:00',
+    title: 'New main menu and pause buttons',
+    items: [
+      'Smaller game pictures sit in a ring around the edge of the screen, so you can see yourself in the middle.',
+      'Pick a game by pointing at it and closing your hand into a fist. Just hovering no longer picks a game by accident.',
+      'If fist moves are turned off in settings, holding a hand on a game still works.',
+      'Pause buttons now have big pictures above the words: play, target, gear and house.',
+    ],
+  },
+  {
     time: '2026-12-05T17:40:08-07:00',
     title: 'New game: Animal Parade',
     items: [

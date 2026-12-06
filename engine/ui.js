@@ -36,34 +36,43 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     </div>`);
   const prompt = h('div', { class: 'ma-prompt ma-hidden', role: 'status' });
   const count = h('div', { class: 'ma-count ma-hidden' });
+  // Big icons above the pause-menu labels, so non-readers can tell the buttons apart.
+  const icon = (body) => `<svg class="ma-icon" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+  const ICONS = {
+    play: icon('<path fill="currentColor" d="M8 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 8 4.5z"/>'),
+    target: icon('<g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/></g><circle cx="12" cy="12" r="2" fill="currentColor"/>'),
+    gear: GEAR_SVG.replace('width="22" height="22"', 'class="ma-icon"'),
+    home: icon('<path fill="currentColor" d="M11.3 2.7a1 1 0 0 1 1.4 0l9 8.5a1 1 0 0 1-.7 1.8H19v7.5a1.5 1.5 0 0 1-1.5 1.5H14.5v-6h-5v6H6.5A1.5 1.5 0 0 1 5 20.5V13H3a1 1 0 0 1-.7-1.8z"/>'),
+  };
   const pause = h('div', { class: 'ma-pause ma-hidden' }, `
     <div>
       <h2>Paused</h2>
       <div class="ma-pause-msg"></div>
       <div class="ma-menu">
-        <button class="ma-btn ma-primary" data-hover data-say="Keep playing" id="ma-resume"><span>Keep playing</span></button>
-        <button class="ma-btn" data-hover data-say="Check my spot" id="ma-recal"><span>Check my spot</span></button>
-        <button class="ma-btn" data-hover data-say="Settings" data-settings><span>Settings</span></button>
-        <button class="ma-btn${games ? '' : ' ma-hidden'}" data-hover data-say="Main menu" id="ma-home"><span>Main menu</span></button>
+        <button class="ma-btn ma-primary" data-hover data-say="Keep playing" id="ma-resume">${ICONS.play}<span>Keep playing</span></button>
+        <button class="ma-btn" data-hover data-say="Check my spot" id="ma-recal">${ICONS.target}<span>Check my spot</span></button>
+        <button class="ma-btn" data-hover data-say="Settings" data-settings>${ICONS.gear}<span>Settings</span></button>
+        <button class="ma-btn${games ? '' : ' ma-hidden'}" data-hover data-say="Main menu" id="ma-home">${ICONS.home}<span>Main menu</span></button>
       </div>
     </div>`);
-  // Main menu: one big card per game (with a screenshot), plus a big Settings button.
-  const menu = h('div', { class: 'ma-hub ma-hidden' }, `
-    <div class="ma-hub-inner">
-      <h1>${title}</h1>
-      <div class="ma-hub-games">
-        ${(games || []).map((g) => `
-          <button class="ma-btn ma-game-card" data-hover data-say="${g.say || g.title}" data-game="${g.id}">
-            ${g.thumb ? `<img class="ma-game-thumb" src="${g.thumb}" alt="">` : ''}<span>${g.title}</span>
-          </button>`).join('')}
-      </div>
-      <div class="ma-hub-row">
-        <button class="ma-btn" data-hover data-say="Settings" data-settings><span>Settings</span></button>
-        ${changelog?.length ? `<button class="ma-btn ma-updated-btn" data-hover data-say="What's new" data-whatsnew>
-          <span class="ma-bs-text"><span class="ma-bs-label">Last Updated</span><span class="ma-updated-time">${formatTime(changelog[0].time)}</span></span>
-        </button>` : ''}
-      </div>
-    </div>`);
+  // Main menu: small game tiles in a ring around the edge, so the player sees themself in the empty middle.
+  // Inside [data-fist-only] a button is picked by closing a hand into a fist (no hover timer) when fist moves are on.
+  const list = games || [];
+  const menu = h('div', { class: 'ma-hub ma-hidden', 'data-fist-only': '' }, `
+    <div class="ma-hub-title">${title}</div>
+    ${list.map((g, i) => {
+      const [x, y] = ringSpot(i, list.length);
+      return `<button class="ma-btn ma-game-card" data-hover data-say="${g.say || g.title}" data-game="${g.id}"
+        style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%">
+        ${g.thumb ? `<img class="ma-game-thumb" src="${g.thumb}" alt="">` : ''}<span>${g.title}</span>
+      </button>`;
+    }).join('')}
+    <div class="ma-hub-corner ma-hub-left">
+      <button class="ma-btn" data-hover data-say="Settings" data-settings><span>Settings</span></button>
+    </div>
+    ${changelog?.length ? `<div class="ma-hub-corner ma-hub-right"><button class="ma-btn ma-updated-btn" data-hover data-say="What's new" data-whatsnew>
+      <span class="ma-bs-text"><span class="ma-bs-label">Last Updated</span><span class="ma-updated-time">${formatTime(changelog[0].time)}</span></span>
+    </button></div>` : ''}`);
   const toast = h('div', { class: 'ma-toast ma-hidden' });
   const camdot = h('div', { class: 'ma-camdot off', title: 'Camera on' });
   const gear = h('button', { class: 'ma-gear', title: 'Grown-ups settings', 'aria-label': 'Settings' }, GEAR_SVG);
@@ -95,7 +104,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     <label class="ma-check"><input type="checkbox" data-key="debug"> Debug view (D)</label>
     <button data-action="recal">Check my spot again</button>
     <button data-action="fullscreen">Full screen (F)</button>
-    <div class="ma-hint">Pause: cross your arms in an X, or Esc. Pick a button: hold an open hand on it, or close your hand into a fist over it. Air Paint: make a fist to paint.</div>`);
+    <div class="ma-hint">Pause: cross your arms in an X, or Esc. Pick a button: hold an open hand on it, or close your hand into a fist over it. On the main menu, with fist moves on, only a fist picks. Air Paint: make a fist to paint.</div>`);
   const debug = h('div', { class: 'ma-debug ma-hidden' });
 
   // Games put their own buttons here; it sits under engine menus and is hidden unless playing.
@@ -201,4 +210,12 @@ export function buildUI(root, { title, games = null, changelog = null }) {
       if (text !== null) debug.textContent = text;
     },
   };
+}
+
+// Where game tile i of n sits on the menu ring, as % of the screen (centre of the tile).
+// Spread round an ellipse, leaving a gap at the top for the prompt.
+function ringSpot(i, n) {
+  const gap = (70 * Math.PI) / 180;
+  const a = -Math.PI / 2 + gap / 2 + (n > 1 ? i * (2 * Math.PI - gap) / (n - 1) : Math.PI);
+  return [50 + 38 * Math.cos(a), 55 + 33 * Math.sin(a)];
 }

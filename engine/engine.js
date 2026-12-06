@@ -69,6 +69,7 @@ export class Engine {
     this._grip = { left: { prev: null, openAt: -9 }, right: { prev: null, openAt: -9 } };
     this.hover = new HoverSelect(this.ui.root, {
       onEnter: (el) => say(el.dataset.say || el.textContent.trim()),
+      fistOnly: () => this.gripOn,
     });
 
     this.state = 'boot';
@@ -267,7 +268,7 @@ export class Engine {
     this.stateT = this.t;
     this.ui.gameLayer.classList.toggle('ma-hidden', !(state === 'running' || state === 'grace'));
     this.ui.showMenu(state === 'menu');
-    if (state === 'menu') this.ui.prompt('Pick a game!');
+    if (state === 'menu') this.ui.prompt(this.gripOn ? 'Point, then make a fist!' : 'Pick a game!');
     else if (this._wasMenu) this.ui.prompt(null);
     this._wasMenu = state === 'menu';
     this.hover.reset();
