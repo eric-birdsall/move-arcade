@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-06T06:17:59-07:00',
+    title: 'New game: Balloon Swords',
+    items: [
+      'Grab a foam pool noodle (or just your hand) and swing to pop the balloons floating up.',
+      'The sword on screen sticks out of your hand, so the noodle needs nothing special. A slow touch just nudges a balloon away; a real swing pops it.',
+      'Put both hands together for a big two-handed bat. A button switches which hand holds the sword.',
+    ],
+  },
+  {
     time: '2026-12-06T06:13:46-07:00',
     title: 'New game: Big Step Adventure',
     items: [

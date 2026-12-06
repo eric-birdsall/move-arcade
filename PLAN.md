@@ -201,6 +201,14 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **View:** a drawn kid firefighter (seen from behind) works the left cannon, which turns toward the water; a translucent live silhouette sits behind the cannon (hidden when Camera picture is Hidden). HUD column on the left: stars, then one dot per stop and the station.
 - **Fallbacks:** mouse/touch hold to spray at a spot (not in `?sim=1`, where the mouse is the right hand); arrow keys aim and Space sprays for 2.5 s after the last key.
 
+## Balloon Swords
+
+`games/balloon-swords/balloon-swords.js` (game) and `engine/sword.js` (reusable virtual sword). Hold a foam pool noodle, or nothing, and swing to pop balloons floating up. No timer, no score to lose; a pop counter sits top right.
+- **Virtual sword** (`VirtualSword`): the blade sticks out of the hand along the forearm (elbow → wrist), 2.4 body units long, so the prop needs no tracking (the wrist bend is ignored, which is fine for big swings). Angle smoothed the short way round; the last blade is kept 0.3 s through tracking drop-outs. Wrists within 0.55 body units with forearms pointing the same way = two-handed bat grip (hilt between the hands, both forearms averaged). Pointing at the camera foreshortens the forearm, so the blade shortens with it (compared with the longest forearm seen lately, min 30%). `hits(cx, cy, r)` sweeps 9 points along the blade (skipping the handle) between frames; `speedAt(u)` gives that point's speed. `drawSword` draws a glowing noodle with a motion smear.
+- **Balloons:** pop only on a real swing (blade point ≥ 0.7 screen heights/s; kids 0.35); a slower touch nudges the balloon off the blade. Normal: up to 7 balloons, one every ~0.8 s; little kids: bigger, slower, up to 5, one every ~1.3 s. Spoken cheers at 5, 10, 20, 30 and 50 pops.
+- "Sword hand: right/left" hover button switches the sword hand. "Hold up your sword!" after 2.5 s without seeing the sword arm. Engine hand glows are hidden while playing.
+- Simulator: the mouse swings the right arm.
+
 ## Firefighter Rescue
 
 `games/firefighter-rescue/firefighter-rescue.js` and `movement.js`. Three rescue calls (little kids: two). Each call is drive → pick up hose → extinguish fire → climb ladder → reach for cat → climb down → five-second recovery break. No countdown pressure or automatic exercise completion.
