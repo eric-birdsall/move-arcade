@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-05T18:06:51-07:00',
+    title: 'Music on the main menu',
+    items: [
+      'Gentle music plays on the main menu, with three songs in a random order.',
+      'The music fades out when a game starts and comes back on the menu.',
+      'Grown-ups can turn it off in Settings: Menu music.',
+    ],
+  },
+  {
     time: '2026-12-05T18:03:59-07:00',
     title: 'Main menu: night-sky background and a tidy grid',
     items: [

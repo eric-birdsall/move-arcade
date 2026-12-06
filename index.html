@@ -10,7 +10,10 @@
   import { Engine } from './engine/engine.js';
   import { GAMES } from './games/index.js';
   import { CHANGELOG } from './changelog.js';
-  window.engine = new Engine({ title: 'Move Arcade', games: GAMES, changelog: CHANGELOG });
+  window.engine = new Engine({
+    title: 'Move Arcade', games: GAMES, changelog: CHANGELOG,
+    music: ['breathing-under-glass.mp3', 'glass-and-gravity.mp3', 'soft-geometry.mp3'],
+  });
 </script>
 </body>
 </html>

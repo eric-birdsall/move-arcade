@@ -12,6 +12,7 @@ import { PlayerManager } from './players.js';
 import { PlaySpace } from './view.js';
 import { Signals } from './signals.js';
 import { HoverSelect } from './hover.js';
+import { MenuMusic } from './music.js';
 import { say, setVoiceEnabled } from './voice.js';
 import { settings, setSetting, onSettingChange } from './settings.js';
 import { CONNECTIONS, LM } from './skeleton.js';
@@ -37,12 +38,13 @@ function ensureStyles() {
 }
 
 export class Engine {
-  constructor({ root = document.body, title = 'Move Arcade', game = null, games = null, changelog = null } = {}) {
+  constructor({ root = document.body, title = 'Move Arcade', game = null, games = null, changelog = null, music = null } = {}) {
     ensureStyles();
     this.root = root;
     this.game = game;
     this.games = games;
     this.hasMenu = !!games;
+    this.music = new MenuMusic(music || []); // main-menu background tracks, shuffled
     const params = new URLSearchParams(location.search);
     this.simMode = params.has('sim');
     this._autoGame = params.get('game'); // ?game=fruit-swipe skips the menu once
@@ -89,6 +91,8 @@ export class Engine {
     addEventListener('keydown', (e) => this._key(e));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && (this.state === 'running' || this.state === 'grace')) this.pause('menu');
+      if (document.hidden) this.music.audio.pause();
+      else this._syncMusic();
     });
     onSettingChange((k, v) => this._settingChanged(k, v));
 
@@ -268,6 +272,7 @@ export class Engine {
     this.stateT = this.t;
     this.ui.gameLayer.classList.toggle('ma-hidden', !(state === 'running' || state === 'grace'));
     this.ui.showMenu(state === 'menu');
+    this._syncMusic();
     if (state === 'menu') this.ui.prompt(this.gripOn ? 'Point, then make a fist!' : 'Pick a game!');
     else if (this._wasMenu) this.ui.prompt(null);
     this._wasMenu = state === 'menu';
@@ -739,6 +744,13 @@ export class Engine {
     }
     if (key === 'distance' && this.state !== 'boot') this._recalSoon();
     if (key === 'fistSelect' && value && this.state !== 'boot') this._loadGrip();
+    if (key === 'music') this._syncMusic();
+  }
+
+  // Menu music plays only on the main menu, when the Music setting is on.
+  _syncMusic() {
+    if (this.state === 'menu' && settings.music && !document.hidden) this.music.play();
+    else this.music.stop();
   }
 
   _recalSoon() {

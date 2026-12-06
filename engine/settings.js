@@ -9,6 +9,7 @@ export const DEFAULTS = {
   feed: 'dim', // dim | full | off
   model: 'full', // full | lite
   voice: true,
+  music: true, // main-menu background music
   debug: false,
   fistSelect: true, // hand tracker: open hand vs fist (fist picks buttons, paints, grabs, smashes)
   deviceId: '',
