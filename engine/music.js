@@ -55,7 +55,7 @@ export class MenuMusic {
     cancelAnimationFrame(this._fade);
     const from = this.audio.volume, t0 = performance.now();
     const step = (now) => {
-      const k = Math.min(1, (now - t0) / (FADE_S * 1000));
+      const k = Math.max(0, Math.min(1, (now - t0) / (FADE_S * 1000))); // rAF time can trail t0
       this.audio.volume = from + (target - from) * k;
       if (k < 1) this._fade = requestAnimationFrame(step);
       else done?.();

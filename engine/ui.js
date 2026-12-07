@@ -4,6 +4,7 @@ import { settings, setSetting } from './settings.js';
 import { say } from './voice.js';
 import { buildSettingsScreen } from './settings-screen.js';
 import { buildChangelogScreen, formatTime } from './changelog-screen.js';
+import { GROWN_UP_CODE, menuGames, releasedGames, saveReleasedGames, sessionShowAll, setSessionShowAll, devShowAll } from './released.js';
 
 // Small gear drawn as SVG (no emoji).
 const GEAR_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${(() => {
@@ -82,24 +83,17 @@ export function buildUI(root, { title, games = null, changelog = null }) {
       </div>
     </div>`);
   // Main menu: game tiles in pages of 4 × 2, with big arrow buttons to flip pages (they wrap around).
+  // Only the games released to the kids are shown (engine/released.js); four or fewer get bigger tiles.
   // Inside [data-fist-only] a button is picked by closing a hand into a fist (no hover timer) when fist moves are on.
   const PER_PAGE = 8;
-  const pages = [];
-  for (let i = 0; i < (games || []).length; i += PER_PAGE) pages.push(games.slice(i, i + PER_PAGE));
+  let pages = [];
   const arrow = (dir) => `<svg class="ma-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="${dir < 0 ? 'M15 4l-8 8 8 8' : 'M9 4l8 8-8 8'}"/></svg>`;
   const menu = h('div', { class: 'ma-hub ma-hidden', 'data-fist-only': '' }, `
     <div class="ma-hub-title">${title}</div>
-    ${pages.map((pg, i) => `<div class="ma-hub-games${i ? ' ma-hidden' : ''}" data-page="${i}">
-      ${pg.map((g) => `<button class="ma-btn ma-game-card" data-hover data-say="${g.say || g.title}" data-game="${g.id}">
-        ${g.thumb ? `<img class="ma-game-thumb" src="${g.thumb}" alt="" loading="lazy">` : ''}<span>${g.title}</span>
-      </button>`).join('')}
-    </div>`).join('')}
-    ${pages.length > 1 ? `
-    <button class="ma-btn ma-page-btn ma-page-prev" data-hover data-say="Back" data-page-step="-1" aria-label="Previous page">${arrow(-1)}</button>
-    <button class="ma-btn ma-page-btn ma-page-next" data-hover data-say="More games" data-page-step="1" aria-label="Next page">${arrow(1)}</button>
-    <div class="ma-page-dots">${pages.map((_, i) => `<span${i ? '' : ' class="ma-on"'}></span>`).join('')}</div>` : ''}
+    <div class="ma-hub-tiles"></div>
     <div class="ma-hub-corner ma-hub-left">
       <button class="ma-btn" data-hover data-say="Settings" data-settings><span>Settings</span></button>
+      <button class="ma-btn" data-hover data-say="Change view. Pick close, middle, or far." data-change-view><span>Change View</span></button>
     </div>
     ${changelog?.length ? `<div class="ma-hub-corner ma-hub-right"><button class="ma-btn ma-updated-btn" data-hover data-say="What's new" data-whatsnew>
       <span class="ma-bs-text"><span class="ma-bs-label">Last Updated</span><span class="ma-updated-time">${formatTime(changelog[0].time)}</span></span>
@@ -158,6 +152,20 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     <label class="ma-check"><input type="checkbox" data-key="debug"> Debug view</label>
     <button data-action="recal">Check my spot again</button>
     <button data-action="fullscreen">Full screen (F)</button>
+    ${games ? `<div class="ma-games-section">
+      <h3>Games</h3>
+      <div data-games-locked>
+        <label>Grown-up code
+          <input type="password" inputmode="numeric" maxlength="4" autocomplete="off" data-games-code></label>
+        <div class="ma-hint">Enter the code to choose which games show on the main menu.</div>
+      </div>
+      <div class="ma-games-open ma-hidden" data-games-open>
+        ${devShowAll() ? '<div class="ma-hint">Every game shows here anyway (this computer, or ?all). Add ?kids to the address to see the kids\' menu.</div>' : ''}
+        <label class="ma-check"><input type="checkbox" data-show-all> Show all games for now</label>
+        <div class="ma-hint">Ticked games show on the main menu, on this device. Show all lasts until this tab closes.</div>
+        ${games.map((g) => `<label class="ma-check"><input type="checkbox" data-release="${g.id}"> ${g.title}</label>`).join('')}
+      </div>
+    </div>` : ''}
     <div class="ma-hint">Pause: cross your arms in an X, or Esc. Pick a button: hold an open hand on it, or close your hand into a fist over it. On the main menu, with fist moves on, only a fist picks. Air Paint: make a fist to paint.</div>`);
   const debug = h('div', { class: 'ma-debug ma-hidden' });
 
@@ -182,20 +190,83 @@ export function buildUI(root, { title, games = null, changelog = null }) {
       sync();
     });
   }
-  gear.addEventListener('click', () => panel.classList.toggle('ma-hidden'));
+  gear.addEventListener('click', () => {
+    panel.classList.toggle('ma-hidden');
+    if (games && panel.classList.contains('ma-hidden')) lockGames();
+  });
   // Menu and pause screens open the big hand-friendly settings screen.
   ui.querySelectorAll('[data-settings]').forEach((b) => b.addEventListener('click', () => big.open()));
   ui.querySelectorAll('[data-whatsnew]').forEach((b) => b.addEventListener('click', () => news.open()));
 
-  // Menu pages: arrow buttons (hands, clicks) and the ← / → keys while the menu is up.
+  // Menu tiles, rebuilt whenever a grown-up changes which games are released.
+  const tiles = menu.querySelector('.ma-hub-tiles');
   let page = 0;
+  let pickGame = null;
+  function renderMenu() {
+    const shown = games ? menuGames(games) : [];
+    pages = [];
+    for (let i = 0; i < shown.length; i += PER_PAGE) pages.push(shown.slice(i, i + PER_PAGE));
+    page = 0;
+    const few = shown.length <= 4;
+    tiles.innerHTML = `
+      ${pages.map((pg, i) => `<div class="ma-hub-games${few ? ' ma-hub-few' : ''}${i ? ' ma-hidden' : ''}" data-page="${i}" style="--n:${pg.length}">
+        ${pg.map((g) => `<button class="ma-btn ma-game-card" data-hover data-say="${g.say || g.title}" data-game="${g.id}">
+          ${g.thumb ? `<img class="ma-game-thumb" src="${g.thumb}" alt="" loading="lazy">` : ''}<span>${g.title}</span>
+        </button>`).join('')}
+      </div>`).join('')}
+      ${pages.length > 1 ? `
+      <button class="ma-btn ma-page-btn ma-page-prev" data-hover data-say="Back" data-page-step="-1" aria-label="Previous page">${arrow(-1)}</button>
+      <button class="ma-btn ma-page-btn ma-page-next" data-hover data-say="More games" data-page-step="1" aria-label="Next page">${arrow(1)}</button>
+      <div class="ma-page-dots">${pages.map((_, i) => `<span${i ? '' : ' class="ma-on"'}></span>`).join('')}</div>` : ''}`;
+  }
+  renderMenu();
+  tiles.addEventListener('click', (e) => {
+    const step = e.target.closest('[data-page-step]');
+    if (step) return showPage(page + Number(step.dataset.pageStep));
+    const card = e.target.closest('[data-game]');
+    if (card) pickGame?.(card.dataset.game);
+  });
+
+  // Gear panel, Games section: behind the grown-up code each time the panel opens.
+  const lockBox = panel.querySelector('[data-games-locked]');
+  const openBox = panel.querySelector('[data-games-open]');
+  const codeInput = panel.querySelector('[data-games-code]');
+  const lockGames = () => {
+    codeInput.value = '';
+    lockBox.classList.remove('ma-hidden');
+    openBox.classList.add('ma-hidden');
+  };
+  const syncGameBoxes = () => {
+    const released = releasedGames(games.map((g) => g.id));
+    openBox.querySelectorAll('[data-release]').forEach((b) => { b.checked = released.includes(b.dataset.release); });
+    openBox.querySelector('[data-show-all]').checked = sessionShowAll();
+  };
+  if (games) {
+    codeInput.addEventListener('input', () => {
+      if (codeInput.value !== GROWN_UP_CODE) return;
+      lockBox.classList.add('ma-hidden');
+      openBox.classList.remove('ma-hidden');
+      syncGameBoxes();
+    });
+    openBox.querySelector('[data-show-all]').addEventListener('change', (e) => {
+      setSessionShowAll(e.target.checked);
+      renderMenu();
+    });
+    openBox.querySelectorAll('[data-release]').forEach((b) => b.addEventListener('change', () => {
+      const ids = [...openBox.querySelectorAll('[data-release]:checked')].map((x) => x.dataset.release);
+      if (!ids.length) { b.checked = true; return; } // keep at least one game on the menu
+      saveReleasedGames(ids);
+      renderMenu();
+    }));
+  }
+
+  // Menu pages: arrow buttons (hands, clicks) and the ← / → keys while the menu is up.
   const showPage = (n) => {
     if (pages.length < 2) return;
     page = (n + pages.length) % pages.length;
     menu.querySelectorAll('[data-page]').forEach((el) => el.classList.toggle('ma-hidden', Number(el.dataset.page) !== page));
     menu.querySelectorAll('.ma-page-dots span').forEach((d, i) => d.classList.toggle('ma-on', i === page));
   };
-  menu.querySelectorAll('[data-page-step]').forEach((b) => b.addEventListener('click', () => showPage(page + Number(b.dataset.pageStep))));
   addEventListener('keydown', (e) => {
     if (menu.classList.contains('ma-hidden') || e.target.closest?.('input, select, textarea')) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown') showPage(page + 1);
@@ -313,7 +384,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
       menu.classList.toggle('ma-hidden', !on);
     },
     onPickGame(fn) {
-      menu.querySelectorAll('[data-game]').forEach((b) => b.addEventListener('click', () => fn(b.dataset.game)));
+      pickGame = fn;
     },
     // Keep every control in step when a setting changes from somewhere else.
     bigSettings: big,
@@ -330,6 +401,9 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     recalBtn: pause.querySelector('#ma-recal'),
     panel,
     cameraSelect: panel.querySelector('[data-camera]'),
+    onChangeView(fn) {
+      menu.querySelectorAll('[data-change-view]').forEach((b) => b.addEventListener('click', fn));
+    },
     onAction(name, fn) {
       ui.querySelectorAll(`[data-action="${name}"]`).forEach((b) => b.addEventListener('click', fn));
     },

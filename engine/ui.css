@@ -79,6 +79,10 @@ html, body { margin: 0; height: 100%; background: var(--ma-bg); color: var(--ma-
   background: #1a2135; border: 1px solid var(--ma-line); border-radius: 8px; padding: 6px 8px; }
 .ma-settings button { cursor: pointer; }
 .ma-settings .ma-hint { font-size: 12px; color: var(--ma-muted); }
+.ma-games-section { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--ma-line); }
+.ma-games-open { display: grid; gap: 8px; }
+.ma-settings input[data-games-code] { font: inherit; color: var(--ma-text); background: #1a2135; border: 1px solid var(--ma-line);
+  border-radius: 8px; padding: 6px 8px; letter-spacing: .3em; width: 8em; }
 
 .ma-debug { position: fixed; top: 14px; left: 14px; padding: 10px 14px; border-radius: 12px; background: var(--ma-panel);
   border: 1px solid var(--ma-line); font: 12px/1.45 ui-monospace, Menlo, monospace; white-space: pre; pointer-events: none !important; }
@@ -135,10 +139,14 @@ html, body { margin: 0; height: 100%; background: var(--ma-bg); color: var(--ma-
 .ma-page-dots span { width: 16px; height: 16px; border-radius: 50%; background: rgba(255,255,255,0.3); }
 .ma-page-dots span.ma-on { background: var(--ma-accent); box-shadow: 0 0 12px var(--ma-accent); }
 .ma-game-card.ma-hover, .ma-game-card:hover { transform: scale(1.08); }
+/* Four or fewer released games: bigger tiles in one centered row, easy to pick by hand */
+.ma-hub-games.ma-hub-few { grid-template-columns: repeat(var(--n), min(calc(84vw / var(--n)), 34vw, 60vh)); gap: 3vw; }
+.ma-hub-few .ma-game-card { padding: 14px 14px 18px; gap: 12px; border-radius: 30px; font-size: clamp(22px, 2.8vw, 44px); }
+.ma-hub-few .ma-game-thumb { border-radius: 18px; }
 .ma-game-thumb { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px;
   border: 2px solid rgba(255,255,255,0.12); background: #05070d; }
 .ma-hub-corner { position: absolute; bottom: 3vh; }
-.ma-hub-left { left: 3vw; }
+.ma-hub-left { left: 3vw; display: flex; gap: 1.5vw; }
 .ma-hub-right { right: 3vw; }
 .ma-hub-corner .ma-btn { min-width: 0; min-height: clamp(64px, 10vh, 100px); padding: 12px 22px; font-size: clamp(16px, 1.6vw, 24px); }
 .ma-hub-corner .ma-updated-time { font-size: clamp(13px, 1.2vw, 18px); }

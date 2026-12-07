@@ -123,7 +123,8 @@ export class Engine {
 
     this.ui.startBtn.addEventListener('click', () => this._begin());
     this.ui.simBtn.addEventListener('click', () => { this.simMode = true; this._begin(); });
-    this.ui.onPickDistance((d) => { this._distAuto = false; setSetting('distance', d); });
+    this.ui.onPickDistance((d) => setSetting('distance', d));
+    this.ui.onChangeView(() => this.recalibrate());
     this.ui.resumeBtn.addEventListener('click', () => this.resume());
     this.ui.recalBtn.addEventListener('click', () => this.recalibrate());
     this.ui.homeBtn.addEventListener('click', () => this.toMenu());
@@ -193,8 +194,8 @@ export class Engine {
       this.started = false;
       this.ui.showMenu(false);
       this.ui.showPause(false);
-      if (this.cal) this._go('countdown');
-      else this._go('calibrating');
+      if (!this.cal) this._quietCalNow();
+      this._go(this.cal ? 'countdown' : 'calibrating');
     } catch (err) {
       console.error(err);
       this.ui.toast(`Couldn't load that game: ${err.message}`);
@@ -216,7 +217,7 @@ export class Engine {
     setVoiceGame(null);
     this.ui.showPause(false);
     this.ui.count(0);
-    this._go(this.cal ? 'menu' : 'calibrating');
+    this._go('menu');
   }
 
   _clearGame() {
@@ -242,7 +243,8 @@ export class Engine {
         if (settings.fistSelect || this.game?.usesFingers) this._loadGrip();
       }
       this.ui.start.classList.add('ma-hidden');
-      this._go('calibrating');
+      // With a game list, open straight on the menu: the spot check runs quietly there (_quietCalStep).
+      this._go(this.hasMenu && !this._autoGame ? 'menu' : 'calibrating');
       requestAnimationFrame((now) => this._frame(now));
     } catch (err) {
       console.error(err);
@@ -324,8 +326,6 @@ export class Engine {
       this.cal = null;
       this._calProgress = 0;
       this._calPrev = null;
-      this._distAuto = true; // guess the distance until the player picks one
-      this._distCand = null;
       this.playerManager.release();
     }
   }
@@ -365,6 +365,9 @@ export class Engine {
   _stepState(t, dt, p) {
     const present = !!p?.present;
     switch (this.state) {
+      case 'menu':
+        if (!this.cal) this._quietCalStep(dt, p);
+        break;
       case 'calibrating':
         this._calibrateStep(t, dt, p);
         break;
@@ -407,7 +410,6 @@ export class Engine {
 
   _calibrateStep(t, dt, p) {
     const m = p?.present ? p.metrics : null;
-    if (m && this._distAuto && this._calProgress < 0.3) this._autoDistance(p, dt);
     const g = this._calGuide();
     let msg, ok = false;
     this._calFit = false;
@@ -434,14 +436,7 @@ export class Engine {
     this.ui.prompt(this._calProgress > 0.15 && !ok ? 'Hold still…' : msg);
 
     if (this._calProgress >= CAL_HOLD_S) {
-      this.cal = {
-        mode: this._calNear ? 'near' : 'far',
-        scale: m.scale,
-        useHips: m.hipsOk,
-        refY: m.hipsOk ? m.hipMid.y : m.shoulderMid.y,
-      };
-      this.view.lock(m);
-      this.signals.calibrate(this.cal);
+      this._setCal(m, this._calNear);
       this.ui.prompt(null);
       say('Great!', { force: true });
       if (this.game) this._go('countdown');
@@ -728,26 +723,44 @@ export class Engine {
     return this._guides[key];
   }
 
-  // On the setup screen, guess the distance from how big the player looks and pick it, until they pick
-  // one themselves (or start fitting the outline). No hips in view means they're close, at a laptop.
-  // A new guess has to hold for a moment before it switches, so the outline doesn't flicker.
-  _autoDistance(p, dt) {
-    const m = p.metrics;
-    const ls = this.view.toScreen(p.lm[LM.leftShoulder]), rs = this.view.toScreen(p.lm[LM.rightShoulder]);
-    const sw = Math.hypot(ls.x - rs.x, ls.y - rs.y);
-    let best = 'near', bestErr = Infinity;
-    for (const d of ['near', 'mid', 'far']) {
-      if (d !== 'near' && !m.hipsOk) continue;
-      const err = Math.abs(Math.log(sw / (SHOULDERS_U * this._calGuide(d).u)));
-      if (err < bestErr) { bestErr = err; best = d; }
-    }
-    if (best === settings.distance) { this._distCand = null; return; }
-    if (this._distCand !== best) { this._distCand = best; this._distCandT = 0; }
-    this._distCandT += dt;
-    if (this._distCandT > 0.6) {
-      this._distCand = null;
-      setSetting('distance', best);
-    }
+  _setCal(m, near) {
+    this.cal = {
+      mode: near ? 'near' : 'far',
+      scale: m.scale,
+      useHips: m.hipsOk,
+      refY: m.hipsOk ? m.hipMid.y : m.shoulderMid.y,
+    };
+    this.view.lock(m);
+    this.signals.calibrate(this.cal);
+  }
+
+  // Can this frame stand in for the setup screen's spot check? Head in view and, except at Close,
+  // hips too (they set the jump and squat baseline).
+  _quietCalOk(p) {
+    const m = p?.present ? p.metrics : null;
+    if (!m) return null;
+    const head = p.lm[LM.nose];
+    if (head.v < 0.5 || head.y < 0) return null;
+    if (settings.distance !== 'near' && !m.hipsOk) return null;
+    return m;
+  }
+
+  // On the menu, with no setup screen: once the player has stood fairly still in view for a moment,
+  // take the spot check from them without a word, so the view zooms to fit them.
+  _quietCalStep(dt, p) {
+    const m = this._quietCalOk(p);
+    const q = this._qc || (this._qc = { t: 0, prev: null });
+    if (!m) { q.t = 0; q.prev = null; return; }
+    const motion = q.prev ? Math.hypot(m.shoulderMid.x - q.prev.x, m.shoulderMid.y - q.prev.y) / Math.max(dt, 1e-3) / m.scale : 0;
+    q.prev = m.shoulderMid;
+    q.t = motion > 0.8 ? 0 : q.t + dt;
+    if (q.t >= 1) { this._qc = null; this._setCal(m, settings.distance === 'near'); this.hover.reset(); }
+  }
+
+  // A game was picked before the quiet check finished: use this frame if it will do.
+  _quietCalNow() {
+    const m = this._quietCalOk(this.player);
+    if (m) this._setCal(m, settings.distance === 'near');
   }
 
   _drawCalibration() {

@@ -4,6 +4,10 @@ Motion-controlled mini-games for the browser, played with an ordinary webcam —
 Body tracking runs on your device with [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker); the video is never recorded or sent anywhere.
 
 **Play:** open the GitHub Pages site, press Start, allow the camera, and stand where it can see you.
+Every fresh launch starts in Kids Mode. Adults can turn it off in settings for the current session; other settings remain saved.
+
+**Released games:** the main menu shows only the games a grown-up has released, starting with Backyard Apple Catch and Number Hop. To change them, open the gear (top right), scroll to Games and enter the grown-up code (2580, the same as mini-games). Tick the games kids should see; the choice is saved on this device, and games added later stay hidden until they're ticked. "Show all games for now" shows every game until the tab closes. The code is asked again each time the panel opens. `?game=<id>` still opens any game. On localhost, or with `?all`, every game shows; add `?kids` to see the kids' menu. See `engine/released.js`.
+
 Pick a game by holding an open hand over it, or closing your hand into a fist over it. Pause any time by crossing your forearms in an X.
 
 Games:
