@@ -92,7 +92,7 @@ A game is a plain object: `{ title, start(engine), update(dt, input), render(ctx
 `input = { t, dt, W, H, hands: {left, right}, signals, player, view, kidMode, events, state }`.
 - Hands: screen px `x,y`, last frame `px,py` (swept segment — use `segmentHitsCircle`), `vx,vy`, `speed` (screen heights/s), `visible`, `trail`.
 - Signals: `lean` (−1..1), `height` (+jump/−squat in body units), `jumping`, `squatting`, `events` ('jump','land','squat','stand'), `poses` / `bestPose`, `armsCrossed` (seconds of forearms crossed in an X; reserved for pause).
-- Call-outs (`engine/callout.js`): `new CallOut({ kid })`, `deal(n)` gives n targets with distinct numbers (1–10, kids 1–5) and colours (`COLOURS`, kids the first four) and picks one to call by number or colour (never the same label twice in a row); `wrong()` says when to speak a redirect (at most every 3 s), `update(dt)` when to nudge (first at 5 s stuck, kids 4 s, then every 8 s), `glow` once stuck, `found()` on a right hit, `CallOut.dir(targetX, playerX)` = 'left' | 'right'. The game writes the lines itself so `tools/voice-lines.mjs` puts them in the game's sprite. Used by Mole Stomp. Checks: `node tools/test-callout.mjs`.
+- Call-outs (`engine/callout.js`): `new CallOut({ kid })`, `deal(n)` gives n targets with distinct numbers (1–10, kids 1–5) and colours (`COLOURS`, kids the first four) and picks one to call by number or colour (never the same label twice in a row); `wrong()` says when to speak a redirect (at most every 3 s), `update(dt)` when to nudge (first at 5 s stuck, kids 4 s, then every 8 s), `glow` once stuck, `found()` on a right hit, `CallOut.dir(targetX, playerX)` = 'left' | 'right'. The game writes the lines itself so `tools/voice-lines.mjs` puts them in the game's sprite. Used by Shoo Squirrels. Checks: `node tools/test-callout.mjs`.
 - Game buttons go in `engine.ui.gameLayer` as `.ma-btn[data-hover]` — hidden automatically when not playing.
 - The camera feed is cropped to the play box, so hand glows sit on the real hands at any distance. The box is fixed at calibration (no live follow/zoom), so the background never moves during play; re-check the spot to re-frame.
 
@@ -303,14 +303,17 @@ Karate regression checks: `node tools/test-karate-boards.mjs` covers delayed con
 
 ## Beach Ball Dodge — Pool Party
 
-`games/beach-ball-dodge/beach-ball-dodge.js`. Top-down view of a 13 m backyard pool (map ID `crucible`; party kind `livewire` — both exported as `MAP` / `KIND` and set on the game object) with a 5 m inflatable float in the middle. 60 s round; score = balls dodged.
-- **Bots:** four robots, one per deck side, walk along it, line up with (or near) the player, show a dashed aim stripe across the pool, then throw. Balls fly straight across: up/down the screen from the top and bottom decks, side to side from the left and right (no arcs). More balls at once and faster throws as the round goes on.
-- **Moving:** hips across the screen → left/right (plus lean); body size vs the start (step closer / back) → down / up the float. Body control stops at the float edge. WASD (and arrows outside `?sim=1`) or the touch stick move at a set speed.
-- **Bonk:** a ball knocks you the way it was going. A hard knock past the edge = splash, swim back (1.6 s). Little-kids mode: slower balls, longer warning, smaller knock, never falls off.
-- **Touch:** `engine/touch-stick.js` (`TouchStick`) — a floating stick appears wherever a finger presses, with a round pause button bottom left. Shared module for any later dodge game (e.g. Sprinkler Dodge).
-- Stars from bonks + 2 × splashes (≤2 / ≤6 for three / two stars; little kids ≤4 / ≤9).
+`games/beach-ball-dodge/beach-ball-dodge.js`. Angled view of the original mini-games backyard pool and a 5 m **square** inflatable raft. Normal runs end at the first splash or 90 seconds dry. The game retains its `crucible` map and `livewire` kind identifiers.
+- `rules.js` contains mini-games' seeded throw scheduler, safe-lane selection, wave constants and swept collision helpers. Every 15 seconds, throws become faster and gain new axes/patterns: singles, doubles, crosses, then triples. Lanes lock when the warning starts; the same-axis throws leave a safe gap.
+- `scene.js` projects the original baked pool and angled actor sprites using a fixed 68° camera. Pink bands show the actual hit width on the raft. Actor drawing is ordered by depth; the player has a cream foot ring and flashes during hit grace.
+- Movement retains camera hips/lean for left/right and body scale for depth: closer to the webcam moves toward the house (negative world depth), farther moves away. WASD/touch alternatives remain. The pool world is framed 22% larger, with the HUD at its original size. Square footing allows the corners. Voluntary movement stays inside the edge.
+- A hit shoves the player in the ball's direction for 0.25 s (distance grows with ball speed), stuns for 0.5 s and grants 1.2 s of grace. Knocked into the pool: splash animation, then results. Little-kids mode repeats slower single throws, gives 2 s warnings, halves knockback and protects edges.
+- Results show survival time, dodges and reached wave. Scores still store dodge counts. Normal stars use survival thresholds of 30 and 60 seconds; little-kids stars use bonks.
+- Scene provenance and regeneration instructions: `games/beach-ball-dodge/assets/CREDITS.md`. Check: `node tools/test-beach-ball-dodge.mjs`.
 
-## Mole Stomp
+## Shoo Squirrels (formerly Mole Stomp)
+
+The game keeps its `mole-stomp` internal ID. Artwork now uses the mini-games squirrel with coloured number placards; successful shooing sends it scurrying away. Spoken prompts, results and the menu use Shoo Squirrels. The jump and hand detection described below are unchanged.
 
 `games/mole-stomp/mole-stomp.js`. Moles pop up from five holes and the voice calls the one to get. Two modes, from `settings.distance` (switching distance mid-game restarts the round in the new mode):
 - **Stomp (Far, TV):** the background is the whole mirrored camera frame, scaled to cover the screen (`_cover`), so the feet are in the picture. The five holes lie across the screen on the floor line under the player's feet (the lower ankle from `StompJump.floor`, or hips + 2.3 body units; clamped to 60–93% of the height, followed over 0.5 s, not mid-jump). The feet's screen x picks the hole; land within 0.075 of it (kids 0.095). Engine hand glows are hidden (`drawsHands`), since they follow the play box, not this picture.

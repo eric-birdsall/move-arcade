@@ -1,3 +1,4 @@
+import { drawReusedArt } from '../../engine/reused-art.js';
 // Rocket Pump: fly a rocket to a new planet on every trip.
 // 1. Pump: fill the fuel tank with jumping jacks. A pump = both hands go from down by your sides
 //    to up above your head (in normal mode with feet apart too, when the camera can see your legs).
@@ -581,6 +582,7 @@ export const rocketPump = {
   },
 
   _drawEarth(ctx, x, y, r) {
+    if (drawReusedArt(ctx, 'earth', x-r, y-r, r*2)) return;
     ctx.fillStyle = '#3b82f6';
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#4ade80';

@@ -1,39 +1,37 @@
-// Mole Stomp: moles pop up from five holes and the voice calls the one to get (engine/callout.js).
-// Two moles (little kids) or three come up at once, each with a coloured hard hat and a number
-// sign, called by number or colour. Getting another one makes it giggle and hide while the voice
-// says which one to find; if nobody finds it, it glows and the voice says which way to go.
-// A one-minute round; little-kids mode has no clock and ends at ten.
-//
-// Two ways to play, from the distance picked at setup (settings.distance):
-// - Far (TV, whole body): STOMP. The holes lie on the floor line under your real feet, across the
-//   room; step over the mole and jump with both feet (sense.js) to stomp it.
-// - Close (laptop) or Middle (waist up): WHACK. The holes float round your head and shoulders; swing
-//   a hand into the mole to bonk it.
-// Either way your camera picture is the background, so you can line up on the moles. (Not when the
-// camera picture is set to Hidden, or in the simulator: then a meadow, and in stomp mode a drawn
-// body outline, stand in for it.)
+import { drawGameSprite } from '../../engine/game-sprites.js';
+import { drawReusedArt } from '../../engine/reused-art.js';
+// Shoo Squirrels: find the squirrel called by number or placard colour.
+// Far: step beside it and make a real two-footed jump to shoo it away.
+// Close / Middle: swing a hand toward it. A resting hand never scores.
+// Squirrels scurry away, with a gentle redirect when the wrong one is shooed.
+// One minute normally; little-kids mode has no clock and ends at ten.
+// Internal mole/stomp identifiers stay stable for existing game links and jump checks.
 import { say } from '../../engine/voice.js';
 import { numberWord as word } from '../../engine/voice-key.js';
 import { CallOut } from '../../engine/callout.js';
 import { segmentHitsCircle } from '../../engine/signals.js';
 import { settings } from '../../engine/settings.js';
 import { readFeet, StompJump } from './sense.js';
+import { BodyFollower, overlapsBody } from '../../engine/body-space.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const laneX = (i) => 0.18 + i * 0.16;
-// Whack mode: holes round the player's head and shoulders, as screen fractions (the play box keeps
-// the player's shoulders in the middle). Each is the bottom of a mole, which rises above it.
+// Whack mode: holes round the player's head and shoulders, as screen fractions, for when nobody is
+// tracked yet (the play box keeps the player's shoulders in the middle). Each is the bottom of a
+// mole, which rises above it. Once you're seen, _whackLayout fits the holes round your real body.
 const WHACK_HOLES = [[0.12, 0.93], [0.2, 0.55], [0.5, 0.42], [0.8, 0.55], [0.88, 0.93]];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const PRAISE = ['Great stomp!', 'You found it!', 'Stomp! Well done!'];
-const PRAISE_W = ['Great whack!', 'You found it!', 'Bonk! Well done!'];
+const PRAISE = ['Great shooing!', 'You found it!', 'Shoo! Well done!'];
+const PRAISE_W = ['Great shooing!', 'You found it!', 'Off it goes! Well done!'];
 const ellipse = (c, x, y, rx, ry, color) => {
   c.fillStyle = color; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill();
 };
 export const moleStomp = {
-  title: 'Mole Stomp',
+  title: 'Shoo Squirrels',
   // Hand glows: shown in whack mode (they sit on your real hands), hidden in stomp mode.
   get drawsHands() { return this.mode === 'stomp'; },
+  // Whack mode cuts the player out of the camera picture and stands them in the meadow.
+  get wantsMask() { return this.mode === 'whack' && settings.feed !== 'off'; },
   start(engine) {
     this.engine = engine;
     this.reset();
@@ -50,13 +48,13 @@ export const moleStomp = {
     this.co = new CallOut({ kid: this.kid });
     this.score = 0; this.time = 0; this.left = 60; this.done = false;
     this.x = 0.5; this.height = 0; this.airborne = false; this.jumpMoles = [];
-    this.moles = []; this.roundT = 0; this.floorY = null; this.handCool = { left: 0, right: 0 };
+    this.moles = []; this.roundT = 0; this.floorY = null; this.room = new BodyFollower(); this.handCool = { left: 0, right: 0 };
     this.jumpSense = new StompJump();
     this.next = 3.5; this.flash = 0;
     this.engine.finish(null);
     this._prompt(this.mode === 'stomp'
-      ? 'Moles with numbers and colours! Step over the mole I call, then jump on it!'
-      : 'Moles with numbers and colours! Whack the mole I call with your hand!');
+      ? 'Squirrels with numbers and colours! Step beside the squirrel I call, then jump to shoo it away!'
+      : 'Squirrels with numbers and colours! Wave your hand at the squirrel I call to shoo it away!');
   },
   _prompt(text) {
     this.engine.ui.prompt(text, { speak: false });
@@ -64,13 +62,15 @@ export const moleStomp = {
   },
   // What the voice asks for, by the label it's calling this round.
   _call(t) {
-    if (this.mode === 'whack') return this.co.kind === 'number' ? `Whack number ${word(t.num)}!` : `Whack the ${t.colour.name} mole!`;
-    return this.co.kind === 'number' ? `Stomp number ${word(t.num)}!` : `Stomp the ${t.colour.name} mole!`;
+    if (this.mode === 'whack') return this.co.kind === 'number' ? `Shoo number ${word(t.num)}!` : `Shoo the ${t.colour.name} squirrel!`;
+    return this.co.kind === 'number' ? `Shoo number ${word(t.num)}!` : `Shoo the ${t.colour.name} squirrel!`;
   },
   _deal() {
     const n = this.kid ? 2 : 3;
     const round = this.co.deal(n);
-    const lanes = [0, 1, 2, 3, 4].sort(() => Math.random() - 0.5).slice(0, n);
+    // Only holes clear of the player's head and body (whack mode), if enough of them are.
+    const open = [0, 1, 2, 3, 4].filter((i) => !this.holes?.[i]?.blocked);
+    const lanes = (open.length >= n ? open : [0, 1, 2, 3, 4]).sort(() => Math.random() - 0.5).slice(0, n);
     this.moles = round.items.map((it, i) => ({ ...it, item: it, lane: lanes[i], age: -i * 0.15, duck: 0 }));
     this.roundT = 0;
     this._prompt(this._call(round.target));
@@ -89,7 +89,7 @@ export const moleStomp = {
     const { W, H } = input;
     if (this.mode === 'whack') {
       this.k = Math.min((H / 650) * 0.8, W / 900); // narrow screens: smaller, so neighbours don't overlap
-      this.holes = WHACK_HOLES.map(([x, y]) => ({ x: x * W, y: y * H }));
+      this._whackLayout(input);
       return;
     }
     // Holes on the floor line under the player's feet, followed slowly (and not mid-jump).
@@ -103,6 +103,34 @@ export const moleStomp = {
     this.k = Math.min(H / 650, (W * 0.16) / 170);
     this.holes = [0, 1, 2, 3, 4].map((i) => ({ x: laneX(i) * W, y: this.floorY }));
   },
+  // Whack holes fitted round the player: two beside the head, two lower out to the sides, one over
+  // the head. They follow you slowly (so a mole doesn't slide away from your hand), and a hole
+  // whose mole would cover your face or body is left empty: no mole comes up there.
+  _whackLayout(input) {
+    const { W, H } = input, k = this.k;
+    const b = input.view?.box ? this.room.update(input.player, (q) => input.view.toScreen(q), input.dt) : this.room.b;
+    if (!b) {
+      this.holes = WHACK_HOLES.map(([x, y]) => ({ x: x * W, y: y * H, blocked: false }));
+      return;
+    }
+    const { hx, hy, u, sy, headW, headTop } = b;
+    const moleW = 75 * k, moleUp = 175 * k, moleDown = 30 * k; // a risen mole and its hole, round the hole point
+    const dxHi = Math.max(1.15 * u, headW + moleW + 20 * k);
+    const dxLo = Math.max(1.6 * u, dxHi + 70 * k);
+    const spots = [
+      [hx - dxLo, sy + 0.9 * u],
+      [hx - dxHi, hy + 0.05 * u],
+      [hx, headTop - moleDown - 10 * k], // the hole sits just clear of the top of the head
+      [hx + dxHi, hy + 0.05 * u],
+      [hx + dxLo, sy + 0.9 * u],
+    ];
+    const top = H * 0.06 + moleUp, bottom = H - moleDown;
+    this.holes = spots.map(([x, y]) => {
+      x = clamp(x, moleW, W - moleW); y = clamp(y, top, bottom);
+      return { x, y, blocked: overlapsBody(b, { x0: x - moleW, x1: x + moleW, y0: y - moleUp, y1: y + moleDown }) };
+    });
+  },
+
   // The centre of a risen mole, where a hand hits it (whack mode), in screen px.
   _moleCentre(m) { const h = this.holes[m.lane]; return { x: h.x, y: h.y - 70 * this.k, r: 62 * this.k }; },
 
@@ -134,7 +162,7 @@ export const moleStomp = {
         // A stomp needs both feet off the floor: stepping across to a hole never counts.
         if (jump.real) {
           hit = this.jumpMoles.find((q) => !q.duck && Math.abs(this.x - laneX(q.lane)) < tol) || null;
-          if (!hit && t) this.engine.ui.prompt('Line up over a mole, then jump!');
+          if (!hit && t) this.engine.ui.prompt('Stand beside a squirrel, then jump to shoo it!');
         }
         this.jumpMoles = [];
       }
@@ -163,7 +191,7 @@ export const moleStomp = {
       this.next = 1.4;
       const praise = this.mode === 'stomp' ? PRAISE : PRAISE_W;
       if (this.score % 5) this._prompt(pick(praise));
-      else this._prompt(this.mode === 'stomp' ? `${this.score} moles! Great jumping!` : `${this.score} moles! Great whacking!`);
+      else this._prompt(this.mode === 'stomp' ? `${this.score} squirrels! Great jumping!` : `${this.score} squirrels! Great shooing!`);
     } else if (hit && t) {
       // Wrong mole: it giggles and hides, so there are fewer to choose from, and the voice redirects.
       this._duck(hit);
@@ -171,7 +199,7 @@ export const moleStomp = {
       if (this.co.wrong()) {
         this._prompt(this.co.kind === 'number'
           ? `That's number ${word(hit.num)}. Find number ${word(t.num)}!`
-          : `That's the ${hit.colour.name} mole. Find the ${t.colour.name} one!`);
+          : `That's the ${hit.colour.name} squirrel. Find the ${t.colour.name} one!`);
       }
     }
 
@@ -196,10 +224,9 @@ export const moleStomp = {
     if ((!this.kid && this.left === 0) || (this.kid && this.score >= 10)) {
       this.done = true; this.airborne = false; this.height = 0;
       this.engine.ui.prompt(null);
-      const stomp = this.mode === 'stomp';
       this.engine.finish({
-        title: stomp ? 'Great stomping!' : 'Great whacking!',
-        line: stomp ? `${this.score} moles stomped!` : `${this.score} moles whacked!`,
+        title: 'Great shooing!',
+        line: `${this.score} squirrels shooed away!`,
         stars: this.score,
         again: { onClick: () => this.reset() },
       });
@@ -223,47 +250,45 @@ export const moleStomp = {
     this._prompt(`${this._call(t)} It's to your ${dir}!`);
   },
 
-  // One mole in its hole: coloured hard hat, number sign. Rises, then sinks when it ducks;
-  // a stomped mole squashes, a wrongly stomped one giggles (shakes) as it goes.
+  // Squirrel with a coloured number sign; it scurries away when shooed.
   _mole(c, q) {
-    let rise = clamp(q.age / 0.35, 0, 1);
-    if (q.duck) rise *= 1 - clamp(q.duck / 0.45, 0, 1);
-    if (rise <= 0) return;
-    c.save(); c.beginPath(); c.rect(-80, -260, 160, 260); c.clip();
-    const squash = q.stomped && q.duck ? clamp(q.duck / 0.15, 0, 1) : 0;
-    const shake = q.giggle && q.duck ? Math.sin(q.duck * 50) * 5 : 0;
-    const y = 58 - 125 * rise;
-    c.translate(shake, y); c.scale(1 + squash * 0.25, 1 - squash * 0.3);
-    ellipse(c, -34, -24, 14, 17, '#866047'); ellipse(c, 34, -24, 14, 17, '#866047');
-    ellipse(c, 0, 0, 47, 51, '#9e7354'); ellipse(c, 0, 15, 31, 23, '#eacaa0');
-    if (q.giggle) {
-      c.strokeStyle = '#292936'; c.lineWidth = 4;
-      for (const ex of [-16, 16]) { c.beginPath(); c.arc(ex, -8, 6, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
-    } else { ellipse(c, -16, -10, 5, 7, '#292936'); ellipse(c, 16, -10, 5, 7, '#292936'); }
-    ellipse(c, 0, 7, 10, 7, '#ed9ba6');
-    c.fillStyle = '#fff8e8'; c.fillRect(-8, 22, 7, 10); c.fillRect(1, 22, 7, 10);
-    // Hard hat in the mole's colour.
+    const rise = clamp(q.age / 0.35, 0, 1);
+    if (!rise) return;
+    const flee = q.duck ? clamp(q.duck / .45, 0, 1) : 0;
+    c.save();
+    // Scoot sideways and fade instead of squashing an animal.
+    c.translate((q.lane < 2 ? -1 : 1) * flee * 95, (1-rise)*35);
+    c.globalAlpha *= rise*(1-flee);
+    const frame = (q.duck ? 2 : 0) + Math.floor(q.age * (q.duck ? 16 : 5)) % 2;
+    if (!drawGameSprite(c, 'squirrel', frame, -100, -170, 200)) {
+      if (!drawReusedArt(c, 'squirrel', -65, -140, 130)) {
+        ellipse(c, 0, -65, 40, 45, '#c97f1c');
+        ellipse(c, 38, -80, 24, 45, '#c97f1c');
+      }
+    }
+    // A coloured number placard keeps both call-out modes readable.
+    c.fillStyle = '#7a5530'; c.fillRect(49, -59, 7, 61);
     c.fillStyle = q.colour.fill; c.strokeStyle = q.colour.dark; c.lineWidth = 4;
-    c.beginPath(); c.ellipse(0, -38, 42, 30, 0, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
-    c.beginPath(); c.roundRect(-52, -42, 104, 12, 6); c.fill(); c.stroke();
-    c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(-14, -56, 10, 6, -0.4, 0, Math.PI * 2); c.fill();
-    // Number sign held up beside the face.
-    c.fillStyle = '#7a5530'; c.fillRect(48, -40, 7, 90);
-    c.fillStyle = '#fffdf3'; c.strokeStyle = '#7a5530'; c.lineWidth = 4;
-    c.beginPath(); c.roundRect(28, -96, 50, 56, 10); c.fill(); c.stroke();
-    c.fillStyle = '#2b2b3a'; c.font = '800 42px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(String(q.num), 53, -66);
+    c.beginPath(); c.roundRect(26, -117, 54, 60, 10); c.fill(); c.stroke();
+    c.fillStyle = '#fffdf3'; c.beginPath(); c.roundRect(32, -111, 42, 48, 6); c.fill();
+    c.fillStyle = '#2b2b3a'; c.font = '800 38px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(String(q.num), 53, -85);
     c.restore();
   },
 
-  // Background: the camera picture (stomp: the whole frame; whack: the play box), else a meadow.
+  // Background: stomp shows the whole camera frame; whack shows the meadow with the player cut
+  // out of the camera picture (just the play box), or the plain play box until the mask arrives.
+  // No camera picture: the meadow alone.
   _drawBackground(c, input) {
     const { W, H } = input;
     const video = this.engine.video;
     this.hasVideo = !this.engine.sim && settings.feed !== 'off' && video?.readyState >= 2 && !!input.view?.box;
     if (this.hasVideo) {
-      if (this.mode === 'whack') input.view.drawFeed(c, video);
-      else {
+      if (this.mode === 'whack') {
+        const mask = this.engine.tracker?.mask;
+        if (mask) { this._drawMeadow(c, W, H); this._drawCutout(c, input.view, video, mask); }
+        else input.view.drawFeed(c, video);
+      } else {
         const cv = this._cover(input);
         const kx = (video.videoWidth || cv.vw) / cv.vw, ky = (video.videoHeight || cv.vh) / cv.vh;
         c.save(); c.translate(W, 0); c.scale(-1, 1);
@@ -272,6 +297,10 @@ export const moleStomp = {
       }
       return;
     }
+    this._drawMeadow(c, W, H);
+  },
+
+  _drawMeadow(c, W, H) {
     const sky = c.createLinearGradient(0, 0, 0, H);
     sky.addColorStop(0, '#a7e3ed'); sky.addColorStop(0.65, '#e3f3c7'); sky.addColorStop(1, '#70b96d');
     c.fillStyle = sky; c.fillRect(0, 0, W, H);
@@ -280,7 +309,31 @@ export const moleStomp = {
       const gy = (this.floorY ?? H * 0.82) - H * 0.05;
       ellipse(c, W * 0.21, gy, W * 0.36, H * 0.24, '#99ca79'); ellipse(c, W * 0.8, gy, W * 0.42, H * 0.29, '#80bc6c');
       c.fillStyle = '#64a557'; c.fillRect(0, gy, W, H - gy);
+    } else {
+      // Rolling hills low behind the player, so the cut-out stands in a field.
+      ellipse(c, W * 0.2, H * 0.98, W * 0.42, H * 0.3, '#99ca79'); ellipse(c, W * 0.82, H, W * 0.46, H * 0.34, '#80bc6c');
     }
+  },
+
+  // The camera picture kept only where the person mask says a person is: draw the feed on a
+  // canvas of its own, then keep it inside the (slightly blurred, so soft-edged) mask.
+  _drawCutout(c, view, video, mask) {
+    const cw = c.canvas.width, ch = c.canvas.height;
+    if (!this._cut) this._cut = document.createElement('canvas');
+    if (this._cut.width !== cw || this._cut.height !== ch) { this._cut.width = cw; this._cut.height = ch; }
+    const g = this._cut.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, cw, ch);
+    g.setTransform(c.getTransform());
+    view.drawFeed(g, video);
+    g.globalCompositeOperation = 'destination-in';
+    g.filter = `blur(${Math.max(4, ch / 110).toFixed(1)}px)`; // a wide feather, sized to the screen
+    view.drawCrop(g, mask.canvas, mask.w, mask.h);
+    g.filter = 'none';
+    g.globalCompositeOperation = 'source-over';
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(this._cut, 0, 0);
+    c.restore();
   },
 
   // The player's whole body, copied from the tracked pose, for when there's no camera picture
@@ -343,7 +396,9 @@ export const moleStomp = {
       return ['left', 'right'].some((s) => hs[s]?.visible && Math.hypot(hs[s].x - h.x, hs[s].y - (h.y - 70 * k)) < 110 * k);
     };
     for (let i = 0; i < 5; i++) {
-      const { x, y } = this.holes[i];
+      const { x, y, blocked } = this.holes[i];
+      // A hole over the player's head or body isn't drawn (unless a mole was already up in it).
+      if (blocked && !this.moles.some((o) => o.lane === i)) continue;
       c.save(); c.translate(x, y); c.scale(k, k);
       if (glowLane === i && !this.done) {
         // Stuck help: a pulsing ring round the hole and a bouncing arrow over it.
@@ -355,7 +410,7 @@ export const moleStomp = {
         c.lineTo(0, ay + 14); c.lineTo(-26, ay - 12); c.lineTo(-11, ay - 12); c.closePath(); c.stroke(); c.fill();
       }
       ellipse(c, 0, 0, 65, 24, near(i) ? '#ffe687' : '#b98556');
-      ellipse(c, 0, -4, 53, 17, '#493527');
+      ellipse(c, 0, -4, 53, 17, '#75aa56');
       const q = this.done ? null : this.moles.find((o) => o.lane === i);
       if (q) this._mole(c, q);
       if (this.flash > 0 && this.hitLane === i) {
@@ -370,7 +425,7 @@ export const moleStomp = {
     const fs = Math.round(Math.min(H * 0.045, W * 0.035));
     c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.font = `800 ${fs}px system-ui`;
     c.lineWidth = fs * 0.2; c.lineJoin = 'round'; c.strokeStyle = '#2f5d2b'; c.fillStyle = '#fff';
-    const lines = [kidMode ? `${this.score} / 10` : this.score + (this.score === 1 ? ' mole' : ' moles')]; // HUD, not speech
+    const lines = [kidMode ? `${this.score} / 10` : this.score + (this.score === 1 ? ' squirrel' : ' squirrels')]; // HUD, not speech
     if (!kidMode) lines.push(`${Math.ceil(this.left)}s`);
     lines.forEach((t, i) => { c.strokeText(t, fs * 0.6, fs * (1.5 + i * 1.25)); c.fillText(t, fs * 0.6, fs * (1.5 + i * 1.25)); });
   },

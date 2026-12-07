@@ -1,3 +1,4 @@
+import { drawReusedArt } from '../../engine/reused-art.js';
 // Tower Builder: squat down to pick up a numbered block, stand up tall and reach high to drop it on
 // top of the tower. The voice counts every block and says how many more reach the next goal: a bird,
 // a cloud, a rainbow, then the moon. The view zooms out as the tower grows. No-fail, no timer.
@@ -8,6 +9,7 @@
 import { say } from '../../engine/voice.js';
 import { settings } from '../../engine/settings.js';
 import { LM } from '../../engine/skeleton.js';
+import { BodyFollower, bodyZones } from '../../engine/body-space.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -97,6 +99,7 @@ export const towerBuilder = {
     this.fallers = [];
     this.confetti = [];
     this.reached = []; // spot ids already reached (they stay happy)
+    this.room = new BodyFollower(1.2); // where you stand, so the tower and cart stay beside you
     this.zoom = this._zoomFor(this.goals[0]);
     this.reps = 0;
     this.engine.finish(null);
@@ -126,6 +129,7 @@ export const towerBuilder = {
     this.W = W; this.H = H;
     if ((settings.distance !== 'far') !== this.close && this.phase !== 'done') { this.reset(); return; }
     this._map(input);
+    this.room.update(input.player, (q) => this._pt(q), dt);
     this.phaseT += dt;
     const body = this._body(input);
     this.body = body;
@@ -300,7 +304,22 @@ export const towerBuilder = {
   // Block height in screen heights, so the next goal (plus its friend) fits on screen.
   _zoomFor(goal) { return Math.min(0.09, 0.66 / (goal + 1.6)); },
   _ground() { return this.H * 0.9; },
-  _towerX() { return this.W * 0.76; },
+  // The tower stands right of you and the cart left of you: at their usual spots, or pushed out past
+  // your shoulders when you're close enough to cover them (as far as the screen edge allows).
+  _towerX() {
+    const bw = Math.min(this.zoom * this.H * 1.7, this.W * 0.16), base = this.W * 0.76;
+    const b = this.room?.b;
+    if (!b) return base;
+    const edge = Math.max(...bodyZones(b).map((z) => z.x1));
+    return Math.min(Math.max(base, edge + bw / 2 + this.W * 0.02), this.W - bw / 2 - this.W * 0.01);
+  },
+  _pileX() {
+    const cw = this.W * 0.17, base = this.W * 0.16;
+    const b = this.room?.b;
+    if (!b) return base;
+    const edge = Math.min(...bodyZones(b).map((z) => z.x0));
+    return Math.max(Math.min(base, edge - cw / 2 - this.W * 0.02), cw / 2 + this.W * 0.01);
+  },
   _blockRect(i) {
     const bh = this.zoom * this.H, bw = Math.min(bh * 1.7, this.W * 0.16);
     return { x: this._towerX() - bw / 2, y: this._ground() - (i + 1) * bh, w: bw, h: bh };
@@ -403,9 +422,9 @@ export const towerBuilder = {
   },
 
   // The block pile on the left: a wooden cart of blocks.
-  _pileTop() { return { x: this.W * 0.16, y: this._ground() - this.H * 0.12 }; },
+  _pileTop() { return { x: this._pileX(), y: this._ground() - this.H * 0.12 }; },
   _drawPile(ctx, W, H) {
-    const x = W * 0.16, g = this._ground();
+    const x = this._pileX(), g = this._ground();
     const cw = W * 0.17, ch = H * 0.09;
     ctx.fillStyle = '#b07a45';
     roundRect(ctx, x - cw / 2, g - ch - H * 0.03, cw, ch, H * 0.012); ctx.fill();
@@ -516,6 +535,7 @@ function drawSpot(c, id, x, y, s, t, happy) {
     }
     face(s * 0.05);
   } else if (id === 'rainbow') {
+    if (!drawReusedArt(c, 'rainbow', -s*1.1, -s*.85, s*2.2, s*1.6))
     ['#ff5a6e', '#ffb02e', '#ffe14d', '#4ade80', '#3ec5ff', '#8b7bff'].forEach((col, i) => {
       c.strokeStyle = col; c.lineWidth = s * 0.16;
       c.beginPath(); c.arc(0, s * 0.5, s * (1.1 - i * 0.15), Math.PI, 0); c.stroke();

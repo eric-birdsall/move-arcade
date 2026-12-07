@@ -1,3 +1,4 @@
+import { artRevision } from '../../engine/reused-art.js';
 // Scratch Magic: like a black scratch-art pad. Wave a hand (your wooden stick) to scratch away the black
 // and find the rainbow picture hidden underneath. No score, no timer, no way to fail.
 // Any raised hand scratches; a hand hanging by your side lifts the stick. Mouse and touch scratch too
@@ -184,6 +185,10 @@ export const scratchMagic = {
     }
     for (const c of [this.uctx, this.cvx, this.cctx]) c.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+    // Refresh cached artwork after an SVG loads, preserving the scratch cover.
+    if (this.artRevision !== artRevision()) {
+      this.artRevision = artRevision(); this.dirtyUnder = true;
+    }
     if (this.dirtyUnder) {
       this.dirtyUnder = false;
       this.uctx.clearRect(0, 0, W, H);

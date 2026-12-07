@@ -71,16 +71,23 @@ export class PlaySpace {
 
   // Draw the mirrored camera feed cropped to the play box.
   drawFeed(ctx, video) {
+    if (video.readyState < 2) return;
+    this.drawCrop(ctx, video, video.videoWidth, video.videoHeight);
+  }
+
+  // Draw any picture in raw (unmirrored) camera-frame layout, e.g. the video or the person
+  // mask, mirrored and cropped to the play box. srcW/srcH are the picture's own pixel size.
+  drawCrop(ctx, src, srcW, srcH) {
     const b = this.box;
-    if (!b || video.readyState < 2) return;
-    // Scale from frame px (our vw/vh) to the video's real pixels (they match for a real camera).
-    const kx = (video.videoWidth || this.vw) / this.vw;
-    const ky = (video.videoHeight || this.vh) / this.vh;
+    if (!b) return;
+    // Scale from frame px (our vw/vh) to the picture's real pixels.
+    const kx = (srcW || this.vw) / this.vw;
+    const ky = (srcH || this.vh) / this.vh;
     const sx = (this.vw - b.x - b.w) * kx; // un-mirror
     ctx.save();
     ctx.translate(this.W, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(video, sx, b.y * ky, b.w * kx, b.h * ky, 0, 0, this.W, this.H);
+    ctx.drawImage(src, sx, b.y * ky, b.w * kx, b.h * ky, 0, 0, this.W, this.H);
     ctx.restore();
   }
 }

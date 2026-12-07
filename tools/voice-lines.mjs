@@ -35,6 +35,7 @@ const EXPAND = {
   'this.stars': nums(0, 40),
   'this.broken': nums(0, 30),
   n: nums(0, 30),
+  wave: nums(1, 6), // Beach Ball Dodge: 15-second waves in a 90-second round
   'Math.round(settings.reach * 100)': range(14, 28).map((x) => numberWord(x * 5)), // the gear slider steps by 5
   // names and nouns
   'this.a.name': ['frog', 'bear', 'crab', 'bird', 'penguin', 'flamingo', 'giraffe'],

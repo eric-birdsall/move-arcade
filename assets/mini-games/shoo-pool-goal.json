@@ -1,0 +1,177 @@
+{
+  "frames": {
+    "squirrel-0": [
+      0,
+      0,
+      256,
+      256
+    ],
+    "squirrel-1": [
+      256,
+      0,
+      256,
+      256
+    ],
+    "squirrel-2": [
+      512,
+      0,
+      256,
+      256
+    ],
+    "squirrel-3": [
+      768,
+      0,
+      256,
+      256
+    ],
+    "dragon-0": [
+      1024,
+      0,
+      256,
+      256
+    ],
+    "dragon-1": [
+      1280,
+      0,
+      256,
+      256
+    ],
+    "dragon-2": [
+      1536,
+      0,
+      256,
+      256
+    ],
+    "dragon-3": [
+      1792,
+      0,
+      256,
+      256
+    ],
+    "robot-0-0": [
+      0,
+      256,
+      256,
+      256
+    ],
+    "robot-0-1": [
+      256,
+      256,
+      256,
+      256
+    ],
+    "robot-1-0": [
+      512,
+      256,
+      256,
+      256
+    ],
+    "robot-1-1": [
+      768,
+      256,
+      256,
+      256
+    ],
+    "robot-2-0": [
+      1024,
+      256,
+      256,
+      256
+    ],
+    "robot-2-1": [
+      1280,
+      256,
+      256,
+      256
+    ],
+    "robot-3-0": [
+      1536,
+      256,
+      256,
+      256
+    ],
+    "robot-3-1": [
+      1792,
+      256,
+      256,
+      256
+    ],
+    "beach-ball-0": [
+      0,
+      512,
+      256,
+      256
+    ],
+    "beach-ball-1": [
+      256,
+      512,
+      256,
+      256
+    ],
+    "beach-ball-2": [
+      512,
+      512,
+      256,
+      256
+    ],
+    "beach-ball-3": [
+      768,
+      512,
+      256,
+      256
+    ],
+    "soccer-ball-0": [
+      1024,
+      512,
+      256,
+      256
+    ],
+    "soccer-ball-1": [
+      1280,
+      512,
+      256,
+      256
+    ],
+    "soccer-ball-2": [
+      1536,
+      512,
+      256,
+      256
+    ],
+    "soccer-ball-3": [
+      1792,
+      512,
+      256,
+      256
+    ]
+  },
+  "clips": {
+    "squirrel": [
+      "Attack",
+      "Death",
+      "Hit",
+      "Idle",
+      "Jump",
+      "Run",
+      "Walk",
+      "Wave"
+    ],
+    "dragon": [
+      "Attack",
+      "Death",
+      "Hit",
+      "Idle",
+      "Jump",
+      "Run",
+      "Walk",
+      "Wave"
+    ]
+  },
+  "sources": {
+    "src/robot.js": "a9b9f31c746372134618294069df24531b1c41fe073aacef054e0e71568da52f",
+    "src/world.js": "574230941ab7e40211f01b56f996f81037bf19c7eb628aa36b9ecd838e8fe2c6",
+    "src/kickaboutScene.js": "38e9cb9ce20a77278c6f2175fa813828e269bbf65e57d3b059089517cb2a6544",
+    "ChibiCritters3D_v1.0/Models/GLB/PopSquirrel.glb": "9b835d810a9c3e2f0fd842dac0aa6cf71fe0e87a5481e6e9108b42dd70c24fdf",
+    "ChibiCritters3D_v1.0/Models/GLB/PopDragon.glb": "fe07976ae8b7946d03ce9c02416f276d73ee4b5d5eebbdb272c065f8da98439e"
+  }
+}

@@ -1,3 +1,4 @@
+import { drawGameSprite } from '../../engine/game-sprites.js';
 // Monster Goalkeeper: friendly monsters kick soft balls at your goal; block them.
 // Far (TV, whole body): step sideways and block with hands, feet or body.
 // Close (laptop) or Middle (waist up): your feet aren't in view and your body fills the goal, so only
@@ -6,6 +7,7 @@ import { say } from '../../engine/voice.js';
 import { settings } from '../../engine/settings.js';
 import { segmentHitsCircle } from '../../engine/signals.js';
 import { saveResult, topScores } from '../../engine/storage.js';
+import { bodyOnScreen, bodyZones, overlapsBody } from '../../engine/body-space.js';
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const COLORS = ['#bfa4ff', '#80d9aa', '#ffb68b'];
@@ -71,11 +73,35 @@ export const monsterGoalkeeper = {
     const low = this.hands ? clamp(shoulder + 110, high + 50, 525) : clamp(hip + 65, high + 50, 525);
     const lane = this.shots === 0 ? 1 : (this.lastLane + 1 + Math.floor(Math.random()*2)) % 3;
     this.lastLane = lane;
-    const target = {x:[265,500,735][lane], y:high + Math.random()*(low-high)};
+    let target = {x:[265,500,735][lane], y:high + Math.random()*(low-high)};
+    let where = ['To your left!', 'Get ready in the middle!', 'To your right!'][lane];
+    // Hands only (Close, Middle): a ball is never aimed at your face or chest. It goes over your
+    // head when there's room, else out beside you. (Far: blocking with your body is the game.)
+    if (this.hands && input.view?.box) {
+      const b = bodyOnScreen(input.player, q => { const s = input.view.toScreen(q); return {x:s.x/input.W*1000, y:s.y/input.H*650}; });
+      const clear = b && this._clearOfBody(b, target);
+      if (clear) { target = clear.target; if (clear.where) where = clear.where; }
+    }
     this.ball = {target, progress:0, monster:this.shots%3};
     this.phase = 'windup'; this.clock = this.kid ? 1.5 : 1.05;
-    this.message = ['To your left!', 'Get ready in the middle!', 'To your right!'][lane];
+    this.message = where;
     say(this.message, {force:true});
+  },
+  // Move a shot that would land on the player's head or body (b, in game units) to just over the
+  // head, or else just beside the body, inside the goal. Null when it's already clear.
+  _clearOfBody(b, t) {
+    const r = (this.kid ? 54 : 37) + 12;
+    const around = (p) => ({x0:p.x-r, x1:p.x+r, y0:p.y-r, y1:p.y+r});
+    if (!overlapsBody(b, around(t))) return null;
+    const over = {x:clamp(b.hx, 150, 850), y:b.headTop - r - 4};
+    if (over.y >= 200 && !overlapsBody(b, around(over))) return {target:over, where:'Up high!'};
+    const zones = bodyZones(b).filter(z => t.y + r > z.y0 && t.y - r < z.y1);
+    const left = Math.min(...zones.map(z => z.x0)) - r - 6, right = Math.max(...zones.map(z => z.x1)) + r + 6;
+    // The nearer side (either, for a ball aimed at your middle), unless it's outside the goal.
+    let goRight = Math.abs(t.x - b.hx) < b.u * 0.2 ? Math.random() < 0.5 : t.x > b.hx;
+    if (goRight && right > 850) goRight = false; else if (!goRight && left < 150) goRight = true;
+    const x = clamp(goRight ? right : left, 150, 850);
+    return {target:{x, y:t.y}, where:goRight ? 'To your right!' : 'To your left!'};
   },
   _blocks(target) {
     const radius = this.kid ? 54 : 37;
@@ -148,6 +174,10 @@ export const monsterGoalkeeper = {
     c.save(); c.translate(x,y);
     const kick=active && this.phase==='flight' ? Math.max(0,1-this.ball.progress*5) : 0;
     oval(c,0,53,50,10,'#173a4466');
+    c.filter = `hue-rotate(${index*65}deg)`;
+    const sprite = drawGameSprite(c, 'dragon', (kick>0?2:0)+Math.floor(this.time*5)%2, -85, -102-kick*10, 170, 170);
+    c.filter = 'none';
+    if (sprite) { c.restore(); return; }
     oval(c,-22,38,16,19,COLORS[index]); oval(c,24+kick*25,38-kick*18,18,16,COLORS[index]);
     oval(c,0,0,45,48,COLORS[index]);
     c.fillStyle='#fff1bf';
@@ -188,9 +218,13 @@ export const monsterGoalkeeper = {
       const startX=[300,500,700][b.monster];
       const x=startX+(t.x-startX)*p,y=420+(t.y-420)*p-Math.sin(p*Math.PI)*75,r=12+(this.kid?42:25)*p*p;
       oval(c,x,570, r*.9,r*.22,'#102e3c44');
-      c.save();c.translate(x,y);c.rotate(p*5);oval(c,0,0,r,r,'#fff8e7');
-      c.fillStyle='#755d9e';c.beginPath();for(let i=0;i<5;i++){const a=i*Math.PI*2/5-Math.PI/2;c.lineTo(Math.cos(a)*r*.48,Math.sin(a)*r*.48);}c.closePath();c.fill();
-      c.strokeStyle='#baa4cf';c.lineWidth=2;c.beginPath();c.arc(0,0,r*.85,0,Math.PI*2);c.stroke();c.restore();
+      c.save();c.translate(x,y);c.rotate(p*5);
+      if (!drawGameSprite(c, 'soccer-ball', Math.floor(p*12), -r*1.24, -r*1.24, r*2.48)) {
+        oval(c,0,0,r,r,'#fff8e7');
+        c.fillStyle='#755d9e';c.beginPath();for(let i=0;i<5;i++){const a=i*Math.PI*2/5-Math.PI/2;c.lineTo(Math.cos(a)*r*.48,Math.sin(a)*r*.48);}c.closePath();c.fill();
+        c.strokeStyle='#baa4cf';c.lineWidth=2;c.beginPath();c.arc(0,0,r*.85,0,Math.PI*2);c.stroke();
+      }
+      c.restore();
     }
     for(const p of this.particles){c.save();c.globalAlpha=Math.max(0,p.life);oval(c,p.x,p.y,5,5,p.color);c.restore();}
     text(c,'MONSTER GOALKEEPER',500,49,32);

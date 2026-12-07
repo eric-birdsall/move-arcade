@@ -4,6 +4,7 @@
 
 import { VirtualSword, drawSword } from '../../engine/sword.js';
 import { say } from '../../engine/voice.js';
+import { BodyFollower, bodyZones } from '../../engine/body-space.js';
 
 const COLORS = ['#ff5a6e', '#fbbf24', '#4ade80', '#3ee6ff', '#a78bfa', '#ff8a3d', '#ff5ad1'];
 const HANDS = [
@@ -34,6 +35,7 @@ export const balloonSwords = {
     this.spawnIn = 0.5;
     this.noSword = 0;
     this.popFlash = 0;
+    this.room = new BodyFollower();
     this._buildUI();
     engine.ui.prompt('Swing your sword to pop the balloons!');
   },
@@ -77,12 +79,13 @@ export const balloonSwords = {
       this.engine.ui.prompt('Hold up your sword!');
     }
 
+    if (input.view?.box) this.room.update(input.player, (q) => input.view.toScreen(q), dt);
     this.spawnIn -= dt;
     if (this.spawnIn <= 0 && this.balloons.length < m.max) {
       this.spawnIn = m.every * (0.7 + Math.random() * 0.6);
       const r = m.r * H * (0.85 + Math.random() * 0.3);
       this.balloons.push({
-        x: W * (0.18 + Math.random() * 0.64), y: H + r * 1.5, r,
+        x: this._spawnX(W, r), y: H + r * 1.5, r,
         vx: 0, vy: -m.rise * H * (0.85 + Math.random() * 0.3),
         wob: Math.random() * 6, color: COLORS[(Math.random() * COLORS.length) | 0], nudged: 0,
       });
@@ -114,6 +117,22 @@ export const balloonSwords = {
     }
     this.bits = this.bits.filter((p) => p.life > 0);
     this.popFlash = Math.max(0, this.popFlash - dt);
+  },
+
+  // Where a new balloon starts: anywhere across the middle, but not straight up over your face
+  // and body, so it floats past beside you (Close, Middle and Far alike: the column scales with you).
+  _spawnX(W, r) {
+    const any = () => W * (0.18 + Math.random() * 0.64);
+    const b = this.room.b;
+    if (!b) return any();
+    const z = bodyZones(b);
+    const c0 = Math.min(...z.map((q) => q.x0)) - r, c1 = Math.max(...z.map((q) => q.x1)) + r;
+    const lo = W * 0.08 + r, hi = W * 0.92 - r;
+    const segs = [[lo, Math.min(hi, c0)], [Math.max(lo, c1), hi]].filter(([a, d]) => d - a > r * 0.5);
+    if (!segs.length) return any();
+    let u = Math.random() * segs.reduce((n, [a, d]) => n + d - a, 0);
+    for (const [a, d] of segs) { if (u <= d - a) return a + u; u -= d - a; }
+    return any();
   },
 
   _pop(q, input) {

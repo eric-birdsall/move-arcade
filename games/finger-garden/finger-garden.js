@@ -1,3 +1,4 @@
+import { drawReusedArt } from '../../engine/reused-art.js';
 import { say } from '../../engine/voice.js';
 const NAMES = ['index', 'middle', 'ring', 'pinky'];
 const LINKS = [[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]];
@@ -78,6 +79,8 @@ export const fingerGarden = {
     const total = Math.min(this.flowers,10);
     for(let i=0;i<total;i++) {
       const x=W*(.08+i*.093), y=H*(.76+.035*Math.sin(i*2));
+      const size = Math.min(W * .085, H * .22);
+      if (drawReusedArt(c, ['flower','tulip','blossom'][i%3], x-size/2, H*.93-size, size)) continue;
       c.strokeStyle='#6ad794';c.lineWidth=5;c.beginPath();c.moveTo(x,H*.93);c.lineTo(x,y);c.stroke();
       c.fillStyle=['#ff91bc','#c3a2ff','#ffcf70'][i%3];
       for(let k=0;k<6;k++){const a=k*Math.PI/3;c.beginPath();c.arc(x+Math.cos(a)*15,y+Math.sin(a)*15,12,0,Math.PI*2);c.fill();}

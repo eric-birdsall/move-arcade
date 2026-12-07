@@ -1,3 +1,5 @@
+import { drawReusedArt } from '../../engine/reused-art.js';
+
 // Hidden pictures for Scratch Magic, drawn in code on a -50..50 square (y down).
 // Each `draw(fo, ctx)` uses fo(fillColour, buildPath) to fill a shape and give it a thick dark outline.
 
@@ -195,6 +197,7 @@ export function drawUnder(ctx, W, H, pic, seed = 1) {
     ctx.fill();
     ctx.stroke();
   };
-  pic.draw(fo, ctx);
+  const shared = ['rocket', 'butterfly', 'flower', 'turtle'].includes(pic.id);
+  if (!shared || !drawReusedArt(ctx, pic.id, -46, -46, 92)) pic.draw(fo, ctx);
   ctx.restore();
 }

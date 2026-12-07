@@ -4,6 +4,7 @@
 
 import { segmentHitsCircle } from '../../engine/signals.js';
 import { say } from '../../engine/voice.js';
+import { BodyFollower, bodyZones } from '../../engine/body-space.js';
 import { topScores, qualifies, saveResult } from '../../engine/storage.js';
 import { FRUITS, SPECIALS, drawFruit, drawHalf, drawBomb } from './art.js';
 import { ANIMALS, ANIMAL_NAMES, animalId, animalImage } from './animals.js';
@@ -51,6 +52,7 @@ export const fruitSwipe = {
     this.kid = !!this.engine.input?.kidMode;
     this.cfg = this.kid ? MODES.kid : MODES.normal;
     this.items = [];
+    this.room = new BodyFollower();
     this.halves = [];
     this.drops = [];
     this.splats = [];
@@ -87,6 +89,7 @@ export const fruitSwipe = {
     this.W = W;
     this.H = H;
     this.t = t;
+    if (input.view?.box) this.room?.update(input.player, (q) => input.view.toScreen(q), dt);
     this.hitStop = Math.max(0, this.hitStop - dt);
     // Brief slow motion right after a bomb, so the hit is unmistakable.
     const fdt = (this.frozen > 0 ? dt * 0.35 : dt) * (this.hitStop > 0 ? 0.15 : 1);
@@ -210,6 +213,18 @@ export const fruitSwipe = {
       vy = -Math.sqrt(2 * g * (y - apex));
       const T = (-2 * vy) / g;
       vx = (W * (0.2 + Math.random() * 0.6) - x) / T;
+      // The top of the arc, where fruit hangs slowest, never sits on your face: move it out beside
+      // your head (whichever side is nearer). The head box scales with you at every distance.
+      const b = this.room?.b;
+      if (b) {
+        const head = bodyZones(b)[0], ax = x + (vx * T) / 2;
+        if (ax + r > head.x0 && ax - r < head.x1 && apex + r > head.y0 && apex - r < head.y1) {
+          const left = head.x0 - r * 1.2, right = head.x1 + r * 1.2;
+          let to = ax < (head.x0 + head.x1) / 2 ? left : right;
+          if (to < r) to = right; else if (to > W - r) to = left;
+          vx = (2 * (to - x)) / T;
+        }
+      }
     }
     this.items.push({ kind, def, x, y, vx, vy, r, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 4 });
   },

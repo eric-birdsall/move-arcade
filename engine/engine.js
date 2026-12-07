@@ -461,6 +461,7 @@ export class Engine {
     if (this.sim) {
       if (!this._simLast || now - this._simLast >= 33) { this._simLast = now; res = this.sim.detect(t); }
     } else {
+      this.tracker.setMask(this.started && !!this.game?.wantsMask);
       res = this.tracker.detect(this.video, now);
     }
     const vw = this.sim ? this.sim.vw : this.video.videoWidth || 1280;

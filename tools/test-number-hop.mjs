@@ -8,7 +8,8 @@ const source = fs.readFileSync('games/number-hop/number-hop.js', 'utf8')
   .replace("import { say } from '../../engine/voice.js';", 'const say=()=>{};')
   .replace("import { settings } from '../../engine/settings.js';", 'const settings=globalThis.testSettings;');
 globalThis.testSettings = { distance: 'mid', kidMode: true };
-const { numberHop: g } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const resolvedSource = source.replace(/from '(\.\.\/\.\.\/engine\/[^']+)'/g, (_, relative) => `from '${new URL(relative.replace('../../engine/', '../engine/'), import.meta.url).href}'`);
+const { numberHop: g } = await import('data:text/javascript;base64,' + Buffer.from(resolvedSource).toString('base64'));
 
 let prompt = null, finished = null;
 g.engine = { state: 'running', ui: { prompt: (t) => { prompt = t; } }, finish: (r) => { finished = r; } };

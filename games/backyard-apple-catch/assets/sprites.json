@@ -1,0 +1,50 @@
+{
+  "apple": {
+    "width": 208,
+    "height": 239,
+    "anchor": [
+      104,
+      143
+    ]
+  },
+  "pinecone": {
+    "width": 191,
+    "height": 283,
+    "anchor": [
+      93,
+      164
+    ]
+  },
+  "basket-0": {
+    "width": 376,
+    "height": 257,
+    "anchor": [
+      188,
+      81.51023789989438
+    ]
+  },
+  "basket-1": {
+    "width": 376,
+    "height": 257,
+    "anchor": [
+      188,
+      81.51023789989438
+    ]
+  },
+  "basket-2": {
+    "width": 376,
+    "height": 257,
+    "anchor": [
+      188,
+      81.51023789989438
+    ]
+  },
+  "basket-3": {
+    "width": 376,
+    "height": 257,
+    "anchor": [
+      188,
+      81.51023789989438
+    ]
+  }
+}

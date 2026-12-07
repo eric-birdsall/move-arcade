@@ -5,6 +5,13 @@
 
 export const GAMES = [
   {
+    id: 'backyard-apple-catch',
+    title: 'Backyard Apple Catch',
+    thumb: 'games/backyard-apple-catch/thumb.svg',
+    say: 'Backyard Apple Catch',
+    load: () => import('./backyard-apple-catch/backyard-apple-catch.js').then(m => m.backyardAppleCatch),
+  },
+  {
     id: 'robot-walker',
     title: 'Robot Walker',
     thumb: 'games/robot-walker/thumb.svg',
@@ -14,7 +21,7 @@ export const GAMES = [
   {
     id: 'beach-ball-dodge',
     title: 'Beach Ball Dodge',
-    thumb: 'games/beach-ball-dodge/thumb.svg',
+    thumb: 'games/beach-ball-dodge/thumb.png',
     say: 'Beach Ball Dodge',
     load: () => import('./beach-ball-dodge/beach-ball-dodge.js').then((m) => m.beachBallDodge),
   },
@@ -116,9 +123,9 @@ export const GAMES = [
   },
   {
     id: 'mole-stomp',
-    title: 'Mole Stomp',
+    title: 'Shoo Squirrels',
     thumb: 'games/mole-stomp/thumb.svg',
-    say: 'Mole Stomp',
+    say: 'Shoo Squirrels',
     load: () => import('./mole-stomp/mole-stomp.js').then((m) => m.moleStomp),
   },
   {

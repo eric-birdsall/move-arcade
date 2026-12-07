@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-const moduleFrom = source => import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const moduleFrom = source => import('data:text/javascript;base64,'+Buffer.from(source.replace(/from '(\.\.\/\.\.\/engine\/[^']+)'/g, (_, relative) => `from '${new URL(relative.replace('../../engine/', '../engine/'), import.meta.url).href}'`)).toString('base64'));
 const {readFingers} = await moduleFrom(fs.readFileSync('engine/fingers.js','utf8'));
 const hand = Array.from({length:21},()=>({x:0,y:0,z:0}));
 hand[0]={x:0,y:1};

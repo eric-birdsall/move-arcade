@@ -9,6 +9,7 @@
 
 import { say } from '../../engine/voice.js';
 import { settings } from '../../engine/settings.js';
+import { BodyFollower, bodyZones } from '../../engine/body-space.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -151,6 +152,7 @@ export const numberHop = {
     this.cover = {}; // touch mode: slot -> seconds a hand has been on it
     this.spent = {}; // touch mode: slot already counted; the hand has to leave it first
     this.frogAt = null; // touch mode: { slot, t } the frog hopping to a touched pad
+    this.room = new BodyFollower(); // touch mode: where you are, so no pad sits on your face
     this.kid = settings.kidMode;
     this.rounds = this.kid ? ROUNDS.kid : ROUNDS.normal;
     this.solved = 0;
@@ -236,6 +238,7 @@ export const numberHop = {
     const { W, H, t } = input;
     if ((settings.distance !== 'far') !== this.touch && this.phase !== 'done') { this.reset(); return; }
     this.phaseT += dt;
+    if (this.touch && input.view?.box) this.room.update(input.player, (q) => input.view.toScreen(q), dt);
     const landed = this.touch ? this._touched(dt, input, W, H) : this.sense.update(dt, input.player);
 
     if (this.phase === 'intro' && this.touch) {
@@ -389,13 +392,34 @@ export const numberHop = {
 
   _layout(W, H) {
     const cx = W / 2, cy = H * 0.57, r = Math.min(H * 0.105, W * 0.12);
-    const dx = Math.min(W * 0.3, H * 0.43), dy = H * 0.27;
+    let dx = Math.min(W * 0.3, H * 0.43), dy = H * 0.27, fx = cx, fy = cy - dy, bx = cx, by = cy + dy;
+    // Touch mode: the pads go round your real body. The top pad sits over your head (up close,
+    // where your head reaches the top of the screen, up high beside it instead: never on your face)
+    // and the side pads out past your shoulders, as far as the screen allows. The low pad, which
+    // would land on your tummy, goes down low beside you on the left.
+    const b = this.touch ? this.room?.b : null;
+    if (b) {
+      const z = bodyZones(b), head = z[0], topY = H * 0.2 + r * 0.8; // clear of the prompt bubble
+      fy = Math.max(Math.min(fy, head.y0 - r * 0.8 - H * 0.02), topY);
+      if (fy + r * 0.8 > head.y0) {
+        fy = Math.max(topY, b.hy - b.u * 0.35);
+        fx = Math.min(head.x1 + r + W * 0.02, W - r - W * 0.06);
+      }
+      const half = Math.max(cx - Math.min(...z.map((q) => q.x0)), Math.max(...z.map((q) => q.x1)) - cx);
+      dx = Math.min(Math.max(dx, half + r + W * 0.02), W / 2 - r - W * 0.06);
+      const torso = z[1];
+      if (by - r * 0.8 < torso.y1 && bx + r > torso.x0 && bx - r < torso.x1) {
+        bx = Math.max(torso.x0 - r - W * 0.02, r + W * 0.06);
+        by = Math.min(by, H - r * 0.8 - H * 0.03);
+        by = Math.max(by, cy + r * 1.8); // well below the left pad
+      }
+    }
     return {
       cx, cy, r, dx, dy,
       pad: {
         center: { x: cx, y: cy },
-        front: { x: cx, y: cy - dy },
-        back: { x: cx, y: cy + dy },
+        front: { x: fx, y: fy },
+        back: { x: bx, y: by },
         left: { x: cx - dx, y: cy },
         right: { x: cx + dx, y: cy },
       },
