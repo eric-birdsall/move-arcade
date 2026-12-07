@@ -5,6 +5,13 @@
 
 export const GAMES = [
   {
+    id: 'beach-ball-dodge',
+    title: 'Beach Ball Dodge',
+    thumb: 'games/beach-ball-dodge/thumb.svg',
+    say: 'Beach Ball Dodge',
+    load: () => import('./beach-ball-dodge/beach-ball-dodge.js').then((m) => m.beachBallDodge),
+  },
+  {
     id: 'number-hop',
     title: 'Number Hop',
     thumb: 'games/number-hop/thumb.svg',

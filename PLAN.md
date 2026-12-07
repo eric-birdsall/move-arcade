@@ -289,3 +289,12 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 `games/snowball-fight/` — 60-second first-person snowball rounds. Both hands can scoop from their corresponding foreground pile. With grip tracking, make a fist at the pile and open while standing to throw; without grip tracking, dwell 0.25 seconds at the pile and swing upward. Hand x aims at the opponent's lane. Crouching prevents throws and blocks incoming snowballs at impact. The opponent alternates hiding, a visible windup, flight, and recovery; hits count only while exposed. Little-kids mode gives longer warnings, slower throws, and wider targets. Scores and bests use the existing per-mode storage. Pause clears held balls and resets the enemy warning.
 
 Karate regression checks: `node tools/test-karate-boards.mjs` covers delayed contact, partial occlusion, stance jitter, board-preview timing, held/slow/wrong-limb rejection, and complete rounds.
+
+## Beach Ball Dodge — Pool Party
+
+`games/beach-ball-dodge/beach-ball-dodge.js`. Top-down view of a 13 m backyard pool (map ID `crucible`; party kind `livewire` — both exported as `MAP` / `KIND` and set on the game object) with a 5 m inflatable float in the middle. 60 s round; score = balls dodged.
+- **Bots:** four robots, one per deck side, walk along it, line up with (or near) the player, show a dashed aim stripe across the pool, then throw. Balls fly straight across: up/down the screen from the top and bottom decks, side to side from the left and right (no arcs). More balls at once and faster throws as the round goes on.
+- **Moving:** hips across the screen → left/right (plus lean); body size vs the start (step closer / back) → down / up the float. Body control stops at the float edge. WASD (and arrows outside `?sim=1`) or the touch stick move at a set speed.
+- **Bonk:** a ball knocks you the way it was going. A hard knock past the edge = splash, swim back (1.6 s). Little-kids mode: slower balls, longer warning, smaller knock, never falls off.
+- **Touch:** `engine/touch-stick.js` (`TouchStick`) — a floating stick appears wherever a finger presses, with a round pause button bottom left. Shared module for any later dodge game (e.g. Sprinkler Dodge).
+- Stars from bonks + 2 × splashes (≤2 / ≤6 for three / two stars; little kids ≤4 / ≤9).

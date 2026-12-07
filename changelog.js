@@ -3,6 +3,16 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-06T17:08:00-07:00',
+    title: 'New game: Beach Ball Dodge — Pool Party',
+    items: [
+      'Stand on a big float in the middle of a backyard pool while robots on the deck throw beach balls across it.',
+      'Step left and right, or step closer and back, to dodge. A red dashed line shows where the next ball will fly.',
+      'A bonk just knocks you back. Knocked off the edge? Splash, then swim back to the float.',
+      'On a touch screen, press anywhere for a stick to steer with, and use the round pause button bottom left.',
+    ],
+  },
+  {
     time: '2026-12-06T16:42:58-07:00',
     title: 'The same ending in every game',
     items: [

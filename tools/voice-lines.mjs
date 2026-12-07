@@ -51,7 +51,6 @@ const EXPAND = {
   "b.side<0?'LEFT':'RIGHT'": ['left', 'right'],
   'b.pose.name': ['Jumping statue', 'Flamingo statue', 'Little frog statue', 'Reach for the sky statue', 'Airplane statue', 'Superhero statue', 'Ice statue'],
   'this.streak': nums(3, 20),
-  'this.dodged': nums(0, 60),
   'c.n': nums(2, 12),
   // whole sentences collected from their own literals
   'this.a.praise': SKIP, 'pick(PRAISE)': SKIP, got: SKIP, 'this.q.steps[this.q.step].line': SKIP,

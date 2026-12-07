@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#46c7ea"/><stop offset="1" stop-color="#1d93c7"/></linearGradient>
+    <radialGradient id="m" cx="0.4" cy="0.4" r="0.7"><stop offset="0" stop-color="#fff7c2"/><stop offset="1" stop-color="#ffd84d"/></radialGradient>
+  </defs>
+  <rect width="640" height="360" fill="#6fbf5a"/>
+  <rect x="120" y="0" width="400" height="360" fill="#f0d9ae"/>
+  <rect x="160" y="30" width="320" height="300" rx="14" fill="#d7f4ff"/>
+  <rect x="168" y="38" width="304" height="284" rx="10" fill="url(#w)"/>
+  <g fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="3">
+    <path d="M168 80q38-10 76 0t76 0 76 0 76 0"/><path d="M168 280q38-10 76 0t76 0 76 0 76 0"/>
+  </g>
+  <rect x="300" y="38" width="22" height="284" fill="#fff" opacity=".35"/>
+  <line x1="311" y1="38" x2="311" y2="322" stroke="#ff5a5a" stroke-width="4" stroke-dasharray="12 10"/>
+  <circle cx="320" cy="184" r="94" fill="#ff7eb6"/>
+  <circle cx="320" cy="184" r="94" fill="none" stroke="#fff" stroke-width="30" stroke-dasharray="37 37"/>
+  <circle cx="320" cy="184" r="74" fill="url(#m)"/>
+  <ellipse cx="276" cy="190" rx="18" ry="15" fill="#2bb3a3"/>
+  <circle cx="276" cy="178" r="20" fill="#ff9f43"/><circle cx="276" cy="178" r="11" fill="#ffcf6b"/>
+  <g transform="translate(311 104)">
+    <path d="M0 0L22 0A22 22 0 0 1 11 19Z" fill="#ff5a5a"/><path d="M0 0L11 19A22 22 0 0 1-11 19Z" fill="#fff"/>
+    <path d="M0 0L-11 19A22 22 0 0 1-22 0Z" fill="#ffd23f"/><path d="M0 0L-22 0A22 22 0 0 1-11-19Z" fill="#fff"/>
+    <path d="M0 0L-11-19A22 22 0 0 1 11-19Z" fill="#3fa7ff"/><path d="M0 0L11-19A22 22 0 0 1 22 0Z" fill="#fff"/>
+  </g>
+  <g transform="translate(311 14)"><rect x="-15" y="-12" width="30" height="24" rx="8" fill="#8fd3ff" stroke="#5b6b7d" stroke-width="3"/><rect x="-8" y="2" width="16" height="7" rx="3" fill="#20313f"/></g>
+  <g transform="translate(140 250)"><rect x="-12" y="-15" width="24" height="30" rx="8" fill="#b6f29b" stroke="#5b6b7d" stroke-width="3"/></g>
+  <g transform="translate(500 120)"><rect x="-12" y="-15" width="24" height="30" rx="8" fill="#ffd36b" stroke="#5b6b7d" stroke-width="3"/></g>
+  <g font-family="ui-rounded,system-ui,sans-serif" font-weight="900" text-anchor="middle" fill="#fff" stroke="#0d3550" stroke-width="7" paint-order="stroke">
+    <text x="320" y="352" font-size="34">BEACH BALL DODGE</text>
+  </g>
+</svg>
