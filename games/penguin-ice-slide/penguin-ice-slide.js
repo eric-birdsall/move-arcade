@@ -19,6 +19,7 @@ export const penguinIceSlide = {
     this.onKey=(e)=>{
       if(e.target.closest?.('input,select,textarea') || !['running','grace'].includes(engine.state) || this.phase==='results')return;
       const k=e.key.toLowerCase();
+      if(engine.sim && (k==='a'||k==='d'))return; // ?sim=1 uses A; steer with the arrows or , and .
       if([' ','arrowup','arrowdown','a','d','s'].includes(k)){
         e.preventDefault();this.keys.add(k);
         if(!e.repeat && [' ','arrowup'].includes(k))this._jump();

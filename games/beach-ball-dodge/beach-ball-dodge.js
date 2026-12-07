@@ -70,7 +70,7 @@ export const beachBallDodge = {
     this.onKey = (e) => {
       if (e.target.closest?.('input,select,textarea')) return;
       const k = e.key.toLowerCase();
-      if (engine.sim && k.startsWith('arrow')) return; // arrows step the sim body
+      if (engine.sim && (k.startsWith('arrow') || 'wasd'.includes(k))) return; // the sim body moves itself: arrows, [ and ]
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); }
     };
     this.onUp = (e) => this.keys.delete(e.key.toLowerCase());

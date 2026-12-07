@@ -130,7 +130,7 @@ export class Engine {
       this.ui.status('Open this through the local server (tools/serve.sh), not as a file.', true);
       this.ui.startBtn.disabled = true;
     }
-    if (this.simMode) this.ui.status('Simulator mode: mouse = right hand, P = arms X (pause), J jump, C squat, A leave.');
+    if (this.simMode) this.ui.status('Simulator mode: mouse = right hand, B both arms, O left hand, V feet wide, T turn, K kick, J jump, C squat, P pause. All keys: README.');
   }
 
   // ---------- public API ----------

@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-07T05:38:00-07:00',
+    title: 'Simulator: more moves for testing without a camera',
+    items: [
+      'In simulator mode (?sim=1) hold B so both arms follow the mouse, for T, Y and star shapes, flapping and jumping jacks.',
+      'Hold O to move the left hand with the mouse, N for strong arms, V for feet wide apart.',
+      'Hold T to turn sideways and K to kick, so Karate Boards can be tested with the real moves.',
+    ],
+  },
+  {
     time: '2026-12-06T18:10:14-07:00',
     title: 'New game: Robot Walker',
     items: [

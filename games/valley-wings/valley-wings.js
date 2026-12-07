@@ -37,6 +37,7 @@ export const valleyWings = {
       if (!['running', 'grace'].includes(engine.state) || this.phase === 'results' || e.target.closest?.('input,select,textarea')) return;
       const k = e.key.toLowerCase();
       if (![' ', 'm', 'a', 'd', 'g', 's', 'arrowdown'].includes(k)) return;
+      if (engine.sim && ['a', 'd', 'g'].includes(k)) return; // ?sim=1 uses A and G; lean with , and .
       e.preventDefault(); this.keys.add(k);
       if (!e.repeat && (k === ' ' || k === 'm')) this.keyFlap = true;
     };

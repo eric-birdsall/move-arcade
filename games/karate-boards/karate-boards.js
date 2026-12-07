@@ -20,7 +20,7 @@ export const karateBoards={
   engine.ui.gameLayer.appendChild(this.panel);
   this.onKey=e=>{
    if(!['running','grace'].includes(engine.state)||this.phase==='results'||e.target.closest?.('input,select,textarea'))return;
-   const k=e.key.toLowerCase();if(!['t',' ','k'].includes(k))return;e.preventDefault();this.keys.add(k);
+   const k=e.key.toLowerCase();if(!['t',' ','k'].includes(k)||(engine.sim&&k!==' '))return; // ?sim=1: T and K turn and kick the pretend bodye.preventDefault();this.keys.add(k);
    if(!e.repeat){if(k===' ')this.keyStrike='punch';if(k==='k')this.keyStrike='kick';}
   };
   this.onUp=e=>this.keys.delete(e.key.toLowerCase());this.onBlur=()=>{this.keys.clear();this.keyStrike=null;};

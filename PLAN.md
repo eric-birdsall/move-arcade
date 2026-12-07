@@ -78,8 +78,12 @@ or every pair of numbers needs its own clip.
 ## Running it
 
 `tools/serve.sh` (no-cache local server), then open `http://localhost:8123/` (main menu). `fruit-swipe.html` and `playground.html` still run one game on their own; `index.html?game=fruit-swipe` skips the menu.
-Add `?sim=1` to drive a fake body with the mouse (no camera): mouse = right hand, L = left hand up,
-P = arms crossed in an X (pause), J = jump, C = squat, ←/→ = step, , / . = lean, A = leave/return, [ / ] = closer/further, R = right hand up, Z / X = left / right knee up (Shift = high).
+Add `?sim=1` to drive a fake body with the mouse (no camera); the full key list is at the top of `engine/sim.js`.
+- Arms: mouse = right hand. R / L (hold) = right / left hand straight up. B (hold) = both arms, the left hand mirroring the right (T, Y, star, flapping, jumping-jack arms). O (hold) = the mouse moves the left hand while the right stays put. N (hold) = strong arms. P = arms crossed in an X (pause). G / H = right / left fist.
+- Legs: Z / X = left / right knee up (Shift = high). V (hold) = feet wide apart. K (hold) = kick sideways with the leg on the mouse's side. J = jump. C = squat. U = pretend ottoman.
+- Body: ←/→ = step, [ / ] = closer/further, , / . = lean, T (hold) = turn sideways toward the mouse's side, A = leave/return.
+- Games whose own keyboard letters clash skip them in `?sim=1`: Karate Boards (T, K), Valley Wings (A, D, G), Penguin (A, D), Beach Ball Dodge (WASD).
+- `node tools/test-sim.mjs` feeds the pretend body through the real pose, wing and karate detectors.
 Keys everywhere: Esc pause/resume, D debug view, F full screen.
 
 ## Engine API (milestone 2)
@@ -182,7 +186,7 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **Matching:** arm directions with `limbAngle` (tolerance 32°, kids 42°), feet apart = ankles > 1.45 shoulder widths, knee up = knee near hip height and well above the other knee, squat = `signals.squatting`, lean = `signals.lean`, jump = a 'jump' event in the last 0.8 s. Leg checks are skipped when the camera can't see the legs. Hold the shape 0.3 s once the wall is close.
 - **Drawing:** the hole and the guide figure inside it are sized to fit the screen feet included (the camera framing puts the hips near the bottom edge), lined up with where the player stands. Guide limbs turn green when matched and yellow when not; the part still wrong is spoken as a hint.
 - **No-fail:** little kids: the wall stops at the gate and waits (repeating the shape every 6 s). Normal: it waits 1.4 s, then bumps ("boing") and rolls on with no point. 15 gates, walls speed up from 5 s to 3.2 s; stars at 8 / 12; best score saved.
-- `?sim=1`: hold M to pretend the body matches (the sim body can only raise its arms, squat, jump and lean). Space jumps when not in sim.
+- `?sim=1`: the pretend body can make every shape (B + mouse for the arms, V feet wide, Z / X knee, N strong arms, C squat, J jump, , / . lean, O for one-up-one-out). Holding M still pretends the body matches. Space jumps when not in sim.
 
 ## Rocket Pump
 
@@ -276,7 +280,7 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - A translucent live pose silhouette is drawn over the scenery and behind rings, stars, airplane and HUD. It uses the full mirrored camera frame, hides low-confidence landmarks and disappears when tracking is lost or Camera picture is Hidden. No camera pixels are drawn.
 - Stars are collected once when passing their depth, based on lateral/vertical alignment. Local scores are separated by mode. Successful landings unlock incrementally higher, tighter routes (capped at route 6).
 - Landing: squat then stand to lower gear, then hold level gliding wings for 3 s (kids 2 s). No timeout; pauses clear held keys, partial flap cycles and landing-gear squat state.
-- Keyboard alternatives: Space/M flap (non-repeating press), A/D bank, G glide, S/Down squat. Simulator: L raises left arm, mouse raises right; lower both and raise again for a flap. Keyboard listeners are removed when leaving.
+- Keyboard alternatives: Space/M flap (non-repeating press), A/D bank, G glide, S/Down squat. Simulator: hold B and move the mouse down and up to flap; B with the mouse level glides; , / . lean to bank. Keyboard listeners are removed when leaving.
 
 ## Karate Boards
 

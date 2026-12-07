@@ -6,8 +6,8 @@
 // 3. Land: squat down to lower the rocket onto the planet, one squat at a time.
 // No-fail: bumping a cloud or rock only wobbles the rocket. Little-kids mode: fewer pumps and squats,
 // a jump also counts as a pump, fuel lasts longer, fewer obstacles.
-// Keys (not in ?sim=1): Space = pump, left/right = steer, down = squat. In ?sim=1: hold L and raise
-// the mouse for arms up, J jumps, C squats, left/right arrows step.
+// Keys (not in ?sim=1): Space = pump, left/right = steer, down = squat. In ?sim=1: hold B and V and move
+// the mouse down then up for a jumping jack, J jumps, C squats, left/right arrows step.
 
 import { say } from '../../engine/voice.js';
 import { settings } from '../../engine/settings.js';
