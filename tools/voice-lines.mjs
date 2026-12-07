@@ -54,9 +54,9 @@ const EXPAND = {
   'c.n': nums(2, 12),
   // engine/callout.js colours, and the way to go
   't.colour.name': ['red', 'blue', 'yellow', 'green', 'purple', 'orange'],
-  'mole.colour.name': ['red', 'blue', 'yellow', 'green', 'purple', 'orange'],
+  'hit.colour.name': ['red', 'blue', 'yellow', 'green', 'purple', 'orange'],
   dir: ['left', 'right'],
-  'word(t.num)': nums(1, 10), 'word(mole.num)': nums(1, 10),
+  'word(t.num)': nums(1, 10), 'word(hit.num)': nums(1, 10),
   // whole sentences collected from their own literals
   'this.a.praise': SKIP, 'pick(PRAISE)': SKIP, got: SKIP, 'this.q.steps[this.q.step].line': SKIP,
   'this.a.say': SKIP, 'f.thanks': SKIP, line: SKIP, lefts: SKIP, 'st.line.replace(/^Now /, \'\')': SKIP,

@@ -40,16 +40,19 @@ export class StompJump {
       // Follow the floor quickly when standing (about 0.3 s); never while rising or in the air.
       this.floor = this.floor === null ? low : this.floor + (low - this.floor) * Math.min(1, dt / 0.3);
     }
+    let takeoff = false;
     if (!this.air && events.includes('jump')) {
       this.air = true; this.t0 = t; this.maxH = height; this.feetUp = false; this.feetSeen = false;
-      return { type: 'takeoff' };
+      takeoff = true;
     }
     if (!this.air) return null;
     this.maxH = Math.max(this.maxH, height);
+    // Checked on the takeoff frame too: at a low frame rate the feet may already be at the top.
     if (low !== null && this.floor !== null) {
       this.feetSeen = true;
       if ((this.floor - low) / feet.scale > FEET_UP[kid ? 'kid' : 'big']) this.feetUp = true;
     }
+    if (takeoff) return { type: 'takeoff' };
     if (events.includes('land') || t - this.t0 > MAX_AIR) {
       this.air = false;
       const real = this.feetSeen ? this.feetUp : this.maxH >= HIP_ONLY;

@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-07T13:30:00-07:00',
+    title: 'Mole Stomp: see yourself, and whack moles up close',
+    items: [
+      'Your camera picture is now the background, so you can line up on the moles.',
+      'Far away (TV): the holes lie on the floor at your feet. Step over the mole and jump on it.',
+      'Close (laptop) or Middle: the moles pop up around your head and shoulders. Swing your hand to whack the one the voice calls.',
+    ],
+  },
+  {
     time: '2026-12-07T12:15:00-07:00',
     title: 'Mole Stomp: see your whole body, and only real jumps stomp',
     items: [

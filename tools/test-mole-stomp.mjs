@@ -67,5 +67,30 @@ ok(run(2, { set: { jumpT: -1 }, body: () => {} }) === '', 'standing still does n
   ok(run(2, { body: big }) === 'up,stomp', `feet hidden: a big jump still stomps (${run(2, { body: big })})`);
 }
 
+{
+  // A slow computer: only every 8th frame reaches the game (about 4 fps), so the takeoff frame may
+  // already be the top of the jump.
+  const sim = new SimBody({ view });
+  sim.jumpT = 10.5;
+  const sense = new StompJump();
+  let base = null, jumping = false, t = 10;
+  const out = [];
+  for (let f = 0; f < 60; f++) {
+    t += DT;
+    if (f % 8) continue;
+    const lm = toFramePoints(sim.detect(t).landmarks[0], 1280, 720);
+    const m = bodyMetrics(lm);
+    const hipY = (lm[23].y + lm[24].y) / 2;
+    base ??= hipY;
+    const height = (base - hipY) / m.scale;
+    const events = [];
+    if (!jumping && height > 0.3) { jumping = true; events.push('jump'); }
+    else if (jumping && height < 0.12) { jumping = false; events.push('land'); }
+    const r = sense.update(readFeet({ player: { present: true, lm, metrics: m }, view }), height, events, t, DT * 8);
+    if (r) out.push(r.type === 'land' ? (r.real ? 'stomp' : 'nope') : 'up');
+  }
+  ok(out.join(',') === 'up,stomp', `a jump still stomps at a low frame rate (${out.join(',')})`);
+}
+
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);
