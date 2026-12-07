@@ -160,7 +160,7 @@ export const karateBoards={
   const words=this.message.split(' '),lines=[''];for(const word of words){const i=lines.length-1;if((lines[i]+' '+word).length>64)lines.push(word);else lines[i]+=(lines[i]?' ':'')+word;}lines.forEach((s,i)=>text(c,s,500,132+i*28,23));
   if(this.pop>0)text(c,'CRACK!',this.target.x,this.target.y-70-(.8-this.pop)*50,36,'#ffdf9e');
   if(this.phase==='board')text(c,'Pull back between strikes. Use a controlled punch or kick.',500,595,18);
-  if(this.phase!=='setup')text(c,'Keyboard: hold T for sideways stance · Space punch · K kick',500,622,16,'#f6efd9');
+  if(this.phase!=='setup'&&this.engine.sim)text(c,'Keyboard: hold T for sideways stance · Space punch · K kick',500,622,16,'#f6efd9');
   c.restore();
  },
 };

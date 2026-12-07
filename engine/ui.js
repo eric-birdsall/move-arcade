@@ -32,6 +32,11 @@ export function buildUI(root, { title, games = null, changelog = null }) {
       <h1>${title}</h1>
       <p>Uses your webcam to see you move. Video stays on this computer; nothing is recorded or sent.</p>
       <button class="ma-btn ma-primary" id="ma-startBtn"><span>Start</span></button>
+      <button class="ma-sim-btn" id="ma-simBtn" title="Simulator: play with the mouse and keyboard, no camera" aria-label="Start the simulator">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 3h6M10 3v6.2L4.6 18.4A1.7 1.7 0 0 0 6.1 21h11.8a1.7 1.7 0 0 0 1.5-2.6L14 9.2V3"/>
+          <path d="M7.2 15h9.6" opacity=".7"/></svg>
+      </button>
       <div class="ma-status"></div>
       ${changelog?.length ? `<div class="ma-start-updated">Last updated ${formatTime(changelog[0].time)}</div>` : ''}
     </div>`);
@@ -150,7 +155,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
         <option value="lite">Fast (slower computers)</option>
       </select></label>
     <label>Camera <select data-camera></select></label>
-    <label class="ma-check"><input type="checkbox" data-key="debug"> Debug view (D)</label>
+    <label class="ma-check"><input type="checkbox" data-key="debug"> Debug view</label>
     <button data-action="recal">Check my spot again</button>
     <button data-action="fullscreen">Full screen (F)</button>
     <div class="ma-hint">Pause: cross your arms in an X, or Esc. Pick a button: hold an open hand on it, or close your hand into a fist over it. On the main menu, with fist moves on, only a fist picks. Air Paint: make a fist to paint.</div>`);
@@ -211,6 +216,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     gameLayer,
     start,
     startBtn: start.querySelector('#ma-startBtn'),
+    simBtn: start.querySelector('#ma-simBtn'),
     status(msg, bad = false) {
       const s = start.querySelector('.ma-status');
       s.textContent = msg;

@@ -342,7 +342,7 @@ export const valleyWings = {
       else if (this.pose?.glide || this.keys.has('g')) text(c, 'GLIDING — let your wings rest', 500, 568, 20, '#fff4d8');
     }
     if (this.phase === 'landing') text(c, `Steady wings: ${Math.ceil(clamp(this.landHold / (this.kid ? 2 : 3), 0, 1) * 100)}%`, 500, 568, 22);
-    text(c, 'Keyboard: Space/M flap · A/D bank · G glide · S squat', 500, 622, 17, '#244354');
+    if (this.engine.sim) text(c, 'Keyboard: Space/M flap · A/D bank · G glide · S squat', 500, 622, 17, '#244354');
     c.restore();
   },
 };

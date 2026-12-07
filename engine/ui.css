@@ -41,6 +41,10 @@ html, body { margin: 0; height: 100%; background: var(--ma-bg); color: var(--ma-
 .ma-start p { color: var(--ma-muted); }
 .ma-status { margin-top: 18px; min-height: 1.4em; color: var(--ma-muted); }
 .ma-status.bad { color: var(--ma-bad); }
+.ma-sim-btn { position: fixed; top: 14px; right: 14px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; padding: 0;
+  border: 1px solid var(--ma-line); background: var(--ma-panel); color: var(--ma-muted); cursor: pointer; }
+.ma-sim-btn:hover { color: var(--ma-text, #fff); }
+.ma-sim-btn:disabled { opacity: .4; cursor: default; }
 .ma-start-updated { margin-top: 10px; font-size: 14px; color: var(--ma-muted); opacity: .8; }
 .ma-pause h2 { font-size: 48px; margin: 0 0 10px; }
 .ma-pause-msg { font-size: 26px; color: var(--ma-muted); margin-bottom: 28px; }

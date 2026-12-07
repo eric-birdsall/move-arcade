@@ -38,7 +38,7 @@ Games:
 python3 tools/serve.py 8123
 ```
 
-Then open http://localhost:8123/. Add `?sim=1` to play with a mouse-driven pretend body (no camera). The mouse is your right hand; hold B for both arms (T, Y, star, flapping), O to move the left hand, N for strong arms, V for feet wide, T to turn sideways, K to kick, Z / X for knees, J jump, C squat, arrows to step. The full list is at the top of `engine/sim.js`.
+Then open http://localhost:8123/. Click the beaker in the top right of the start screen (or add `?sim=1`) to play with a mouse-driven pretend body (no camera). Keyboard controls, including each game's keyboard alternative listed above, work only in the simulator; with the camera, only Esc (pause) and F (full screen) do anything, and no keyboard hints are shown. The mouse is your right hand; hold B for both arms (T, Y, star, flapping), O to move the left hand, N for strong arms, V for feet wide, T to turn sideways, K to kick, Z / X for knees, J jump, C squat, arrows to step. The full list is at the top of `engine/sim.js`.
 
 No build step: plain HTML and JavaScript modules. See [PLAN.md](PLAN.md) for the design and the engine API.
 

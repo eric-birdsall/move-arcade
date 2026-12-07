@@ -3,6 +3,14 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-07T05:58:00-07:00',
+    title: 'Simulator button',
+    items: [
+      'A small beaker at the top right of the start screen opens the simulator, for trying games with the mouse and keyboard instead of the camera.',
+      'Pressing Start plays with the camera only: keyboard shortcuts and keyboard hints are gone, except Esc to pause and F for full screen.',
+    ],
+  },
+  {
     time: '2026-12-07T05:38:00-07:00',
     title: 'Simulator: more moves for testing without a camera',
     items: [

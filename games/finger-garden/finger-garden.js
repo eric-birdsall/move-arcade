@@ -64,7 +64,7 @@ export const fingerGarden = {
     text(this.cooldown > 0 ? 'You grew a flower!' : this.prompt(), H*.20, Math.min(38,W*.055));
     text('Either hand • Keep your palm facing the camera', H*.29, Math.min(19,W*.031),'#c5e3e9');
     const available = Object.values(hands).some(h=>h.fingers);
-    text(this.engine.sim ? 'Keyboard: 0–5 fingers • Q/W/E/R thumb taps' : this.engine.grip.failed ? 'Tracking unavailable • Keyboard: 0–5 and Q/W/E/R' : !this.engine.grip.ready ? 'Loading finger tracking…' : available ? Object.entries(hands).filter(([,h])=>h.fingers).map(([s,h])=>`${s}: ${h.fingers.count} fingers`).join('     ') : 'Raise a hand near your shoulder. Move closer in good light.', H*.37, Math.min(20,W*.033),'#ffe8a3');
+    text(this.engine.sim ? 'Keyboard: 0–5 fingers • Q/W/E/R thumb taps' : this.engine.grip.failed ? 'Finger tracking unavailable • Reopen the game to retry' : !this.engine.grip.ready ? 'Loading finger tracking…' : available ? Object.entries(hands).filter(([,h])=>h.fingers).map(([s,h])=>`${s}: ${h.fingers.count} fingers`).join('     ') : 'Raise a hand near your shoulder. Move closer in good light.', H*.37, Math.min(20,W*.033),'#ffe8a3');
     for (const h of Object.values(hands)) {
       const f = h.fingers; if (!f) continue;
       c.strokeStyle = '#8feee1'; c.lineWidth = 4; c.lineCap = 'round';
@@ -84,7 +84,7 @@ export const fingerGarden = {
       c.fillStyle='#fff0a8';c.beginPath();c.arc(x,y,9,0,Math.PI*2);c.fill();
     }
     text(`${this.flowers} flowers grown • Take your time`,H*.58,Math.min(24,W*.04),'#c5e3e9');
-    text('Keyboard alternative: 0–5 • Q index / W middle / E ring / R pinky',H*.97,Math.min(15,W*.024),'#c5e3e9');
+    if (this.engine.sim) text('Keyboard alternative: 0–5 • Q index / W middle / E ring / R pinky',H*.97,Math.min(15,W*.024),'#c5e3e9');
     c.restore();
   },
   onPause() { this.onBlur(); },

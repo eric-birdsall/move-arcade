@@ -78,13 +78,13 @@ or every pair of numbers needs its own clip.
 ## Running it
 
 `tools/serve.sh` (no-cache local server), then open `http://localhost:8123/` (main menu). `fruit-swipe.html` and `playground.html` still run one game on their own; `index.html?game=fruit-swipe` skips the menu.
-Add `?sim=1` to drive a fake body with the mouse (no camera); the full key list is at the top of `engine/sim.js`.
+Click the beaker at the top right of the start screen (or add `?sim=1`) to drive a fake body with the mouse (no camera); the full key list is at the top of `engine/sim.js`.
 - Arms: mouse = right hand. R / L (hold) = right / left hand straight up. B (hold) = both arms, the left hand mirroring the right (T, Y, star, flapping, jumping-jack arms). O (hold) = the mouse moves the left hand while the right stays put. N (hold) = strong arms. P = arms crossed in an X (pause). G / H = right / left fist.
 - Legs: Z / X = left / right knee up (Shift = high). V (hold) = feet wide apart. K (hold) = kick sideways with the leg on the mouse's side. J = jump. C = squat. U = pretend ottoman.
 - Body: ←/→ = step, [ / ] = closer/further, , / . = lean, T (hold) = turn sideways toward the mouse's side, A = leave/return.
 - Games whose own keyboard letters clash skip them in `?sim=1`: Karate Boards (T, K), Valley Wings (A, D, G), Penguin (A, D), Beach Ball Dodge (WASD).
 - `node tools/test-sim.mjs` feeds the pretend body through the real pose, wing and karate detectors.
-Keys everywhere: Esc pause/resume, D debug view, F full screen.
+Keyboard controls are simulator-only: in camera mode a capture-phase listener in the engine drops every key except Esc (pause/resume) and F (full screen) before games see it, and games draw their keyboard hints only when `engine.sim` is set. Sim adds D (debug view).
 
 ## Engine API (milestone 2)
 

@@ -169,7 +169,7 @@ export const firefighterRescue={
   if(this.praise>0)text(c,'Great move!',350,350-this.praise*30,25,'#ffe1a0');
   const counter=['drive','spray','climb','descend'].includes(this.phase)?`${this.count} / ${this.need} moves` : this.phase==='rest'?'Take a breath!':this.phase==='pickup'?'Squat, then stand':this.phase==='rescue'?'Reach up and hold!':'';
   text(c,counter,500,577,24);
-  text(c,'Keyboard: Space or M = one move; hold to reach',500,623,17,'#d9edf1');
+  if(this.engine.sim)text(c,'Keyboard: Space or M = one move; hold to reach',500,623,17,'#d9edf1');
   c.restore();
  },
 };

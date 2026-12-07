@@ -105,6 +105,14 @@ export class Engine {
     if (game && voice) setVoiceGame(voice);
     this._resize();
     addEventListener('resize', () => this._resize());
+    // Keyboard controls are for the simulator only. With the camera, keys reach nothing but
+    // Esc (pause) and F (full screen); this runs first, so game key listeners never see the rest.
+    const keyGate = (e) => {
+      if (this.simMode || e.target.closest?.('input, select, textarea')) return;
+      if (!['escape', 'f'].includes(e.key.toLowerCase())) e.stopImmediatePropagation();
+    };
+    addEventListener('keydown', keyGate, true);
+    addEventListener('keyup', keyGate, true);
     addEventListener('keydown', (e) => this._key(e));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && (this.state === 'running' || this.state === 'grace')) this.pause('menu');
@@ -114,6 +122,7 @@ export class Engine {
     onSettingChange((k, v) => this._settingChanged(k, v));
 
     this.ui.startBtn.addEventListener('click', () => this._begin());
+    this.ui.simBtn.addEventListener('click', () => { this.simMode = true; this._begin(); });
     this.ui.onPickDistance((d) => { this._distAuto = false; setSetting('distance', d); });
     this.ui.resumeBtn.addEventListener('click', () => this.resume());
     this.ui.recalBtn.addEventListener('click', () => this.recalibrate());
@@ -221,6 +230,7 @@ export class Engine {
   // ---------- startup ----------
   async _begin() {
     this.ui.startBtn.disabled = true;
+    this.ui.simBtn.disabled = true;
     try {
       if (this.simMode) {
         this.sim = new SimBody(this);
@@ -238,6 +248,7 @@ export class Engine {
       console.error(err);
       this.ui.status(err instanceof DOMException ? describeCameraError(err) : `Body tracker failed to load: ${err.message}`, true);
       this.ui.startBtn.disabled = false;
+      this.ui.simBtn.disabled = false;
     }
   }
 
@@ -246,7 +257,7 @@ export class Engine {
     if (this.sim || this.grip.ready) return;
     this.grip.load()?.catch((err) => {
       console.error(err);
-      this.ui.toast(this.game?.usesFingers ? "Finger tracking could not load. Use the keyboard controls or reopen the game to retry." : "Fist moves couldn't start; holding an open hand on a button still works.");
+      this.ui.toast(this.game?.usesFingers ? "Finger tracking could not load. Reopen the game to retry." : "Fist moves couldn't start; holding an open hand on a button still works.");
     });
   }
 
