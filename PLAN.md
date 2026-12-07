@@ -39,6 +39,9 @@ move-arcade/
   engine/               camera, pose, calibration, player lock, body signals,
                         hover-select UI, pause gesture, audio/voice, storage, loader
   games/fruit-swipe/    one module per game
+                        (big ones split: <id>.js = rules, sounds, spoken lines;
+                         draw.js = render + art, mixed into the game object;
+                         world.js = layout constants + helpers both need)
   vendor/mediapipe/     WASM runtime + pose models
   voice/                Kokoro sprites + phrase list
   tools/                make_voice.py, dev server script
