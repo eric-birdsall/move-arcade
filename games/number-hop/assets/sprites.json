@@ -1,0 +1,51 @@
+{
+  "frog": {
+    "frame": 256,
+    "feet": [
+      128,
+      214.6
+    ],
+    "fps": 12,
+    "frames": {
+      "idle": 24,
+      "jump": 15,
+      "wave": 16
+    }
+  },
+  "lily": {
+    "width": 424,
+    "height": 338,
+    "anchor": [
+      212,
+      165
+    ],
+    "radius": 213.33333333333334
+  },
+  "lily-flower": {
+    "width": 424,
+    "height": 338,
+    "anchor": [
+      212,
+      165
+    ],
+    "radius": 213.33333333333334
+  },
+  "lily-home": {
+    "width": 424,
+    "height": 338,
+    "anchor": [
+      212,
+      165
+    ],
+    "radius": 213.33333333333334
+  },
+  "lily-gold": {
+    "width": 424,
+    "height": 338,
+    "anchor": [
+      212,
+      165
+    ],
+    "radius": 213.33333333333334
+  }
+}

@@ -55,3 +55,5 @@ Camera picture options include Silhouette (the default), Dimmed, Bright and Hidd
 Scratch Magic, Finger Garden, Rocket Pump and Tower Builder use selected Twemoji SVG illustrations already present in mini-games. Attribution, original filenames and the CC BY 4.0 licence are in [assets/mini-games/CREDITS.md](assets/mini-games/CREDITS.md). Assets are served locally; the original canvas drawings remain as loading/error fallbacks.
 
 Shoo Squirrels, Beach Ball Dodge and Monster Goalkeeper also use a local sprite atlas rendered from mini-games’ squirrel, dragon, robot and ball models. Its source records and licences are included in the same asset credits.
+
+Number Hop's frog is the Chibi Critters Frog sprite sheet from mini-games (idle, hop and wave), and its lily pads are baked from the pond lily pad in mini-games' Pond Fishing scene. Sources and licence: [games/number-hop/assets/CREDITS.md](games/number-hop/assets/CREDITS.md). Regenerate with `python3 tools/export-number-hop-sprites.py /path/to/mini-games`.

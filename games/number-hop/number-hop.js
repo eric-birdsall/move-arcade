@@ -17,6 +17,18 @@ const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'e
 const word = (n) => WORDS[n] || String(n);
 const Cap = (s) => s[0].toUpperCase() + s.slice(1);
 const pick = (a) => a[(Math.random() * a.length) | 0];
+// Art from mini-games (assets/CREDITS.md): the Chibi Critters Frog sprite sheets and baked pond
+// lily pads. Until they load, the frog and pads are drawn by hand (drawFrogShape, drawPadShape).
+const art = {};
+function sprite(name) {
+  if (typeof Image === 'undefined') return null;
+  if (!art[name]) { art[name] = new Image(); art[name].src = new URL(`./assets/${name}.png`, import.meta.url).href; }
+  const img = art[name];
+  return img.complete && img.naturalWidth ? img : null;
+}
+const FROG = { frame: 256, feet: 214.6, idle: 24, jump: 15, wave: 16 }; // assets/sprites.json
+const PAD = { anchor: [212, 165], radius: 213.33 }; // the same for every lily*.png
+const HOP_S = 0.65; // the 15 jump frames, played this fast for one hop
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 // ---------- sensing ----------
@@ -163,7 +175,7 @@ export const numberHop = {
     this.flowers = {}; // slot -> bloom time
     this.ripples = [];
     this.confetti = [];
-    this.frog = { x: null, y: null, lift: 0 };
+    this.frog = { x: null, y: null, lift: 0, hopT: -9 };
     this.engine.finish(null);
     this._phase('intro');
     this.engine.ui.prompt(this.touch ? 'Touch the lily pads with your hands!' : 'Stand still on the middle lily pad!');
@@ -336,7 +348,10 @@ export const numberHop = {
     f.y += (ty - f.y) * k;
     const jump = Math.max(0, input.signals?.height || 0);
     f.lift = lerp(f.lift, clamp(jump * 0.6 + moved / H * 1.5, 0, 0.6), Math.min(1, dt * 12));
-    if (input.signals?.events?.includes('jump')) sfx.ribbit();
+    const jumped = input.signals?.events?.includes('jump');
+    if (jumped) sfx.ribbit();
+    // The sprite frog plays its jump once for a real jump, or when it sets off for another pad.
+    if ((jumped || moved > H * 0.02) && t - f.hopT > HOP_S) f.hopT = t;
 
     for (const sl of SLOTS) {
       if (this.flash[sl]) this.flash[sl] = Math.max(0, this.flash[sl] - dt);
@@ -477,7 +492,8 @@ export const numberHop = {
     }
 
     // The player's frog
-    drawFrog(ctx, this.frog.x ?? L.cx, this.frog.y ?? L.cy, H * 0.07, this.frog.lift, t, !this.touch && !this.sense.seen);
+    drawFrog(ctx, this.frog.x ?? L.cx, this.frog.y ?? L.cy, H * 0.07, this.frog.lift, t, !this.touch && !this.sense.seen,
+      this.phase === 'done' ? 'wave' : t - this.frog.hopT < HOP_S ? 'jump' : 'idle', t - this.frog.hopT);
 
     // Progress: a column of flowers on the right.
     const fs = H * 0.03, gap = Math.min(H * 0.075, (H * 0.72) / this.rounds);
@@ -516,6 +532,37 @@ function drawPad(ctx, x, y, r, { t, glow = 0, gold = 0, n = null, flower = 0, ho
   // shadow in the water
   ctx.fillStyle = 'rgba(0,30,40,0.3)';
   ctx.beginPath(); ctx.ellipse(x + r * 0.06, yb + r * 0.1, r, r * 0.8, 0, 0, Math.PI * 2); ctx.fill();
+  const base = sprite(home ? 'lily-home' : 'lily');
+  if (base) {
+    // The mini-games pond lily pad, gold while it flashes, with its pink flower once it's been found.
+    const k = r / PAD.radius;
+    const put = (img, a = 1) => {
+      if (!img || a <= 0) return;
+      ctx.globalAlpha = Math.min(1, a);
+      ctx.drawImage(img, x - PAD.anchor[0] * k, yb - PAD.anchor[1] * k, img.naturalWidth * k, img.naturalHeight * k);
+      ctx.globalAlpha = 1;
+    };
+    put(base);
+    put(sprite('lily-flower'), flower);
+    put(sprite('lily-gold'), gold);
+  } else drawPadShape(ctx, x, yb, r, gold, home);
+  if (n != null) {
+    ctx.font = `900 ${r * 0.95}px ui-rounded, system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = r * 0.14;
+    ctx.strokeStyle = '#174a1c';
+    ctx.lineJoin = 'round';
+    ctx.strokeText(String(n), x, yb + r * 0.04);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(String(n), x, yb + r * 0.04);
+  }
+  if (flower && !base) drawFlower(ctx, x + r * 0.62, yb - r * 0.42, r * 0.32 * flower, flower);
+  ctx.restore();
+}
+
+// Hand-drawn pad, used until the sprites load.
+function drawPadShape(ctx, x, yb, r, gold, home) {
   // leaf with a notch
   const pg = ctx.createRadialGradient(x - r * 0.3, yb - r * 0.3, r * 0.1, x, yb, r);
   pg.addColorStop(0, gold ? '#fff3a0' : home ? '#8fe37a' : '#6fd35e');
@@ -532,19 +579,6 @@ function drawPad(ctx, x, y, r, { t, glow = 0, gold = 0, n = null, flower = 0, ho
     const a = -Math.PI / 2 + 0.6 + i * 0.8;
     ctx.beginPath(); ctx.moveTo(x, yb); ctx.lineTo(x + Math.cos(a) * r * 0.8, yb + Math.sin(a) * r * 0.64); ctx.stroke();
   }
-  if (n != null) {
-    ctx.font = `900 ${r * 0.95}px ui-rounded, system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineWidth = r * 0.14;
-    ctx.strokeStyle = '#174a1c';
-    ctx.lineJoin = 'round';
-    ctx.strokeText(String(n), x, yb + r * 0.04);
-    ctx.fillStyle = '#fff';
-    ctx.fillText(String(n), x, yb + r * 0.04);
-  }
-  if (flower) drawFlower(ctx, x + r * 0.62, yb - r * 0.42, r * 0.32 * flower, flower);
-  ctx.restore();
 }
 
 function drawFlower(ctx, x, y, s, a) {
@@ -560,7 +594,25 @@ function drawFlower(ctx, x, y, s, a) {
   ctx.restore();
 }
 
-function drawFrog(ctx, x, y, s, lift, t, faded) {
+// The Chibi Critters frog, facing you: idle, a hop (jump frames from age 0), or waving at the end.
+function drawFrog(ctx, x, y, s, lift, t, faded, anim = 'idle', age = 0) {
+  const sheet = sprite(`frog-${anim}`);
+  if (!sheet) return drawFrogShape(ctx, x, y, s, lift, t, faded);
+  const frames = FROG[anim];
+  const i = anim === 'jump' ? Math.min(frames - 1, Math.floor(age / HOP_S * frames)) : Math.floor(t * 12) % frames;
+  const size = s * 5; // the frog fills about 40% of its 256 px frame
+  const k = size / FROG.frame;
+  const feet = y + s * 0.55;
+  ctx.save();
+  ctx.globalAlpha = faded ? 0.45 : 1;
+  ctx.fillStyle = 'rgba(0,30,20,0.3)';
+  ctx.beginPath(); ctx.ellipse(x, feet, s * 0.7, s * 0.24, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.drawImage(sheet, i * FROG.frame, 0, FROG.frame, FROG.frame, x - size / 2, feet - FROG.feet * k - lift * s * 0.5, size, size);
+  ctx.restore();
+}
+
+// Hand-drawn frog, used until the sprites load.
+function drawFrogShape(ctx, x, y, s, lift, t, faded) {
   const up = lift * s * 1.2;
   ctx.save();
   ctx.globalAlpha = faded ? 0.45 : 1;
