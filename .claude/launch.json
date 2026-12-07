@@ -45,6 +45,15 @@
         "8127"
       ],
       "port": 8127
+    },
+    {
+      "name": "move-arcade-robot",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "tools/serve.py",
+        "8128"
+      ],
+      "port": 8128
     }
   ]
 }

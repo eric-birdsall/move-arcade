@@ -21,6 +21,8 @@ export class SimBody {
     this.stepOffAt = -1; // jump off: leave the ottoman at this time
     this._t = null;
     this.leftUp = false;
+    this.rightUp = false;
+    this.knee = [0, 0]; // left, right: 0 down, 1 lifted, 2 lifted high
     this.fist = { left: false, right: false };
     this.armsX = false;
     this.mouse = null; // screen px
@@ -34,6 +36,9 @@ export class SimBody {
     if (e.target.closest?.('input, select, textarea')) return;
     const k = e.key.toLowerCase();
     if (k === 'l') this.leftUp = down;
+    if (k === 'r') this.rightUp = down;
+    if (k === 'z') this.knee[0] = down ? (e.shiftKey ? 2 : 1) : 0;
+    if (k === 'x') this.knee[1] = down ? (e.shiftKey ? 2 : 1) : 0;
     if (k === 'p') this.armsX = down;
     if (k === 'c') this.squat = down;
     if (k === 'g') this.fist.right = down;
@@ -80,8 +85,9 @@ export class SimBody {
     put(4, P[5].x - s * 0.03, P[5].y); put(6, P[5].x + s * 0.03, P[5].y);
     put(9, P[0].x - s * 0.06, P[0].y + s * 0.12); put(10, P[0].x + s * 0.06, P[0].y + s * 0.12);
     const knee = this.squat ? 0.55 : 0.9;
-    put(25, P[23].x - s * 0.05, P[23].y + s * knee); put(26, P[24].x + s * 0.05, P[24].y + s * knee);
-    put(27, P[25].x, P[25].y + s * 0.9); put(28, P[26].x, P[26].y + s * 0.9);
+    const kneeAt = (i) => [knee, 0.5, 0.15][this.knee[i]]; // a lifted knee comes up toward hip height
+    put(25, P[23].x - s * 0.05, P[23].y + s * kneeAt(0)); put(26, P[24].x + s * 0.05, P[24].y + s * kneeAt(1));
+    put(27, P[25].x, P[25].y + s * (this.knee[0] ? 0.6 : 0.9)); put(28, P[26].x, P[26].y + s * (this.knee[1] ? 0.6 : 0.9));
     put(29, P[27].x - s * 0.05, P[27].y + s * 0.1); put(30, P[28].x + s * 0.05, P[28].y + s * 0.1);
     put(31, P[27].x + s * 0.12, P[27].y + s * 0.12); put(32, P[28].x - s * 0.12, P[28].y + s * 0.12);
 
@@ -100,7 +106,8 @@ export class SimBody {
     const up = (S) => ({ x: S.x, y: S.y - s * 2 });
     const down = (S, side) => ({ x: S.x + side * s * 0.15, y: S.y + s * 2 });
     let rightHand;
-    if (this.mouse && this.engine.view.box) rightHand = this.engine.view.toFrame(this.mouse);
+    if (this.rightUp) rightHand = up(P[12]);
+    else if (this.mouse && this.engine.view.box) rightHand = this.engine.view.toFrame(this.mouse);
     else rightHand = down(P[12], 1);
     const leftHand = this.leftUp ? up(P[11]) : down(P[11], -1);
     arm(11, 13, 15, 17, 19, 21, leftHand);

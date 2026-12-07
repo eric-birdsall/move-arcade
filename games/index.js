@@ -5,6 +5,13 @@
 
 export const GAMES = [
   {
+    id: 'robot-walker',
+    title: 'Robot Walker',
+    thumb: 'games/robot-walker/thumb.svg',
+    say: 'Robot Walker',
+    load: () => import('./robot-walker/robot-walker.js').then((m) => m.robotWalker),
+  },
+  {
     id: 'beach-ball-dodge',
     title: 'Beach Ball Dodge',
     thumb: 'games/beach-ball-dodge/thumb.svg',

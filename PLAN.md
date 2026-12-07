@@ -79,7 +79,7 @@ or every pair of numbers needs its own clip.
 
 `tools/serve.sh` (no-cache local server), then open `http://localhost:8123/` (main menu). `fruit-swipe.html` and `playground.html` still run one game on their own; `index.html?game=fruit-swipe` skips the menu.
 Add `?sim=1` to drive a fake body with the mouse (no camera): mouse = right hand, L = left hand up,
-P = arms crossed in an X (pause), J = jump, C = squat, ←/→ = step, , / . = lean, A = leave/return, [ / ] = closer/further.
+P = arms crossed in an X (pause), J = jump, C = squat, ←/→ = step, , / . = lean, A = leave/return, [ / ] = closer/further, R = right hand up, Z / X = left / right knee up (Shift = high).
 Keys everywhere: Esc pause/resume, D debug view, F full screen.
 
 ## Engine API (milestone 2)
@@ -301,3 +301,13 @@ Karate regression checks: `node tools/test-karate-boards.mjs` covers delayed con
 - **Bonk:** a ball knocks you the way it was going. A hard knock past the edge = splash, swim back (1.6 s). Little-kids mode: slower balls, longer warning, smaller knock, never falls off.
 - **Touch:** `engine/touch-stick.js` (`TouchStick`) — a floating stick appears wherever a finger presses, with a round pause button bottom left. Shared module for any later dodge game (e.g. Sprinkler Dodge).
 - Stars from bonks + 2 × splashes (≤2 / ≤6 for three / two stars; little kids ≤4 / ≤9).
+
+## Robot Walker
+
+`games/robot-walker/` — `robot-walker.js` (game), `sense.js` (march detection), `draw.js` (art). A side-scrolling town; Bolt walks one step per cross-crawl.
+- **Pairs:** 0 = orange = right arm + left knee, 1 = blue = left arm + right knee (`ARM` / `KNEE` in `sense.js`). Limb heights are in body units: wrist above its shoulder, knee above the other knee (or thigh near level). A pair counts when its arm and knee both came up within 0.6 s (little kids 1.2 s); it re-arms when both are down. Events: `step`, `again` (same pair twice: hop and wait), `wobble` (same-side arm + knee), `apart`, `half` (only an arm or a knee), `low` (an obstacle needs a higher knee / arm).
+- **Course:** 4 warm-up steps (counted aloud), then houses every 11 steps (little kids 8), charging station 4 steps after the last. Normal mode: puddles / boxes need the knee near hip height, low branches need the wrist well above the shoulder; the third street has a drum at 0.85 s per beat (steps within 0.2 s score). Little kids: 3 houses, one puddle nothing is needed for, always 3 stars.
+- **No-fail:** corrections are spoken at most every 3.5 s; Bolt demonstrates the next pair after 6 s idle (10 s normal). Legs out of view for 1.5 s → arms-only (one arm up at a time).
+- **Score:** steps + 2 × on-beat steps + time bonus (1.8 s per step par). Stars by seconds per step (≤1.4 / ≤2.4).
+- **Input:** keys 1 / 2 / Space, touch halves (left = blue). Simulator: R right hand up, Z / X left / right knee (Shift = high).
+- Detection checks: `node tools/test-robot-walker.mjs`.

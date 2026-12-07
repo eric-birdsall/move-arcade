@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd0ff"/><stop offset="1" stop-color="#d9f3ff"/></linearGradient></defs>
+  <rect width="640" height="360" fill="url(#s)"/>
+  <circle cx="560" cy="60" r="34" fill="#ffe066"/>
+  <path d="M0 230Q160 190 320 225T640 215V290H0Z" fill="#9fdc8a"/>
+  <rect x="400" y="140" width="170" height="125" rx="8" fill="#ffd36b"/>
+  <path d="M385 145L485 75L585 145Z" fill="#d08a2a"/>
+  <rect x="460" y="190" width="48" height="75" rx="5" fill="#d08a2a"/>
+  <rect x="418" y="160" width="34" height="30" rx="4" fill="#bfe6ff"/><rect x="518" y="160" width="34" height="30" rx="4" fill="#bfe6ff"/>
+  <rect y="262" width="640" height="56" fill="#d9d2c4"/><rect y="314" width="640" height="46" fill="#5b6170"/>
+  <ellipse cx="210" cy="292" rx="70" ry="10" fill="#000" opacity=".15"/>
+  <g stroke-linecap="round">
+    <path d="M190 230V250" stroke="#7d93a8" stroke-width="16"/><path d="M190 250V285" stroke="#9fb8cc" stroke-width="15"/>
+    <path d="M230 230L234 204" stroke="#7d93a8" stroke-width="16"/><path d="M234 204V236" stroke="#9fb8cc" stroke-width="15"/>
+    <circle cx="190" cy="250" r="10" fill="#ff8a1f" stroke="none"/><circle cx="234" cy="204" r="10" fill="#2f8cff"/>
+    <rect x="168" y="282" width="44" height="14" rx="6" fill="#5b6b7d"/><rect x="214" y="234" width="44" height="14" rx="6" fill="#5b6b7d"/>
+    <rect x="152" y="135" width="116" height="100" rx="18" fill="#b9cfe0" stroke="#5b6b7d" stroke-width="6"/>
+    <rect x="186" y="155" width="50" height="42" rx="8" fill="#2a3442"/><rect x="195" y="163" width="32" height="27" rx="3" fill="#c98b4f"/>
+    <path d="M150 145L120 175L105 210" stroke="#7d93a8" stroke-width="15" fill="none"/>
+    <path d="M270 145L300 110L300 70" stroke="#7d93a8" stroke-width="15" fill="none"/>
+    <circle cx="150" cy="145" r="12" fill="#2f8cff"/><circle cx="270" cy="145" r="12" fill="#ff8a1f"/>
+    <path d="M292 58a12 12 0 1 1 16 0" stroke="#ff8a1f" stroke-width="7" fill="none"/>
+    <path d="M97 214a12 12 0 1 0 16 0" stroke="#2f8cff" stroke-width="7" fill="none"/>
+    <rect x="164" y="62" width="92" height="66" rx="18" fill="#b9cfe0" stroke="#5b6b7d" stroke-width="6"/>
+    <rect x="174" y="72" width="72" height="46" rx="12" fill="#20313f"/>
+    <path d="M186 96a8 8 0 0 1 14 0M220 96a8 8 0 0 1 14 0M198 106q12 8 24 0" stroke="#7dffb0" stroke-width="5" fill="none"/>
+    <path d="M210 62V40" stroke="#5b6b7d" stroke-width="5"/><circle cx="210" cy="36" r="9" fill="#ff8a1f"/>
+  </g>
+  <g font-family="ui-rounded,system-ui,sans-serif" font-weight="900" text-anchor="middle" fill="#fff" stroke="#20313f" stroke-width="7" paint-order="stroke">
+    <text x="320" y="350" font-size="34">ROBOT WALKER</text>
+  </g>
+</svg>

@@ -3,6 +3,16 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-06T18:10:14-07:00',
+    title: 'New game: Robot Walker',
+    items: [
+      'March to walk Bolt the robot through town: lift one arm and the other knee together, then switch sides.',
+      'Orange side is your right arm and left knee, blue side is your left arm and right knee. Bolt copies you in the same colours.',
+      'Deliver a package to every house, then walk Bolt to the charging station.',
+      'Big kids also step over puddles and boxes, push away low branches, and stomp along with a marching band.',
+    ],
+  },
+  {
     time: '2026-12-06T17:08:00-07:00',
     title: 'New game: Beach Ball Dodge — Pool Party',
     items: [
