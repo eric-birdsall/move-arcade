@@ -239,7 +239,7 @@ export const freezeDance = {
         compact: true,
         title: 'Wonderful dancing!',
         stars: this.stars,
-        say: `You made ${n} ice statues and got ${this.stars} stars! Wonderful dancing!`,
+        say: `You made ${n} ice statues! You got ${this.stars} stars! Wonderful dancing!`,
         again: { label: 'Dance again', onClick: () => this.reset() },
       });
     }

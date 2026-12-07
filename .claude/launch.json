@@ -27,6 +27,24 @@
         "8125"
       ],
       "port": 8125
+    },
+    {
+      "name": "move-arcade-voice",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "tools/serve.py",
+        "8126"
+      ],
+      "port": 8126
+    },
+    {
+      "name": "move-arcade-beach",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "tools/serve.py",
+        "8127"
+      ],
+      "port": 8127
     }
   ]
 }

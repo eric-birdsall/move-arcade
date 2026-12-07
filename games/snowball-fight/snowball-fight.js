@@ -27,7 +27,7 @@ export const snowballFight = {
     saveResult('snowball-fight',{score:this.score,stars:this.score>=12?3:this.score>=6?2:1,duration:this.time},this.kid);
     this.engine.finish({title:'Snow much fun!',line:`${this.score} hits · ${this.blocks} blocked · Best: ${topScores('snowball-fight',this.kid)[0]?.score || 0}`,
       stars:this.score>=12?3:this.score>=6?2:1,
-      say:`Great snowball fight! You landed ${this.score} hits and blocked ${this.blocks} snowballs.`,again:{onClick:()=>this.reset()}});
+      say:`Great snowball fight! You landed ${this.score} hits! You blocked ${this.blocks} snowballs!`,again:{onClick:()=>this.reset()}});
   },
   update(dt,input){
     if(this.phase==='results')return;

@@ -13,7 +13,7 @@ import { PlaySpace } from './view.js';
 import { Signals } from './signals.js';
 import { HoverSelect } from './hover.js';
 import { MenuMusic } from './music.js';
-import { say, setVoiceEnabled } from './voice.js';
+import { say, setVoiceEnabled, initVoice, setVoiceName, setVoiceGame } from './voice.js';
 import { settings, setSetting, onSettingChange } from './settings.js';
 import { CONNECTIONS, LM } from './skeleton.js';
 import { buildUI } from './ui.js';
@@ -52,7 +52,8 @@ function ensureStyles() {
 }
 
 export class Engine {
-  constructor({ root = document.body, title = 'Move Arcade', game = null, games = null, changelog = null, music = null } = {}) {
+  // voice: for a single-game page, the game's folder name, so its voice clips load (voice/<name>-*.mp3).
+  constructor({ root = document.body, title = 'Move Arcade', game = null, games = null, changelog = null, music = null, voice = null } = {}) {
     ensureStyles();
     this.root = root;
     this.game = game;
@@ -100,6 +101,8 @@ export class Engine {
     this.stats = { tick: 0, samples: 0, frames: 0, camFrames: 0, lastSerial: 0, trackFps: 0, camFps: 0, inferMs: 0, slowFor: 0, darkFor: 0, warnedDark: false };
 
     setVoiceEnabled(settings.voice);
+    initVoice();
+    if (game && voice) setVoiceGame(voice);
     this._resize();
     addEventListener('resize', () => this._resize());
     addEventListener('keydown', (e) => this._key(e));
@@ -170,7 +173,9 @@ export class Engine {
     if (this.state === 'boot') { this._autoGame = id; return this._begin(); }
     this._loadingGame = true;
     try {
+      const voiceReady = setVoiceGame(id); // the game's voice clips, loaded alongside its code
       const game = await entry.load();
+      await Promise.race([voiceReady, new Promise((r) => setTimeout(r, 1500))]);
       this._clearGame();
       this.game = game;
       this.grip.reset();
@@ -199,6 +204,7 @@ export class Engine {
     if (!this.hasMenu || this.state === 'boot') return;
     if (this.started && (this.state === 'running' || this.state === 'grace')) this.game?.onPause?.();
     this._clearGame();
+    setVoiceGame(null);
     this.ui.showPause(false);
     this.ui.count(0);
     this._go(this.cal ? 'menu' : 'calibrating');
@@ -887,6 +893,7 @@ export class Engine {
 
   async _settingChanged(key, value) {
     if (key === 'voice') setVoiceEnabled(value);
+    if (key === 'voiceName') setVoiceName(value);
     this.ui.syncSettings();
     if (key === 'model' && !this.sim && this.tracker.ready) {
       await this.tracker.load(value, NUM_POSES);

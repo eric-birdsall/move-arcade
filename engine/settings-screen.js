@@ -3,11 +3,12 @@
 // (The small gear panel in the corner has the same settings for mouse users, plus Debug.)
 
 import { settings, setSetting } from './settings.js';
-import { say } from './voice.js';
+import { say, setVoiceName } from './voice.js';
 
 const CHOICES = [
   { key: 'kidMode', label: 'Little kids', values: [false, true], names: ['Off', 'On'] },
   { key: 'voice', label: 'Talking', values: [true, false], names: ['On', 'Off'] },
+  { key: 'voiceName', label: 'Voice', values: ['f', 'm'], names: ['Female', 'Male'] },
   { key: 'music', label: 'Menu music', values: [true, false], names: ['On', 'Off'] },
   { key: 'distance', label: 'Distance', values: ['near', 'mid', 'far'], names: ['Close', 'Middle', 'Far'] },
   { key: 'feed', label: 'Camera picture', values: ['silhouette', 'dim', 'full', 'off'], names: ['Silhouette', 'Dimmed', 'Bright', 'Hidden'] },
@@ -75,7 +76,10 @@ export function buildSettingsScreen({ cameraSelect }) {
       const i = c.values.indexOf(settings[c.key]);
       setSetting(c.key, c.values[(i + 1) % c.values.length]);
       sync();
-      say(`${c.label}: ${nameOf(c)}`, { force: true });
+      const line = `${c.label}: ${nameOf(c)}`;
+      // A new voice: wait for its clips, so the line is heard in that voice.
+      if (c.key === 'voiceName') setVoiceName(settings.voiceName).then(() => say(line, { force: true }));
+      else say(line, { force: true });
     });
   }
   el.querySelector('[data-camera-cycle]').addEventListener('click', () => {

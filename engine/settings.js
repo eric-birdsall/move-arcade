@@ -9,6 +9,7 @@ export const DEFAULTS = {
   feed: 'silhouette', // silhouette | dim | full | off
   model: 'full', // full | lite
   voice: true,
+  voiceName: 'f', // f (af_heart) | m (am_puck): who speaks the prompts
   music: true, // main-menu background music
   debug: false,
   fistSelect: true, // hand tracker: open hand vs fist (fist picks buttons, paints, grabs, smashes)

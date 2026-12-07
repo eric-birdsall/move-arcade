@@ -44,6 +44,26 @@ move-arcade/
   tools/                make_voice.py, dev server script
 ```
 
+### Voice
+
+Games keep calling `say(text)`; nothing in a game knows about clips. `engine/voice.js` cuts each line
+into sentences (`engine/voice-key.js`), plays a pre-generated Kokoro clip for each one, and uses the
+browser voice only for a sentence that has no clip. Clips come in MP3 sprites in `voice/`:
+`common-<f|m>` (menu, engine, number words, settings) loads at startup, and `<game-id>-<f|m>` loads
+when that game opens (and is dropped when it closes, to save memory).
+
+After adding or changing spoken lines, rebuild the clips (only new sentences are spoken again; the
+rest come from `tools/.voice-cache/`):
+
+    node tools/voice-lines.mjs --check        # lists sentences that have no clip yet
+    KOKORO=<folder with venv/, kokoro.onnx, voices.bin> tools/make_voice.sh
+
+`tools/voice-lines.mjs` finds lines by reading the string and template literals in `engine/` and
+`games/`. A template slot it doesn't know (`${this.coins}`) stops it with an error: add the slot's
+values to `EXPAND` (numbers, names), or mark it `SKIP` when it holds whole sentences collected
+elsewhere. Keep one changing number per sentence ("You landed six hits! You blocked two snowballs!"),
+or every pair of numbers needs its own clip.
+
 ## Milestone 1 findings (dev laptop)
 
 - Webcam delivers 30 fps max → tracking runs at 30 fps (one inference per real camera frame, via `requestVideoFrameCallback`).
@@ -93,8 +113,8 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 1. **Tracking sandbox** — camera, pose, mirrored feed, skeleton debug, FPS readout.
 2. **Engine core** — calibration/auto-fit, Near/Far, player lock, grace + pause, hover-select + mouse fallback, body signals + debug panel.
 3. **Fruit Swipe (normal)** — spawning/physics, swipe slicing, combos, bombs, 60 s round, high scores.
-4. **Kid mode + polish** — skipped for now (Dec 2026): silly items, kid celebrations, SFX, Kokoro voice.
-5. **Hub + settings** — game picker, hand-friendly settings, Last Updated + change log ✓; still to do: per-game high-score view, "how to add a game" doc (voice choice waits on milestone 4).
+4. **Kid mode + polish** — skipped for now (Dec 2026): silly items, kid celebrations, SFX. Kokoro voice ✓ (see Voice below).
+5. **Hub + settings** — game picker, hand-friendly settings, Last Updated + change log ✓; still to do: per-game high-score view, "how to add a game" doc. Voice choice (Female / Male) ✓.
 6. **Later** — profiles, 2-player. Hosting ✓ (GitHub Pages).
 
 ## Fist to select
