@@ -112,7 +112,7 @@ The tag after each idea is the criterion it should raise.
 
 #### 12. Mole Stomp (3.65)
 - **Ease:** a smaller-steps option, so moles only pop up in the middle three holes.
-- **Learn:** give the moles numbers or colours and call one out ("Stomp the blue mole!").
+- ~~**Learn:** give the moles numbers or colours and call one out ("Stomp the blue mole!").~~ **Done** (Dec 7, 2026), using the shared call-out helper `engine/callout.js`.
 - **Fun:** a golden mole now and then, plus silly hats.
 
 #### 13. Hose Heroes (3.60)

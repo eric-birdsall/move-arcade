@@ -52,10 +52,15 @@ const EXPAND = {
   'b.pose.name': ['Jumping statue', 'Flamingo statue', 'Little frog statue', 'Reach for the sky statue', 'Airplane statue', 'Superhero statue', 'Ice statue'],
   'this.streak': nums(3, 20),
   'c.n': nums(2, 12),
+  // engine/callout.js colours, and the way to go
+  't.colour.name': ['red', 'blue', 'yellow', 'green', 'purple', 'orange'],
+  'mole.colour.name': ['red', 'blue', 'yellow', 'green', 'purple', 'orange'],
+  dir: ['left', 'right'],
+  'word(t.num)': nums(1, 10), 'word(mole.num)': nums(1, 10),
   // whole sentences collected from their own literals
   'this.a.praise': SKIP, 'pick(PRAISE)': SKIP, got: SKIP, 'this.q.steps[this.q.step].line': SKIP,
   'this.a.say': SKIP, 'f.thanks': SKIP, line: SKIP, lefts: SKIP, 'st.line.replace(/^Now /, \'\')': SKIP,
-  'this.message': SKIP, lead: SKIP,
+  'this.message': SKIP, lead: SKIP, 'this._call(t)': SKIP,
   // sentences written out in SENTENCES, or not speech (error text, labels built for the screen)
   'Cap(rel)': DROP, 'word(b)': DROP, 'word(sum)': DROP, 'this.saves': DROP, 'st.hint': DROP, 'WHERE[this._target()]': DROP,
   'err.message': DROP, 'err && err.message ? err.message : err': DROP, 'i + 1': DROP, gameId: DROP,

@@ -3,6 +3,16 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-07T11:00:00-07:00',
+    title: 'Mole Stomp: find the mole I call',
+    items: [
+      'Now several moles pop up at once, each with a coloured hard hat and a number sign.',
+      'The voice says which one to stomp: "Stomp number four!" or "Stomp the red mole!"',
+      'Stomp a different mole and it giggles and hides while the voice tells you which one to find. Stuck? The right hole glows and the voice says which way to go.',
+      'Little kids get two moles, numbers one to five and four colours.',
+    ],
+  },
+  {
     time: '2026-12-07T09:30:00-07:00',
     title: 'Jungle Run: run in place to run',
     items: [

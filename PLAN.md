@@ -92,6 +92,7 @@ A game is a plain object: `{ title, start(engine), update(dt, input), render(ctx
 `input = { t, dt, W, H, hands: {left, right}, signals, player, view, kidMode, events, state }`.
 - Hands: screen px `x,y`, last frame `px,py` (swept segment — use `segmentHitsCircle`), `vx,vy`, `speed` (screen heights/s), `visible`, `trail`.
 - Signals: `lean` (−1..1), `height` (+jump/−squat in body units), `jumping`, `squatting`, `events` ('jump','land','squat','stand'), `poses` / `bestPose`, `armsCrossed` (seconds of forearms crossed in an X; reserved for pause).
+- Call-outs (`engine/callout.js`): `new CallOut({ kid })`, `deal(n)` gives n targets with distinct numbers (1–10, kids 1–5) and colours (`COLOURS`, kids the first four) and picks one to call by number or colour (never the same label twice in a row); `wrong()` says when to speak a redirect (at most every 3 s), `update(dt)` when to nudge (first at 5 s stuck, kids 4 s, then every 8 s), `glow` once stuck, `found()` on a right hit, `CallOut.dir(targetX, playerX)` = 'left' | 'right'. The game writes the lines itself so `tools/voice-lines.mjs` puts them in the game's sprite. Used by Mole Stomp. Checks: `node tools/test-callout.mjs`.
 - Game buttons go in `engine.ui.gameLayer` as `.ma-btn[data-hover]` — hidden automatically when not playing.
 - The camera feed is cropped to the play box, so hand glows sit on the real hands at any distance. The box is fixed at calibration (no live follow/zoom), so the background never moves during play; re-check the spot to re-frame.
 
@@ -305,6 +306,14 @@ Karate regression checks: `node tools/test-karate-boards.mjs` covers delayed con
 - **Bonk:** a ball knocks you the way it was going. A hard knock past the edge = splash, swim back (1.6 s). Little-kids mode: slower balls, longer warning, smaller knock, never falls off.
 - **Touch:** `engine/touch-stick.js` (`TouchStick`) — a floating stick appears wherever a finger presses, with a round pause button bottom left. Shared module for any later dodge game (e.g. Sprinkler Dodge).
 - Stars from bonks + 2 × splashes (≤2 / ≤6 for three / two stars; little kids ≤4 / ≤9).
+
+## Mole Stomp
+
+`games/mole-stomp/mole-stomp.js`. Five holes in a row; the player's hip position picks the hole and a 'jump' then 'land' event stomps.
+- **Rounds:** three moles (kids two) rise in different holes, each with a coloured hard hat and a number sign, from `CallOut.deal`. The voice calls one by number or colour; the call is also the on-screen prompt (tap to hear it again).
+- **Stomp:** only moles fully up at takeoff count, and you must land within 0.075 of the hole (kids 0.095). The right one squashes and scores, the rest duck, and a new round comes 1.4 s later. A wrong one giggles and ducks (fewer to choose from) and the voice says "That's number two. Find number four!" or the colour version. Landing on an empty hole just shows "Line up over a mole, then jump!".
+- **Help:** stuck 5 s (kids 4 s), a pulsing ring and bouncing arrow mark the right hole and the voice repeats the call with "It's to your left / right!", again every 8 s. Big kids: a round nobody finds goes down after 9 s and new moles come up. Kids: it waits.
+- One-minute round (kids: no clock, ends at ten). Score on the grass at the bottom, clear of the prompt.
 
 ## Robot Walker
 
