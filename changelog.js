@@ -3,6 +3,14 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-07T12:15:00-07:00',
+    title: 'Mole Stomp: see your whole body, and only real jumps stomp',
+    items: [
+      'Mole Stomp now shows an outline of your whole body over the holes, not just your boots.',
+      'Stepping across to a mole no longer stomps it by mistake. Jump with both feet off the ground to stomp.',
+    ],
+  },
+  {
     time: '2026-12-07T11:00:00-07:00',
     title: 'Mole Stomp: find the mole I call',
     items: [

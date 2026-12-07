@@ -6,6 +6,7 @@
 import { say } from '../../engine/voice.js';
 import { numberWord as word } from '../../engine/voice-key.js';
 import { CallOut } from '../../engine/callout.js';
+import { readFeet, StompJump } from './sense.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const laneX = (i) => 0.18 + i * 0.16;
@@ -24,6 +25,7 @@ export const moleStomp = {
   stop() { this.engine?.ui.prompt(null); },
   onPause() {
     this.airborne = false;
+    this.jumpSense?.reset();
     this.jumpMoles = [];
   },
   reset() {
@@ -32,6 +34,7 @@ export const moleStomp = {
     this.score = 0; this.time = 0; this.left = 60; this.done = false;
     this.x = 0.5; this.height = 0; this.airborne = false; this.jumpMoles = [];
     this.moles = []; this.roundT = 0;
+    this.jumpSense = new StompJump();
     this.next = 3.5; this.flash = 0;
     this.engine.finish(null);
     this._prompt('Moles with numbers and colours! Step over the mole I call, then jump on it!');
@@ -62,14 +65,17 @@ export const moleStomp = {
     }
     const tol = this.kid ? 0.095 : 0.075;
     const up = (mole) => !mole.duck && mole.age >= 0.35;
-    const events = input.events || [];
-    if (events.includes('jump') && !this.airborne) {
+    this.height = Math.max(0, input.signals?.height || 0);
+    this.player = input.player?.present ? input.player : null;
+    const jump = this.jumpSense.update(readFeet(input), input.signals?.height || 0, input.events || [], this.time, dt, { kid: this.kid });
+    if (jump?.type === 'takeoff') {
       this.airborne = true;
       // Only moles already above ground at takeoff can be stomped.
       this.jumpMoles = this.moles.filter(up);
     }
-    this.height = Math.max(0, input.signals?.height || 0);
-    if (events.includes('land') && this.airborne) {
+    // A stomp needs both feet off the floor: stepping across to a hole never counts.
+    if (jump?.type === 'land' && !jump.real) { this.airborne = false; this.jumpMoles = []; }
+    if (jump?.type === 'land' && jump.real) {
       this.airborne = false;
       const mole = this.jumpMoles.find((q) => !q.duck && Math.abs(this.x - laneX(q.lane)) < tol);
       const t = this.co.target;
@@ -157,6 +163,57 @@ export const moleStomp = {
     c.fillText(String(q.num), 53, -66);
     c.restore();
   },
+  // The player's whole body, copied from the tracked pose: drawn opaque on a small canvas of its own,
+  // then laid over the scene see-through, so the mole under your feet still shows. Feet stand on the
+  // hole row (y 520); a jump lifts the figure. Sized by shoulder width so it fits the scene at any
+  // distance from the camera.
+  _drawPlayer(c, W, H) {
+    const p = this.player, lm = p?.lm, s = p?.metrics?.scale;
+    const px = this.x * 1000, lift = Math.min(140, this.height * 150);
+    ellipse(c, px, 530, 46 * (1 - lift / 300), 9, 'rgba(30,50,40,.2)');
+    if (!lm || !(s > 0)) return;
+    const U = 46 * 2; // canvas px per shoulder width (the figure canvas is at twice scene units)
+    const FW = 560, FH = 780, OX = FW / 2, OY = FH - 50;
+    const cv = (this._fig ||= document.createElement('canvas'));
+    if (cv.width !== FW) { cv.width = FW; cv.height = FH; }
+    const f = cv.getContext('2d');
+    f.clearRect(0, 0, FW, FH);
+    const seen = (i) => lm[i] && lm[i].v >= 0.5;
+    const hip = seen(23) && seen(24) ? (lm[23].x + lm[24].x) / 2 : (lm[11].x + lm[12].x) / 2;
+    const feetY = seen(27) && seen(28) ? Math.max(lm[27].y, lm[28].y)
+      : seen(23) && seen(24) ? Math.max(lm[23].y, lm[24].y) + 2.3 * s : (lm[11].y + lm[12].y) / 2 + 3.6 * s;
+    const pt = (i) => ({ x: OX + ((lm[i].x - hip) / s) * U, y: OY + ((lm[i].y - feetY) / s) * U });
+    const bones = [[11, 12], [11, 23], [12, 24], [23, 24], [11, 24], [12, 23], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28]];
+    const path = new Path2D();
+    for (const [a, b] of bones) {
+      if (!seen(a) || !seen(b)) continue;
+      const A = pt(a), B = pt(b);
+      path.moveTo(A.x, A.y); path.lineTo(B.x, B.y);
+    }
+    const head = seen(0) ? pt(0) : seen(11) && seen(12) ? { x: (pt(11).x + pt(12).x) / 2, y: (pt(11).y + pt(12).y) / 2 - 0.55 * U } : null;
+    const limb = 0.34 * U;
+    f.lineCap = 'round'; f.lineJoin = 'round';
+    // Dark outline first, then the light body on top of it.
+    for (const [col, grow] of [['#2c2a4a', 14], ['#fff4d2', 0]]) {
+      f.strokeStyle = col; f.fillStyle = col;
+      f.lineWidth = limb + grow; f.stroke(path);
+      if (head) { f.beginPath(); f.ellipse(head.x, head.y, 0.36 * U + grow / 2, 0.44 * U + grow / 2, 0, 0, Math.PI * 2); f.fill(); }
+    }
+    // Purple boots on the feet.
+    for (const i of [27, 28]) {
+      if (!seen(i)) continue;
+      const A = pt(i);
+      f.fillStyle = '#2c2a4a'; f.beginPath(); f.roundRect(A.x - 34, A.y - 10, 68, 44, 16); f.fill();
+      f.fillStyle = '#6756ae'; f.beginPath(); f.roundRect(A.x - 28, A.y - 4, 56, 32, 12); f.fill();
+    }
+    // Lay it into the scene: equal x and y scale (the scene's own transform stretches x to fit).
+    c.save();
+    c.translate(px, 520 - lift);
+    c.scale((H / 650) / (W / 1000), 1);
+    c.globalAlpha = 0.78;
+    c.drawImage(cv, -OX / 2, -OY / 2, FW / 2, FH / 2);
+    c.restore();
+  },
   render(c, { W, H, kidMode }) {
     c.save(); c.scale(W / 1000, H / 650);
     const sky = c.createLinearGradient(0, 0, 0, 650);
@@ -187,16 +244,11 @@ export const moleStomp = {
         c.fillText('+1', x, 330 - (0.8 - this.flash) * 55);
       }
     }
-    // The player's boots track sideways motion; body height lifts them on a real jump.
-    const px = this.x * 1000, py = 490 - Math.min(155, this.height * 190);
-    ellipse(c, px, 535, 42, 9, 'rgba(30,50,40,.2)');
-    for (const dx of [-19, 19]) {
-      c.fillStyle = '#fff2b3'; c.fillRect(px + dx - 10, py - 40, 20, 28);
-      c.fillStyle = '#6756ae'; c.beginPath(); c.roundRect(px + dx - 15, py - 19, 32, 23, 8); c.fill();
-    }
+    // The player: a full-body outline standing on the hole row at their hip position, lifted on a jump.
+    this._drawPlayer(c, W, H);
     // Score on the grass, clear of the spoken prompt at the top.
     c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = '800 30px system-ui';
-    const score = `${this.score} ${kidMode ? '/ 10 moles' : 'moles  •  ' + Math.ceil(this.left) + 's'}`;
+    const score = `${this.score} ${kidMode ? '/ 10 moles' : (this.score === 1 ? 'mole' : 'moles') + '  •  ' + Math.ceil(this.left) + 's'}`;
     c.lineWidth = 6; c.strokeStyle = '#2f5d2b'; c.strokeText(score, 500, 618);
     c.fillStyle = '#fff'; c.fillText(score, 500, 618);
     c.restore();
