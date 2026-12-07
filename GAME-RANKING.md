@@ -124,7 +124,7 @@ The tag after each idea is the criterion it should raise.
 - **Fun:** a passenger animal who comments on the flight, and a landing at a different place each time.
 
 #### 15. Jungle Run (3.50)
-- **Ex:** make running in place power the run (march faster, go faster), instead of the path moving by itself. This is the biggest exercise gain here.
+- ~~**Ex:** make running in place power the run (march faster, go faster), instead of the path moving by itself.~~ **Done** (Dec 7, 2026).
 - **Replay:** random paths, and race different animals (frog, monkey, tortoise) with different speeds.
 - **Learn:** count the obstacles jumped, or pick a path by a number or colour at forks.
 
@@ -209,4 +209,4 @@ The earlier movement-only ranking gave these games 3.00, 2.85 and 2.05. Those sc
 2. **Add a small-room mode** to the games that need floor space (Number Hop, Beach Ball Dodge, Mole Stomp, Big Step Adventure).
 3. **Add number and colour calls** to action games that teach nothing yet (Snowball Fight, Monster Goalkeeper, Mole Stomp, Penguin Ice Slide, Balloon Swords). Each one reuses the existing voice clip pipeline and the gentle redirect-on-wrong pattern from Hose Heroes and Number Hop.
 4. **Add squat and reach targets to the arm-only games** (Fruit Swipe, Hose Heroes, Balloon Swords, Toy Tidy-Up) to raise their exercise scores.
-5. **Make Jungle Run self-powered**, so running in place drives the run.
+5. ~~**Make Jungle Run self-powered**, so running in place drives the run.~~ **Done.**

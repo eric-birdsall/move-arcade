@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-07T09:30:00-07:00',
+    title: 'Jungle Run: run in place to run',
+    items: [
+      'You now run down the jungle path by running in place. The faster you step, the faster you go, and if you stop you slow down to a stop.',
+      'A big RUN! sign and the voice remind you to keep going when you stand still. The frog waits for you.',
+      'If the camera cannot see your legs, pump your arms to run instead.',
+    ],
+  },
+  {
     time: '2026-12-07T05:58:00-07:00',
     title: 'Simulator button',
     items: [

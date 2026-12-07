@@ -1,6 +1,8 @@
-// Jungle Run: a first-person hurdles race down a jungle path against a frog. You run by yourself;
-// jump with your whole body (signals 'jump' event) to jump the logs, bamboo hurdles, rocks, mud and
-// a sleepy crocodile coming toward you. Space / up arrow / a tap also jump. No-fail: bumping an
+// Jungle Run: a first-person hurdles race down a jungle path against a frog. Run in place to run
+// (sense.js: alternating knees, or pumping arms when the legs are out of view): the faster you
+// step, the faster you go, and you coast to a stop when you stop. Jump with your whole body
+// (signals 'jump' event) to jump the logs, bamboo hurdles, rocks, mud and a sleepy crocodile
+// coming toward you. Space / up arrow / a tap also jump. No-fail: bumping an
 // obstacle knocks it aside and slows you down; the frog only wins after several trips near the end.
 // Little-kids mode: slower, and the race pauses before every obstacle until you jump.
 // Normal mode: only the first three obstacles of race 1 wait for you. Each won race is a bit faster.
@@ -13,6 +15,7 @@
 import { say } from '../../engine/voice.js';
 import { rnd, pick, clamp, EYE, BACK, LANE, NEAR } from './world.js';
 import { drawing } from './draw.js';
+import { readRun, RunSense } from './sense.js';
 
 const LEVEL_KEY = 'moveArcade.jungleRun.level';
 const G = 2400, JV = 1000; // virtual px/s², jump speed → about 0.83 s in the air, 208 px high
@@ -147,7 +150,11 @@ export const jungleRun = {
     }
     R.L = x + 400;
     this.R = R;
-    this.P = { x: 0, y: 0, vy: 0, ground: true, pace: 1, stumble: 0, phase: 0, buf: 0, squash: 0, mud: 0 };
+    this.P = { x: 0, y: 0, vy: 0, ground: true, pace: 1, stumble: 0, phase: 0, buf: 0, squash: 0, mud: 0, run: 0, airV: 0, landT: 9 };
+    this.runner = new RunSense();
+    this.stillT = 0;
+    this.runHint = false;
+    this.armsSaid = false;
     // The frog starts just ahead, in its own lane to the right, so you can see who you're racing.
     this.F = { x: 100, hop: 0 };
     this.parts = [];
@@ -165,8 +172,8 @@ export const jungleRun = {
     this.engine.finish(null);
     this.tapEl.classList.remove('ma-hidden');
     const lead = opening === 'next' ? 'Next race! A little faster! ' : opening === 'again' ? "Let's race again! " : "Let's race the frog! ";
-    this.engine.ui.prompt('Jump up high to jump over the logs!', { speak: false });
-    say(lead + 'Jump up high to jump over the logs!', { force: true });
+    this.engine.ui.prompt('Run in place to go! Jump to jump over the logs!', { speak: false });
+    say(lead + 'Run in place to go! Jump up high to jump over the logs!', { force: true });
   },
 
   _press() {
@@ -184,6 +191,11 @@ export const jungleRun = {
     const { R, P, F } = this;
     if (input.events?.includes('jump')) this._press();
     this._layout(input.W, input.H);
+    // Steps count from the start, so a runner already running in place sets off at GO.
+    if (this.phase === 'ready' || this.phase === 'run') {
+      P.landT += dt;
+      this.runner.update(readRun(input), this.time, dt, { kid: this.kid, hold: !P.ground || P.landT < 0.35 });
+    }
 
     if (this.phase === 'ready') {
       this.readyT += dt;
@@ -220,11 +232,14 @@ export const jungleRun = {
 
     let v = 0;
     if (this.phase === 'run') {
-      P.pace = Math.min(1, P.pace + sdt * 0.9);
-      v = R.speed * P.pace;
+      P.pace = Math.min(1, P.pace + sdt * 0.9); // recovery after a bump or mud
+      P.run += (this.runner.drive - P.run) * Math.min(1, dt * 3); // smooths out the single steps
+      // In the air you keep the speed you took off with, and a jump always carries you over.
+      v = P.ground ? R.speed * P.pace * P.run : P.airV;
+      this._runCues(dt);
     } else if (this.phase === 'finish') {
       R.fin += dt;
-      v = R.speed * Math.max(0, 1 - R.fin / 1.3);
+      v = Math.max(R.finV, R.speed * 0.5) * Math.max(0, 1 - R.fin / 1.3);
     }
     P.x += v * sdt;
     if (P.ground) P.phase += (v * sdt) / 34;
@@ -233,12 +248,13 @@ export const jungleRun = {
     if (P.mud > 0) P.mud -= sdt;
     if (P.buf > 0 && P.ground && P.stumble <= 0 && this.phase === 'run') {
       P.vy = JV; P.ground = false; P.buf = 0; sfx.jump(); this._dust(6);
+      P.airV = Math.max(R.speed * P.pace * P.run, R.speed * 0.85);
       // If the helper had stopped time, restart it now so the jump takes off (and doesn't land at once).
       if (this.timeScale < 0.3) this.timeScale = 0.3;
     }
     if (!P.ground) {
       P.vy -= G * sdt; P.y += P.vy * sdt;
-      if (P.y <= 0 && P.vy <= 0) { P.y = 0; P.vy = 0; P.ground = true; P.squash = 1; sfx.land(); this._dust(8); }
+      if (P.y <= 0 && P.vy <= 0) { P.y = 0; P.vy = 0; P.ground = true; P.squash = 1; P.landT = 0; sfx.land(); this._dust(8); }
     }
     P.squash = Math.max(0, P.squash - sdt * 5);
     if (this.phase === 'finish' && R.winner === 'you' && P.ground && R.fin > 1.3 && R.fin < 3) { P.vy = 620; P.ground = false; }
@@ -291,11 +307,29 @@ export const jungleRun = {
         if (!R.winner) R.winner = 'you';
         this.phase = 'finish';
         R.fin = 0;
+        R.finV = v;
         if (R.winner === 'you') { sfx.yay(); this._burstConfetti(); } else sfx.nice();
       }
     }
     if (this.phase === 'finish' && R.fin > 2.6) this._showResults();
     this._updateParts(sdt, dt);
+  },
+
+  // Spoken and on-screen nudges when the runner stops, or runs with arms only.
+  _runCues(dt) {
+    const r = this.runner;
+    if (r.mode === 'arms' && !this.armsSaid) {
+      this.armsSaid = true;
+      this._say('Pump your arms to run!', 0);
+    }
+    const resting = this.helpOn || !this.P.ground || this.P.stumble > 0;
+    this.stillT = this.P.run < 0.15 && !resting ? this.stillT + dt : 0;
+    const was = this.runHint;
+    this.runHint = this.stillT > 1.5;
+    if (this.runHint && (!was || this.stillT > 7)) {
+      if (this.stillT > 7) this.stillT = 1.6;
+      this._say(r.mode === 'arms' ? 'Pump your arms to run!' : 'Run in place to go!', 0);
+    }
   },
 
   _layout(W, H) {

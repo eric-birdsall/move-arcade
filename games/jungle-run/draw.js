@@ -68,6 +68,7 @@ export const drawing = {
     ctx.save();
     ctx.scale(this.SC, this.SC);
     this._drawHelp();
+    this._drawRunHint();
     for (const c of this.confetti) {
       ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot);
       if (c.leaf) this._leaf(-c.s, 0, c.s * 2, 0, '#5cbf4a'); else { ctx.fillStyle = c.col; ctx.fillRect(-c.s / 2, -c.s / 4, c.s, c.s / 2); }
@@ -555,6 +556,26 @@ export const drawing = {
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.lineWidth = 10; c.strokeText('JUMP!', x, y - 4);
     c.fillText('JUMP!', x, y - 4);
+    c.restore();
+  },
+
+  // Stopped running: a bouncing "RUN!" over two feet stepping in turn.
+  _drawRunHint() {
+    if (!this.runHint || this.helpOn) return;
+    const c = this.ctx;
+    const x = this.VW / 2, y = this.VH * 0.26 - Math.abs(Math.sin(this.time * 5)) * 12;
+    const up = Math.sin(this.time * 9) > 0 ? 0 : 1;
+    c.save();
+    c.fillStyle = '#ffe066'; c.strokeStyle = '#2e6b1f'; c.lineWidth = 6; c.lineJoin = 'round';
+    for (const [i, dx] of [[0, -130], [1, 130]]) {
+      const fy = y + (i === up ? -18 : 8);
+      c.beginPath(); c.ellipse(x + dx, fy, 17, 26, 0, 0, Math.PI * 2); c.stroke(); c.fill();
+      for (let t = 0; t < 4; t++) { c.beginPath(); c.arc(x + dx - 12 + t * 8, fy - 34 + Math.abs(t - 1.5) * 3, 5, 0, Math.PI * 2); c.stroke(); c.fill(); }
+    }
+    c.font = '800 52px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineWidth = 10; c.strokeText('RUN!', x, y - 4);
+    c.fillText('RUN!', x, y - 4);
     c.restore();
   },
 
