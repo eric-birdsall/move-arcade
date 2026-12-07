@@ -4,6 +4,8 @@
 // Move forward / Move back card); left and right come from where your hips are. Later questions
 // count on ("Hop to three. Now one more than three!") and, for big kids, add two numbers.
 // No-fail: a wrong pad just says its number, and a hint lights the right pad and says which way.
+// At Close (laptop) or Middle distance there's no room to hop, so you touch the pads with a hand
+// instead ("Touch number four!") and the frog hops there for you.
 
 import { say } from '../../engine/voice.js';
 import { settings } from '../../engine/settings.js';
@@ -118,6 +120,8 @@ const sfx = {
 // ---------- game ----------
 const SLOTS = ['front', 'back', 'left', 'right'];
 const WHERE = { front: 'in front of you', back: 'behind you', left: 'to your left', right: 'to your right' };
+const WHERE_T = { front: 'up high', back: 'down low', left: 'on your left', right: 'on your right' }; // touch mode
+const TOUCH_HOLD = 0.15; // seconds a hand rests on a pad before it counts (touch mode)
 const ROUNDS = { kid: 8, normal: 10 };
 const HINT_S = 9; // no landing on the right pad this long: light it up and say where it is
 const PRAISE = ['Great hopping!', 'Ribbit! Yes!', 'You found it!', 'Super hop!', 'Well done!'];
@@ -125,9 +129,10 @@ const PRAISE = ['Great hopping!', 'Ribbit! Yes!', 'You found it!', 'Super hop!',
 export const numberHop = {
   title: 'Number Hop',
 
+  // Touch mode leaves the hand glows to the engine, so you can see where your hands are.
   get drawsHands() {
     const s = this.engine?.state;
-    return (s === 'running' || s === 'grace') && this.phase !== 'done';
+    return !this.touch && (s === 'running' || s === 'grace') && this.phase !== 'done';
   },
 
   start(engine) {
@@ -142,6 +147,10 @@ export const numberHop = {
 
   reset() {
     this.sense.reset();
+    this.touch = settings.distance !== 'far';
+    this.cover = {}; // touch mode: slot -> seconds a hand has been on it
+    this.spent = {}; // touch mode: slot already counted; the hand has to leave it first
+    this.frogAt = null; // touch mode: { slot, t } the frog hopping to a touched pad
     this.kid = settings.kidMode;
     this.rounds = this.kid ? ROUNDS.kid : ROUNDS.normal;
     this.solved = 0;
@@ -155,7 +164,7 @@ export const numberHop = {
     this.frog = { x: null, y: null, lift: 0 };
     this.engine.finish(null);
     this._phase('intro');
-    this.engine.ui.prompt('Stand still on the middle lily pad!');
+    this.engine.ui.prompt(this.touch ? 'Touch the lily pads with your hands!' : 'Stand still on the middle lily pad!');
   },
 
   _phase(name) {
@@ -172,7 +181,7 @@ export const numberHop = {
     if (level === 0 || (this.kid && level === 1)) {
       top = this.kid && level === 0 ? 5 : 10;
       const n = 1 + ((Math.random() * top) | 0);
-      steps = [{ n, line: `Hop to number ${word(n)}!`, hint: `${Cap(word(n))} is` }];
+      steps = [{ n, line: this.touch ? `Touch number ${word(n)}!` : `Hop to number ${word(n)}!`, hint: `${Cap(word(n))} is` }];
     } else if (level === 1 || this.kid) {
       // Counting on: land on a number, then find one more (or, for big kids, one less).
       top = this.kid ? 6 : 10;
@@ -181,14 +190,14 @@ export const numberHop = {
       const b = less ? a - 1 : a + 1;
       const rel = less ? 'one less than' : 'one more than';
       steps = [
-        { n: a, line: `Hop to ${word(a)}!`, hint: `${Cap(word(a))} is` },
-        { n: b, line: `Now hop to ${rel} ${word(a)}!`, hint: `${Cap(rel)} ${word(a)} is ${word(b)}! It's` },
+        { n: a, line: this.touch ? `Touch ${word(a)}!` : `Hop to ${word(a)}!`, hint: `${Cap(word(a))} is` },
+        { n: b, line: this.touch ? `Now touch ${rel} ${word(a)}!` : `Now hop to ${rel} ${word(a)}!`, hint: `${Cap(rel)} ${word(a)} is ${word(b)}! It's` },
       ];
     } else {
       top = 10;
       const sum = 3 + ((Math.random() * 7) | 0);
       const a = 1 + ((Math.random() * (sum - 1)) | 0), b = sum - a;
-      steps = [{ n: sum, line: `Hop to ${word(a)} plus ${word(b)}!`, hint: `${Cap(word(a))} plus ${word(b)} is ${word(sum)}! It's` }];
+      steps = [{ n: sum, line: this.touch ? `Touch ${word(a)} plus ${word(b)}!` : `Hop to ${word(a)} plus ${word(b)}!`, hint: `${Cap(word(a))} plus ${word(b)} is ${word(sum)}! It's` }];
     }
     // Lay out the pads: the answers on distinct pads, other numbers on the rest.
     const slots = shuffle(SLOTS.slice());
@@ -207,6 +216,8 @@ export const numberHop = {
     this._phase('ask');
     this.wrongs = 0;
     this.hinted = false;
+    // A hand already resting on a pad doesn't answer the new question.
+    for (const sl of SLOTS) this.spent[sl] = (this.cover[sl] || 0) > 0;
     this.engine.ui.prompt(this.q.steps[0].line);
   },
 
@@ -223,10 +234,13 @@ export const numberHop = {
 
   update(dt, input) {
     const { W, H, t } = input;
+    if ((settings.distance !== 'far') !== this.touch && this.phase !== 'done') { this.reset(); return; }
     this.phaseT += dt;
-    const landed = this.sense.update(dt, input.player);
+    const landed = this.touch ? this._touched(dt, input, W, H) : this.sense.update(dt, input.player);
 
-    if (this.phase === 'intro') {
+    if (this.phase === 'intro' && this.touch) {
+      if (this.phaseT > 2.5) { sfx.ribbit(); this._ask(); }
+    } else if (this.phase === 'intro') {
       // Wait until the player is seen for a moment, then call that spot the middle pad.
       this.seenT = this.sense.seen ? (this.seenT || 0) + dt : 0;
       if (this.seenT > 1.2 && this.sense.setHome()) {
@@ -238,6 +252,7 @@ export const numberHop = {
         const n = this.pads[landed];
         const st = this.q.steps[this.q.step];
         this._splash(landed, W, H);
+        if (this.touch) this.frogAt = { slot: landed, t };
         if (n === st.n) {
           this.flash[landed] = 1.2;
           this.flowers[landed] = t;
@@ -280,7 +295,7 @@ export const numberHop = {
             say: `${Cap(word(this.solved))} hops! You are a super frog!`,
             again: { label: 'Hop again', onClick: () => this.reset() },
           });
-        } else if (this.sense.zone === 'center') {
+        } else if (this.touch || this.sense.zone === 'center') {
           this._ask();
         } else {
           this._phase('home');
@@ -300,11 +315,16 @@ export const numberHop = {
       }
     }
 
-    // Frog follows the player's spot on the pond.
+    // Frog follows the player's spot on the pond (touch mode: hops to a touched pad and back).
     const L = this._layout(W, H);
     const sx = this.sense.home ? clamp(this.sense.nx / TYPICAL, -1.25, 1.25) : 0;
     const sz = this.sense.home ? clamp(this.sense.nz / TYPICAL, -1.25, 1.25) : 0;
-    const tx = L.cx + sx * L.dx, ty = L.cy - sz * L.dy;
+    let tx = L.cx + sx * L.dx, ty = L.cy - sz * L.dy;
+    if (this.touch) {
+      if (this.frogAt && t - this.frogAt.t > 1.3) this.frogAt = null;
+      const p = this.frogAt ? L.pad[this.frogAt.slot] : L.pad.center;
+      tx = p.x; ty = p.y;
+    }
     const f = this.frog;
     if (f.x == null) { f.x = tx; f.y = ty; }
     const k = Math.min(1, dt * 10);
@@ -328,7 +348,25 @@ export const numberHop = {
 
   _hintText() {
     const st = this.q.steps[this.q.step];
-    return `${st.hint} ${WHERE[this._target()]}!`;
+    const where = (this.touch ? WHERE_T : WHERE)[this._target()];
+    return `${st.hint} ${where}!`;
+  },
+
+  // Touch mode: the pad a hand has just come to rest on, or null. A pad counts once per touch.
+  _touched(dt, input, W, H) {
+    const L = this._layout(W, H), reach = L.r + H * 0.03;
+    let hit = null;
+    for (const sl of SLOTS) {
+      const p = L.pad[sl];
+      const on = ['left', 'right'].some((side) => {
+        const h = input.hands?.[side];
+        return h?.visible && Math.hypot(h.x - p.x, (h.y - p.y) / 0.8) < reach;
+      });
+      if (!on) { this.cover[sl] = 0; this.spent[sl] = false; continue; }
+      this.cover[sl] = (this.cover[sl] || 0) + dt;
+      if (!this.spent[sl] && this.cover[sl] >= TOUCH_HOLD && !hit) { this.spent[sl] = true; hit = sl; }
+    }
+    return hit;
   },
 
   _splash(slot, W, H) {
@@ -401,7 +439,7 @@ export const numberHop = {
 
     // Pads
     const target = this.phase === 'ask' ? this._target() : null;
-    const homeGlow = this.phase === 'home' || this.phase === 'intro';
+    const homeGlow = !this.touch && (this.phase === 'home' || this.phase === 'intro');
     drawPad(ctx, L.pad.center.x, L.pad.center.y, L.r * 1.05, { t, glow: homeGlow ? 0.5 + 0.5 * Math.sin(t * 5) : 0, home: true });
     for (const sl of SLOTS) {
       const p = L.pad[sl];
@@ -415,7 +453,7 @@ export const numberHop = {
     }
 
     // The player's frog
-    drawFrog(ctx, this.frog.x ?? L.cx, this.frog.y ?? L.cy, H * 0.07, this.frog.lift, t, !this.sense.seen);
+    drawFrog(ctx, this.frog.x ?? L.cx, this.frog.y ?? L.cy, H * 0.07, this.frog.lift, t, !this.touch && !this.sense.seen);
 
     // Progress: a column of flowers on the right.
     const fs = H * 0.03, gap = Math.min(H * 0.075, (H * 0.72) / this.rounds);

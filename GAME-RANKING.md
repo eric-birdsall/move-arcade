@@ -66,7 +66,7 @@ The tag after each idea is the criterion it should raise.
 - **Ease:** a little-kids mode with no timer that ends after a set number of hits.
 
 #### 3. Number Hop (4.00)
-- **Ease:** a small-space mode that puts the pads only to the left and right (no hopping forward or back), for small rooms.
+- ~~**Ease:** a small-space mode, for small rooms.~~ **Done:** at Close or Middle distance you touch the pads with a hand.
 - **Ex:** a "hop on one foot" or "jump with two feet" call on some questions.
 - **Replay:** more question types: "hop to the biggest number", "hop to the number that comes after…", counting dots on a pad.
 

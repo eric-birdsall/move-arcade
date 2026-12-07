@@ -1,6 +1,8 @@
 // Tower Builder: squat down to pick up a numbered block, stand up tall and reach high to drop it on
 // top of the tower. The voice counts every block and says how many more reach the next goal: a bird,
 // a cloud, a rainbow, then the moon. The view zooms out as the tower grows. No-fail, no timer.
+// At Close (laptop) or Middle distance the legs are out of view, so there's no squat: reach a hand
+// down to the cart of blocks to grab one, then reach up high.
 // Keyboard: S / Down = squat (grab), Space / Up = reach (place).
 
 import { say } from '../../engine/voice.js';
@@ -88,6 +90,7 @@ export const towerBuilder = {
   },
 
   reset() {
+    this.close = settings.distance !== 'far';
     this.goals = settings.kidMode ? GOALS.kid : GOALS.normal;
     this.goalIdx = 0;
     this.tower = []; // [{n, color, wob}]
@@ -109,16 +112,19 @@ export const towerBuilder = {
     const ui = this.engine.ui;
     if (name === 'ready') {
       this.block = { n, color: COLORS[(n - 1) % COLORS.length] };
-      ui.prompt(this.reps < 2 ? `Squat down and pick up block ${word(n)}!` : `Squat and grab block ${word(n)}!`);
+      if (this.close) ui.prompt(this.reps < 2 ? `Reach down and grab block ${word(n)}!` : `Grab block ${word(n)}!`);
+      else ui.prompt(this.reps < 2 ? `Squat down and pick up block ${word(n)}!` : `Squat and grab block ${word(n)}!`);
     } else if (name === 'carry') {
       sfx.grab();
-      ui.prompt(this.reps < 2 ? 'Now stand up tall and reach up high!' : 'Reach up high!');
+      if (this.close) ui.prompt(this.reps < 2 ? 'Now lift it up high!' : 'Reach up high!');
+      else ui.prompt(this.reps < 2 ? 'Now stand up tall and reach up high!' : 'Reach up high!');
     }
   },
 
   update(dt, input) {
     const { W, H } = input;
     this.W = W; this.H = H;
+    if ((settings.distance !== 'far') !== this.close && this.phase !== 'done') { this.reset(); return; }
     this._map(input);
     this.phaseT += dt;
     const body = this._body(input);
@@ -131,18 +137,20 @@ export const towerBuilder = {
         if (this.phaseT > 3.2) this._phase('ready');
         break;
       case 'ready':
-        if (body.squat || this.keys.squat) this._phase('carry');
+        if ((this.close ? body.atPile : body.squat) || this.keys.squat) this._phase('carry');
         else if (this.phaseT > HINT_S && !this.hinted) {
           this.hinted = true;
-          this.engine.ui.prompt('Bend your knees and squat down low, like sitting on a tiny chair!');
+          if (this.close) this.engine.ui.prompt('Reach your hand down to the cart of blocks!');
+          else this.engine.ui.prompt('Bend your knees and squat down low, like sitting on a tiny chair!');
         }
         break;
       case 'carry':
         // Must be standing again, with a hand up high.
-        if (!body.squat && (body.reach || this.keys.reach)) this._launch();
+        // Up close there's no squat to check.
+        if ((this.close || !body.squat) && (body.reach || this.keys.reach)) this._launch();
         else if (this.phaseT > HINT_S && !this.hinted) {
           this.hinted = true;
-          this.engine.ui.prompt(body.squat ? 'Stand up tall!' : 'Stretch your arms way up high, like a giraffe!');
+          this.engine.ui.prompt(body.squat && !this.close ? 'Stand up tall!' : 'Stretch your arms way up high, like a giraffe!');
         }
         break;
       case 'fly': {
@@ -180,16 +188,26 @@ export const towerBuilder = {
     this.confetti = this.confetti.filter((c) => c.life > 0);
   },
 
-  // Body pose: squatting, a hand up high, and where the hands are on screen.
+  // Body pose: squatting, a hand up high, a hand on the cart (close up), and where the hands are on screen.
   _body(input) {
     const p = input.player, sig = input.signals;
-    const out = { squat: !!sig?.squatting, reach: false, hands: null, present: !!p?.present };
+    const out = { squat: !!sig?.squatting, reach: false, atPile: false, hands: null, present: !!p?.present };
     if (!p?.present || !p.lm) return out;
     const lm = p.lm, scale = p.metrics?.scale || 100, nose = lm[LM.nose];
     const ws = [lm[LM.leftWrist], lm[LM.rightWrist]].filter((w) => w.v >= 0.5);
-    out.reach = ws.some((w) => w.y < nose.y - 0.15 * scale);
+    // Up close the top of the frame is just above the head, so a hand near the top counts too.
+    const top = (input.view?.vh || 720) * 0.12;
+    out.reach = ws.some((w) => w.y < nose.y - (this.close ? 0 : 0.15) * scale || (this.close && w.y < top));
     if (ws.length) {
       const sp = ws.map((w) => this._pt(w));
+      // The block on the cart, kept inside the camera frame's area so a hand can always reach it
+      // (on a tall screen the frame is a band across the middle).
+      const pile = this._pileTop(), r = this._blockRect(this.tower.length), f = this.fm;
+      const vw = input.view?.vw || 1280, vh = input.view?.vh || 720;
+      const gx = clamp(pile.x, f.ox + vw * f.s * 0.12, f.ox + vw * f.s * 0.88);
+      const gy = clamp(pile.y - r.h / 2, f.oy + vh * f.s * 0.1, f.oy + vh * f.s * 0.88);
+      const reach = Math.max(this.H * 0.14, vh * f.s * 0.16);
+      out.atPile = sp.some((q) => Math.hypot(q.x - gx, q.y - gy) < reach);
       out.hands = { x: sp.reduce((s, q) => s + q.x, 0) / sp.length, y: Math.min(...sp.map((q) => q.y)) };
     } else if (p.metrics?.shoulderMid) {
       out.hands = this._pt(p.metrics.shoulderMid);
@@ -237,8 +255,9 @@ export const towerBuilder = {
     this.engine.finish({
       compact: true,
       title: 'All the way to the moon!',
-      line: `${Cap(word(n))} blocks. Great squats!`,
-      say: `You built a tower of ${word(n)} blocks, all the way to the moon! Great squats!`,
+      line: this.close ? `${Cap(word(n))} blocks. Great reaching!` : `${Cap(word(n))} blocks. Great squats!`,
+      say: this.close ? `You built a tower of ${word(n)} blocks, all the way to the moon! Great reaching!`
+        : `You built a tower of ${word(n)} blocks, all the way to the moon! Great squats!`,
       again: { label: 'Build again', onClick: () => this._topple() },
     });
   },

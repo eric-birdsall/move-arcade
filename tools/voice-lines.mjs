@@ -62,7 +62,7 @@ const EXPAND = {
   'this.a.say': SKIP, 'f.thanks': SKIP, line: SKIP, lefts: SKIP, 'st.line.replace(/^Now /, \'\')': SKIP,
   'this.message': SKIP, lead: SKIP, 'this._call(t)': SKIP,
   // sentences written out in SENTENCES, or not speech (error text, labels built for the screen)
-  'Cap(rel)': DROP, 'word(b)': DROP, 'word(sum)': DROP, 'this.saves': DROP, 'st.hint': DROP, 'WHERE[this._target()]': DROP,
+  'Cap(rel)': DROP, 'word(b)': DROP, 'word(sum)': DROP, 'this.saves': DROP, 'st.hint': DROP, 'WHERE[this._target()]': DROP, where: DROP,
   'err.message': DROP, 'err && err.message ? err.message : err': DROP, 'i + 1': DROP, gameId: DROP,
   'c.label': DROP, 'nameOf(c)': DROP, "Math.ceil(clamp(this.landHold / (this.kid ? 2 : 3), 0, 1) * 100)": DROP,
   'side[0].toUpperCase()': DROP,
@@ -73,6 +73,7 @@ const SENTENCES = {
   // Number Hop hints and questions: a + b = sum, sum 3–9; counting on up to 10.
   'number-hop': [...range(3, 9).flatMap((sum) => range(1, sum - 1).flatMap((a) => [
     `Hop to ${numberWord(a)} plus ${numberWord(sum - a)}!`,
+    `Touch ${numberWord(a)} plus ${numberWord(sum - a)}!`,
     `${numberWord(a)} plus ${numberWord(sum - a)} is ${numberWord(sum)}!`,
   ])),
   ...range(1, 10).flatMap((a) => [
@@ -80,7 +81,7 @@ const SENTENCES = {
     `One less than ${numberWord(a)} is ${numberWord(a - 1)}!`,
   ]),
   // Hints: "Four is behind you!", "One more than four is five! It's behind you!"
-  ...['in front of you', 'behind you', 'to your left', 'to your right'].flatMap((w) => [
+  ...['in front of you', 'behind you', 'to your left', 'to your right', 'up high', 'down low', 'on your left', 'on your right'].flatMap((w) => [
     `It's ${w}!`, ...range(1, 12).map((n) => `${numberWord(n)} is ${w}!`)])],
   // Monster Goalkeeper result
   'monster-goalkeeper': range(0, 12).flatMap((t) => range(0, t).map((s) => `You saved ${numberWord(s)} of ${numberWord(t)} shots!`)),

@@ -239,6 +239,7 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **Questions:** 8 per game (kids) or 10. Kids: numbers 1–5, then 1–10, then counting on ("Hop to three. Now hop to one more than three!", standing on 3 to find 4). Big kids: 1–10, one more / one less, then adding ("two plus three"). After each answer: "Hop back to the middle!" (after 12 s the current spot becomes the middle).
 - **No-fail:** a wrong pad wiggles and says its number; after 2 wrong pads or 9 s the right pad glows and the voice says where it is ("Four is behind you!").
 - **Testing in the simulator:** ←/→ twice = left/right pad, [ = forward, ] = back.
+- **Touch mode** (`settings.distance` Close or Middle; a change resets): no hopping. A hand (engine hand, screen px) within the pad radius + 0.03 H for 0.15 s touches it; a pad counts once per touch, and pads a hand is already on when a question starts don't answer it. No home spot or "hop back to the middle": the frog hops to the touched pad and back. Lines say "Touch number four!" and hints "up high / down low / on your left / on your right". The engine draws the hand glows (`drawsHands` is false). Test: `node tools/test-number-hop.mjs`.
 
 ## Tower Builder
 
@@ -247,6 +248,7 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **Zoom:** block height = min(0.09, 0.66 / (goal + 1.6)) screen heights, eased, so the next goal always fits.
 - **Hints** after 7 s without progress ("like sitting on a tiny chair", "like a giraffe"). Prompts get shorter after the first two blocks.
 - **View:** whole camera frame fitted to the screen; the game draws a translucent figure and its own hand glows (`drawsHands` except on the finish screen, where "Build again" topples the tower).
+- **Close / Middle** (`this.close`; a change between that and Far resets): no squat. A wrist within max(0.14 H, 0.16 frame height) of the block on the cart grabs it (the point is clamped inside the camera frame's area, so a tall screen's letterboxed frame can still reach it); up high is a wrist above the nose, or in the top 12% of the frame. "Reach down and grab block four!", "Now lift it up high!", "Great reaching!". Test: `node tools/test-tower-builder.mjs`.
 
 ## Freeze Dance Party
 

@@ -3,6 +3,14 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-07T15:30:00-07:00',
+    title: 'Number Hop and Tower Builder up close',
+    items: [
+      'Number Hop at Close (laptop) or Middle distance: touch the lily pad with your hand instead of hopping, and the frog hops there for you.',
+      'Tower Builder at Close or Middle distance: reach your hand down to the cart to grab a block, then lift it up high. No squat needed.',
+    ],
+  },
+  {
     time: '2026-12-07T14:30:00-07:00',
     title: 'Goalkeeper and Karate up close',
     items: [
