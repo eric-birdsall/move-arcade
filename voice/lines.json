@@ -1472,6 +1472,7 @@
  },
  "monster-goalkeeper": {
   "block the balls with your body!": "Block the balls with your body!",
+  "block the balls with your hands!": "Block the balls with your hands!",
   "eight saves in a row!": "eight saves in a row!",
   "eighteen saves in a row!": "eighteen saves in a row!",
   "eleven saves in a row!": "eleven saves in a row!",
@@ -1487,6 +1488,9 @@
   "move sideways and block the soft balls with your hands feet or body": "Move sideways and block the soft balls with your hands, feet, or body.",
   "nine saves in a row!": "nine saves in a row!",
   "nineteen saves in a row!": "nineteen saves in a row!",
+  "reach out": "Reach out.",
+  "reach out and block the soft balls with your hands": "Reach out and block the soft balls with your hands.",
+  "reach out with your hands to block!": "Reach out with your hands to block!",
   "seven saves in a row!": "seven saves in a row!",
   "seventeen saves in a row!": "seventeen saves in a row!",
   "six saves in a row!": "six saves in a row!",

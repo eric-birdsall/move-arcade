@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const url='data:text/javascript;base64,'+Buffer.from(fs.readFileSync('games/karate-boards/movement.js')).toString('base64');
 const {boardBody,sideways,StrikeTracker}=await import(url);
-const source=fs.readFileSync('games/karate-boards/karate-boards.js','utf8').replace("import { say } from '../../engine/voice.js';",'const say=()=>{};').replace("'./movement.js'",JSON.stringify(url));
+const source=fs.readFileSync('games/karate-boards/karate-boards.js','utf8').replace("import { say } from '../../engine/voice.js';",'const say=()=>{};').replace("'./movement.js'",JSON.stringify(url))
+  .replace("import { settings } from '../../engine/settings.js';",'const settings=globalThis.testSettings;');
+globalThis.testSettings={distance:'far'}; // full body unless a check says otherwise
 const {karateBoards:g}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const lm=Array.from({length:33},()=>({x:640,y:450,v:1}));
 const input={W:1000,H:650,player:{present:true,lm,metrics:{shouldersOk:true,scale:100,shoulderMid:{x:640,y:300},hipMid:{x:640,y:425}}},view:{vw:1280,vh:720},signals:{}};
@@ -20,7 +22,7 @@ for(let x=665;x<=795;x+=5){lm[16]={x,y:335,v:1};lm[14]={x:(660+x)/2,y:317.5,v:1}
 pose(true);const low={kind:'kick',side:1,x:845,y:440,w:76,h:96};tracker=new StrikeTracker();tracker.update(boardBody(input),ref,low,.08);lm[26]={x:730,y:488,v:1};lm[28]={x:795,y:521,v:1};assert.equal(tracker.update(boardBody(input),ref,low,.08),'kick');assert.equal(tracker.update(boardBody(input),ref,low,.08),null);
 pose(true);tracker=new StrikeTracker();tracker.update(boardBody(input),ref,low,.08);extendPunch();assert.equal(tracker.update(boardBody(input),ref,low,.08),null,'hands cannot break low kick boards');
 input.player.present=false;assert.equal(boardBody(input),null);tracker.update(null,ref,high,.08);input.player.present=true;
-g.engine={input:{kidMode:false}};g.keys=new Set();g.panel={style:{}};g.results={style:{},querySelector:()=>({textContent:''})};g.onBlur=()=>{g.keys.clear();g.keyStrike=null;};g.handsOnly=false;g.reset();
+g.engine={input:{kidMode:false},finish:()=>{}};g.keys=new Set();g.panel={style:{}};g.results={style:{},querySelector:()=>({textContent:''})};g.onBlur=()=>{g.keys.clear();g.keyStrike=null;};g.dist='far';g.handsOnly=false;g.reset();
 pose();for(let i=0;i<14;i++)g.update(.1,input);assert.equal(g.phase,'board');assert.equal(g.target.kind,'punch');
 // A real tracked punch must not score until the sideways stance is held.
 g.reference=ref;g.clock=0;tracker=null;g.strikes.reset();g.update(.08,input);extendPunch();g.update(.08,input);assert.equal(g.broken,0);
@@ -74,3 +76,18 @@ pose(true);for(let i=0;i<4;i++)g.update(.1,input);
 lm[27].v=0;lm[26].v=.2;lm[28]={x:795,y:521,v:1};g.update(.08,input);
 assert.equal(g.phase,'celebrate');assert.equal(g.kicks,1);
 console.log('Passed karate regressions: stance, punch/kick cycles, delayed contact, occluded joints/resting leg, preview timing, duplicate rejection, full rounds, pause and rendering.');
+// Close / Middle: picking a nearer distance switches to hands only (punch boards only), with no feet in view.
+globalThis.testSettings.distance='mid';
+for(const i of [25,26,27,28])lm[i].v=0;
+pose();for(const i of [25,26,27,28])lm[i].v=0;g.update(.1,input);
+assert.equal(g.handsOnly,true,'mid distance plays hands only');assert.equal(g.phase,'setup');
+for(let i=0;i<14;i++)g.update(.1,input);assert.equal(g.phase,'board','setup passes without feet up close');
+{let n=0,kinds=new Set();while(g.phase!=='results'&&n++<1000){if(g.target)kinds.add(g.target.kind);g.keys.add('t');if(g.phase==='board'&&g.clock===0&&g.sideGrace>0)g.keyStrike=g.target.kind;g.update(.1,input);}
+ assert.equal(g.phase,'results');assert.deepEqual([...kinds],['punch'],'only punch boards up close');}
+// Close: the shoulders fill much of the frame; setup still passes in the middle.
+globalThis.testSettings.distance='near';g.dist='near';g.handsOnly=true;g.reset();
+const big={...input,player:{...input.player,metrics:{...input.player.metrics,scale:420,shoulderMid:{x:640,y:300}}}};
+pose();for(const i of [25,26,27,28])lm[i].v=0;lm[11].x=430;lm[12].x=850;
+for(let i=0;i<14;i++)g.update(.1,big);assert.equal(g.phase,'board','close-up setup passes');
+console.log('karate boards checks passed');
+

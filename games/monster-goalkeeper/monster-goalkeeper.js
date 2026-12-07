@@ -1,4 +1,9 @@
+// Monster Goalkeeper: friendly monsters kick soft balls at your goal; block them.
+// Far (TV, whole body): step sideways and block with hands, feet or body.
+// Close (laptop) or Middle (waist up): your feet aren't in view and your body fills the goal, so only
+// your hands count, and the shots come within arm's reach of your shoulders.
 import { say } from '../../engine/voice.js';
+import { settings } from '../../engine/settings.js';
 import { segmentHitsCircle } from '../../engine/signals.js';
 import { saveResult, topScores } from '../../engine/storage.js';
 
@@ -17,17 +22,24 @@ export const monsterGoalkeeper = {
   title: 'Monster Goalkeeper',
   start(engine) {
     this.engine = engine;
+    engine.ui.prompt(null); // clear the setup screen's "Hold still…"; this game writes its own messages
     this.reset();
   },
   reset() {
     this.kid = !!this.engine.input?.kidMode;
+    this.hands = settings.distance !== 'far';
     this.total = this.kid ? 8 : 12;
     this.saves = 0; this.shots = 0; this.streak = 0; this.bestStreak = 0;
     this.time = 0; this.phase = 'ready'; this.clock = 3; this.ball = null;
     this.flash = 0; this.particles = []; this.body = []; this.gloves = [];
-    this.message = 'Move sideways. Block the balls with your body!';
     this.engine.finish(null);
-    say('You are the goalkeeper! Move sideways and block the soft balls with your hands, feet, or body. Watch the golden target!', { force: true });
+    if (this.hands) {
+      this.message = 'Reach out. Block the balls with your hands!';
+      say('You are the goalkeeper! Reach out and block the soft balls with your hands. Watch the golden target!', { force: true });
+    } else {
+      this.message = 'Move sideways. Block the balls with your body!';
+      say('You are the goalkeeper! Move sideways and block the soft balls with your hands, feet, or body. Watch the golden target!', { force: true });
+    }
   },
   onPause() {
     // Re-announce the same shot after pausing, giving the player time to get ready.
@@ -54,8 +66,9 @@ export const monsterGoalkeeper = {
     const m = input.player?.metrics;
     const shoulder = m?.shoulderMid && input.view?.box ? input.view.toScreen(m.shoulderMid).y/input.H*650 : 290;
     const hip = m?.hipMid && input.view?.box ? input.view.toScreen(m.hipMid).y/input.H*650 : shoulder + 190;
-    const high = clamp(shoulder - 85, 205, 380);
-    const low = clamp(hip + 65, high + 50, 525);
+    // Hands only: from above the head down to about the elbows, so every shot is a reach.
+    const high = clamp(shoulder - (this.hands ? 120 : 85), 205, 380);
+    const low = this.hands ? clamp(shoulder + 110, high + 50, 525) : clamp(hip + 65, high + 50, 525);
     const lane = this.shots === 0 ? 1 : (this.lastLane + 1 + Math.floor(Math.random()*2)) % 3;
     this.lastLane = lane;
     const target = {x:[265,500,735][lane], y:high + Math.random()*(low-high)};
@@ -68,6 +81,7 @@ export const monsterGoalkeeper = {
     const radius = this.kid ? 54 : 37;
     // Hands sweep between frames so a quick glove still counts at the goal plane.
     if (this.gloves.some(h => segmentHitsCircle(h.px,h.py,h.x,h.y,target.x,target.y,radius+21))) return true;
+    if (this.hands) return false; // up close the body fills the goal: only hands save
     const valid = i => this.body[i]?.v >= 0.5;
     for (const [a,b] of LIMBS) {
       if (valid(a) && valid(b) && segmentHitsCircle(this.body[a].x,this.body[a].y,this.body[b].x,this.body[b].y,target.x,target.y,radius+14)) return true;
@@ -111,6 +125,7 @@ export const monsterGoalkeeper = {
     });
   },
   update(dt,input) {
+    if ((settings.distance !== 'far') !== this.hands) { this.reset(); return; }
     this._track(input);
     if (this.phase==='results') return;
     this.time+=dt; this.flash=Math.max(0,this.flash-dt);
@@ -181,7 +196,7 @@ export const monsterGoalkeeper = {
     text(c,'MONSTER GOALKEEPER',500,49,32);
     text(c,`${this.saves} SAVES   ·   ${Math.min(this.shots+1,this.total)} / ${this.total} SHOTS`,500,87,22,'#b9f1ed');
     text(c,this.message,500,133,25,this.flash>0&&this.saved?'#ffe39a':'#fff7df');
-    text(c,'Hands, feet, or body — every block counts!',500,615,20,'#e0f5e8');
+    text(c,this.hands?'Reach out with your hands to block!':'Hands, feet, or body — every block counts!',500,615,20,'#e0f5e8');
     c.restore();
   },
 };

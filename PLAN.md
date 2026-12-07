@@ -212,6 +212,7 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - Little kids get bigger balls, longer aim previews and slower flights. Misses have encouraging feedback; every round completes.
 - Pause restarts the current shot preview. Results show saves, best score and longest streak, with hover-enabled replay/menu buttons. Scores use the existing per-mode local tables.
 - Simulator: mouse moves the right glove; arrows move the body. The usual crossed-arms pause applies.
+- **Close / Middle distance** (`settings.distance` not 'far'): hands only. The body and feet no longer block (up close the torso fills the middle of the goal), and targets range from 120 above the shoulders to 110 below them, so every shot is a reach. Changing distance mid-round restarts it. The start clears the setup screen's leftover "Hold still…" prompt.
 
 ## Penguin Ice Slide
 
@@ -286,7 +287,7 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 ## Karate Boards
 
 `games/karate-boards/karate-boards.js` and `movement.js`. Friendly dojo partners hold high punch boards and low kick boards at alternating edges. Twelve boards (kids eight), with a four-second recovery break halfway. Each side gets a punch/kick pair before the player turns to the other side. No timer or failed attempts; boards wait.
-- Face-on setup holds 1.25 s to establish shoulder width, torso length, body scale, position and standing foot height. Full-body mode waits for visible feet; the setup has Hands only and My spot buttons.
+- Face-on setup holds 1.25 s to establish shoulder width, torso length, body scale, position and standing foot height. Full-body mode waits for visible feet; the setup has Hands only and My spot buttons. At Close or Middle distance the game starts in hands-only mode (punch boards only) and hides the Hands only button; changing distance mid-round restarts setup in the matching mode. The keep-to-the-middle check caps its margin at 30% of the frame width, so up close (where the shoulders fill much of it) setup still passes.
 - Sideways stance is an approximate 2D cue: projected shoulder width must shrink below 86% of the face-on reference (distance-adjusted using torso length), without looking clearly away from the target. A hidden nose can use a stronger shoulder-profile cue. Hold for 0.18 s; the established stance survives brief tracking jitter during a strike and clears after turning away, facing front for 0.75 s, or losing the body. This cannot establish exact 3D body orientation.
 - Punches use shoulder/elbow/wrist geometry; kicks use hip/knee/ankle. Require retraction, an outward extension with at least 0.24 body widths of travel, and a swept hit against the padded board rectangle. Extension speed is remembered for 0.38 s so slowing down at contact still counts. The middle joint angle is checked when visible; a hidden elbow/knee or non-striking leg does not block a valid strike. Kicks also require a lifted foot. Missing root/endpoint landmarks reset that limb; camera reappearance cannot create a strike.
 - Avatar and collision use a fixed body-relative play space with extra horizontal reach, keeping feet visible while edge targets remain reachable. Kids get closer/larger boards and a gentler strike speed threshold.

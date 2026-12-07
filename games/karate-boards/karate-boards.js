@@ -1,4 +1,7 @@
+// Karate Boards. At Close (laptop) or Middle (waist up) the feet aren't in view, so it plays hands
+// only from the start (punches, no kicks); at Far the Hands only button still switches to it.
 import { say } from '../../engine/voice.js';
+import { settings } from '../../engine/settings.js';
 import { boardBody, sideways, StrikeTracker } from './movement.js';
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -25,7 +28,7 @@ export const karateBoards={
   };
   this.onUp=e=>this.keys.delete(e.key.toLowerCase());this.onBlur=()=>{this.keys.clear();this.keyStrike=null;};
   addEventListener('keydown',this.onKey);addEventListener('keyup',this.onUp);addEventListener('blur',this.onBlur);
-  this.handsOnly=false;this.reset();
+  this.dist=settings.distance;this.handsOnly=this.dist!=='far';this.reset();
  },
  stop(){removeEventListener('keydown',this.onKey);removeEventListener('keyup',this.onUp);removeEventListener('blur',this.onBlur);this.panel?.remove();},
  onPause(){this.onBlur();this.strikes.reset();this.stance=0;this.sideGrace=0;this.facingAway=0;},
@@ -37,7 +40,7 @@ export const karateBoards={
  },
  _setupReset(){
   this.phase='setup';this.setupTime=0;this.reference=null;this.target=null;this.stance=0;this.sideGrace=0;this.facingAway=0;
-  this.strikes?.reset();this.panel.style.display='flex';this.message='Face the camera. Stand where your whole body is visible.';
+  this.strikes?.reset();this.panel.style.display='flex';const hb=this.panel.querySelector?.('button');if(hb)hb.style.display=this.handsOnly?'none':'';this.message=this.handsOnly?'Face the camera to check your stance.':'Face the camera. Stand where your whole body is visible.';
   say(this.handsOnly?'Hands-only training. Face the camera to check your stance.':this.message,{force:true});
  },
  _newBoard(){
@@ -63,6 +66,8 @@ export const karateBoards={
  },
  update(dt,input){
   if(this.phase==='results')return;
+  // Picked a different distance mid-game: up close is hands only, far is full body again.
+  if(settings.distance!==this.dist){this.dist=settings.distance;this.handsOnly=this.dist!=='far';this.reset();return;}
   this.time+=dt;this.pop=Math.max(0,this.pop-dt);this.body=boardBody(input);
   for(const p of this.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=480*dt;p.a+=p.spin*dt;p.life-=dt;}this.parts=this.parts.filter(p=>p.life>0);
   const key=this.keyStrike;this.keyStrike=null;
@@ -70,7 +75,9 @@ export const karateBoards={
    const b=this.body;
    const valid=b && b.seen(0) && (b.feet || this.handsOnly);
    if(!valid){this.setupTime=0;this.message=b?'Keep your head and feet in view, or choose Hands only.':'Step into view and face the camera.';return;}
-   if(b.m.shoulderMid.x<b.m.scale*1.8 || b.m.shoulderMid.x>input.view.vw-b.m.scale*1.8){
+   // Up close the shoulders are a big part of the frame, so the margin is capped at 30% of it.
+   const margin=Math.min(b.m.scale*1.8,input.view.vw*.3);
+   if(b.m.shoulderMid.x<margin || b.m.shoulderMid.x>input.view.vw-margin){
     this.setupTime=0;this.message='Move toward the middle so both boards stay in reach.';return;
    }
    // Holding a face-on view briefly establishes a fixed scale, not a baseline that follows turns.

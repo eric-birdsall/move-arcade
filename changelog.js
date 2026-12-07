@@ -3,6 +3,14 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-07T14:30:00-07:00',
+    title: 'Goalkeeper and Karate up close',
+    items: [
+      'Monster Goalkeeper at Close (laptop) or Middle distance: block with your hands, and the balls come within reach of your arms.',
+      'Karate Boards at Close or Middle distance starts in hands-only training with punch boards, no need to press Hands only.',
+    ],
+  },
+  {
     time: '2026-12-07T13:30:00-07:00',
     title: 'Mole Stomp: see yourself, and whack moles up close',
     items: [
