@@ -7,6 +7,9 @@
 // hands straight up reach near the top, hands resting low drop below the bottom.
 const BOX_HEIGHT = 2.4;
 const BOX_RAISE = 0.2; // centre the box a little above the shoulders
+// Whole-body box (bodyBox), in body scale from the shoulders: head plus jump room above, feet plus a margin below.
+const BODY_ABOVE = 1.5;
+const BODY_BELOW = 3.9;
 
 export class PlaySpace {
   constructor() {
@@ -55,6 +58,23 @@ export class PlaySpace {
     };
   }
 
+  // A screen-shaped box framing the whole standing player, head (with jump room) to feet, around
+  // where they calibrated. For self-view pictures in games played with the legs: the play box
+  // above is waist-up so hands can reach the screen edges.
+  bodyBox() {
+    const fb = this.fullBox();
+    if (this.full || !this.scale || !this.anchor) return fb;
+    const top = this.anchor.y - BODY_ABOVE * this.scale;
+    const bottom = this.anchor.y + BODY_BELOW * this.scale;
+    const h = Math.min(bottom - top, fb.h);
+    const w = h * (this.W / this.H);
+    return {
+      x: Math.min(Math.max(this.anchor.x - w / 2, 0), this.vw - w),
+      y: Math.min(Math.max((top + bottom) / 2 - h / 2, 0), this.vh - h),
+      w, h,
+    };
+  }
+
   get zoom() {
     return this.box ? this.fullBox().h / this.box.h : 1;
   }
@@ -70,15 +90,16 @@ export class PlaySpace {
   }
 
   // Draw the mirrored camera feed cropped to the play box.
-  drawFeed(ctx, video) {
+  // box: another crop instead of the play box, e.g. bodyBox().
+  drawFeed(ctx, video, box) {
     if (video.readyState < 2) return;
-    this.drawCrop(ctx, video, video.videoWidth, video.videoHeight);
+    this.drawCrop(ctx, video, video.videoWidth, video.videoHeight, box);
   }
 
   // Draw any picture in raw (unmirrored) camera-frame layout, e.g. the video or the person
   // mask, mirrored and cropped to the play box. srcW/srcH are the picture's own pixel size.
-  drawCrop(ctx, src, srcW, srcH) {
-    const b = this.box;
+  drawCrop(ctx, src, srcW, srcH, box = this.box) {
+    const b = box;
     if (!b) return;
     // Scale from frame px (our vw/vh) to the picture's real pixels.
     const kx = (srcW || this.vw) / this.vw;

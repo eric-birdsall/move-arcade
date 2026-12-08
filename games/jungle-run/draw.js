@@ -102,7 +102,8 @@ export const drawing = {
     ctx.clip();
     ctx.translate(x, y);
     ctx.scale(k, k);
-    input.view.drawFeed(ctx, video);
+    // Whole body when calibrated with the hips in view (Far), so players see their feet too.
+    input.view.drawFeed(ctx, video, this.engine.cal?.useHips ? input.view.bodyBox() : undefined);
     ctx.restore();
     ctx.strokeStyle = this.P.ground ? 'rgba(255,255,255,0.85)' : '#ffd23f';
     ctx.lineWidth = 5;
