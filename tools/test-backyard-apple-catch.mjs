@@ -43,7 +43,16 @@ input.player.present=false;g.left=60;said.length=0;drop('apple');assert.equal(g.
 // Out of view: spoken after a second, then every 8 s, not every frame.
 for(let n=0;n<10;n++)g.update(.1,input);assert.deepEqual(said,['Step into view to hold the basket.']);
 for(let n=0;n<80;n++)g.update(.1,input);assert.equal(said.length,2);
-input.player.present=true;g.score=1;g.left=.01;g.update(.1,input);assert.equal(g.phase,'results');assert.equal(saves,1);
+assert.equal(g.left,60,'the clock waits while the player is out of view');
+// Time calls: a warning at 10 s, a count of the last five, and no catch counts over them.
+input.player.present=true;g.next=99;g.items=[];said.length=0;g.left=10.05;
+g.update(.1,input);assert.deepEqual(said,['Ten seconds left!']);
+drop('apple');assert.equal(said.length,1,'a catch right after the warning stays quiet');
+for(let n=0;n<20;n++)g.update(.1,input);drop('apple');assert.match(said.at(-1),/apples!$/,'catches are counted again after it');
+said.length=0;g.left=5.05;
+for(let n=0;n<48;n++)g.update(.1,input);assert.deepEqual(said,['5!','4!','3!','2!','1!']);
+drop('apple');assert.equal(said.length,5,'no catch count during the countdown');
+g.score=1;g.left=.01;g.update(.1,input);assert.equal(g.phase,'results');assert.equal(saves,1);
 assert.match(finished.line,/^1 apple ·/);assert.equal(finished.say,'You finished with one apple!');
 g.update(.1,input);assert.equal(saves,1);
 finished.again.onClick();assert.equal(g.phase,'ready');assert.equal(g.score,0);assert.equal(g.items.length,0);

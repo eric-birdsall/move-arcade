@@ -33,7 +33,7 @@ export const backyardAppleCatch = {
     this.reset(); },
   reset() {
     this.kid=!!this.engine.input?.kidMode;
-    this.phase='ready';this.ready=READY;this.left=ROUND;this.time=0;this.score=0;this.bonks=0;this.away=0;
+    this.phase='ready';this.ready=READY;this.left=ROUND;this.time=0;this.score=0;this.bonks=0;this.away=0;this.quiet=0;
     this.items=[];this.wave=null;this.next=0.3;this.fx=[];
     this.basket={x:500,y:485,w:BASKET_WIDTH,active:false};this.previous={...this.basket};
     this.engine.finish(null);
@@ -101,10 +101,14 @@ export const backyardAppleCatch = {
     for(const f of this.fx) {f.y-=dt*38;f.life-=dt;}
     this.fx=this.fx.filter(f=>f.life>0);
     if(this.phase==='ready') {this.ready-=dt;if(this.ready<=0)this.phase='play';return;}
-    this.left=Math.max(0,this.left-dt);
-    if(this.left<=0){this._finish();return;}
-    // Freeze the harvest when the body disappears, so no invisible basket earns or loses apples.
+    // Freeze the harvest, clock included, when the body disappears: no invisible basket earns
+    // apples, and a child who wanders off doesn't lose time without knowing it.
     if(!this.basket.active)return;
+    const was=this.left;this.left=Math.max(0,this.left-dt);
+    // Time calls for kids who can't read the clock: a warning at 10 s, then a count of the last five.
+    if(was>10&&this.left<=10){say('Ten seconds left!',{force:true});this.quiet=this.time+1.6;}
+    for(let n=5;n>=1;n--)if(was>n&&this.left<=n){say(`${n}!`,{force:true});this.quiet=Infinity;}
+    if(this.left<=0){this._finish();return;}
     if(this.wave) {
       this.wave.left-=dt;
       if(this.wave.left<=0) {
@@ -128,12 +132,13 @@ export const backyardAppleCatch = {
         if(Math.abs(item.x-bx)<b.w*0.42) {
           if(item.kind==='apple') {
             item.out=true;this.score++;
-            say(this.score===1?'One apple!':`${this.score} apples!`,{force:true});
+            // The time calls win: no catch count right after the warning or during the countdown.
+            if(this.time>=this.quiet)say(this.score===1?'One apple!':`${this.score} apples!`,{force:true});
             this.fx.push({x:b.x,y:b.y-35,life:1,good:true,label:`${this.score}`});
           } else {
             // No-fail: a pinecone just bounces out of the basket. The first one each round is explained.
             this.bonks++;item.bounced=true;item.y=b.y-4;item.vy=-320;item.vx=(item.x<b.x?-1:1)*220;
-            if(this.bonks===1)say('Boing! Pinecones bounce out.');
+            if(this.bonks===1&&this.time>=this.quiet)say('Boing! Pinecones bounce out.');
             this.fx.push({x:b.x,y:b.y-35,life:1,good:false,label:'Boing!'});
           }
         }

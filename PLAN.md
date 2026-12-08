@@ -212,6 +212,7 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **Waves:** one at a time; the branch shakes with a preview ring before dropping 1–3 things in different lanes, at most one apple. Little kids: at most two things, 85% chance of an apple (72% normal), slower falls.
 - **No-fail:** a pinecone in the basket bounces out with "Boing!" and costs nothing; the first one each round says "Boing! Pinecones bounce out."
 - **Voice:** a short intro that ends inside the 5 s countdown; every catch is counted aloud ("One apple!", "Two apples!"); out of view for 1 s, "Step into view to hold the basket." (again every 8 s). Results: apples, best and stars (7 / 15).
+- **Clock:** 60 s, paused (with the falling things) while the body is out of view. "Ten seconds left!" at 10 s, then "Five! … One!"; catches aren't counted aloud for 1.6 s after the warning or during the countdown, so the time calls are heard.
 - Test: `node tools/test-backyard-apple-catch.mjs`.
 
 ## Monster Soccer
