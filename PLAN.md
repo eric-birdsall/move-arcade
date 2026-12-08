@@ -205,14 +205,28 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **No-fail:** after 35 s (kids 28 s) with 6 s of no progress, the animal says "Good try!" and moves on. Hold moves drain slowly instead of resetting when you wobble.
 - Keys: Space does the move outside `?sim=1` (hold it for hold moves); M in `?sim=1`. A self view sits bottom right; the parade line top left shows who is next.
 
-## Monster Goalkeeper
+## Monster Soccer
 
-`games/monster-goalkeeper/monster-goalkeeper.js`. A friendly stadium with three monster kickers, a goal net, a tracked keeper outline and yellow gloves. Twelve shots per round (eight in little-kids mode). Each kick announces left/middle/right and marks its destination before the ball approaches. Targets adapt vertically to the visible shoulders/hips.
+`games/monster-soccer/`: `monster-soccer.js` is the game (a picture picker, then one of two modes, with a switch button on each results card); `keeper.js` and `striker.js` are the modes; `stadium.js` draws both views (from behind your goal, and facing the other goal). Was Monster Goalkeeper: `engine/renamed.js` maps the old id in `?game=`, the released list and saved scores. Keeper scores stay under `monster-soccer`; Striker's are `monster-soccer-striker`.
+
+### Keeper
+
+`keeper.js`. A friendly stadium with three monster kickers, a goal net, a tracked keeper outline and yellow gloves. Twelve shots per round (eight in little-kids mode). Each kick announces left/middle/right and marks its destination before the ball approaches. Targets adapt vertically to the visible shoulders/hips.
 - Saves count only in the final 16% of the flight, using visible body segments, filled torso, head, and swept hand paths. Missing landmarks cannot block shots.
 - Little kids get bigger balls, longer aim previews and slower flights. Misses have encouraging feedback; every round completes.
 - Pause restarts the current shot preview. Results show saves, best score and longest streak, with hover-enabled replay/menu buttons. Scores use the existing per-mode local tables.
 - Simulator: mouse moves the right glove; arrows move the body. The usual crossed-arms pause applies.
 - **Close / Middle distance** (`settings.distance` not 'far'): hands only. The body and feet no longer block (up close the torso fills the middle of the goal), and targets range from 120 above the shoulders to 110 below them, so every shot is a reach. Changing distance mid-round restarts it. The start clears the setup screen's leftover "Hold still…" prompt.
+
+### Striker
+
+`striker.js`. Far distance only (it needs your feet): at Close or Middle the picker greys the boot out and says "Step back to play Striker.", and moving closer mid-round goes back to the picker. You face an empty goal with a row of numbered bullseye targets; your figure stands at the bottom with the ball at its feet and a dotted line to where the shot would go.
+- **Aim:** your feet's left/right position (mid-ankles, else hips), in body-widths (max of shoulder width and 0.8 × torso, smoothed) from the middle of the screen; one body-width of side step moves one target. Height is ignored.
+- **Kick:** one ankle rising toward its hip by at least 15% of its standing hip-to-ankle length (8% for little kids, so a march step counts), within 0.55 s (0.8 s) of being down, while the other foot stays down (so squats and jumps don't count). One kick per ball: both feet must come back down before the next. Feet out of view for 1.5 s: "Step back so the camera can see your feet."
+- **Calls:** 8 (little kids) or 10, each staying until its target is hit. The numbers reshuffle after each goal, with the called number away from where you stand. A wrong target wobbles, says its number and which way to step; normal mode's last third counts on ("Kick it at one more than two!"), and its second wrong kick gives the answer. The call repeats after 9 s with no kick.
+- **Little kids:** three targets 1–3 (radius 92), every kick snaps into the target in front of you (with hysteresis), the called one glows from the start. **Normal:** five targets 1–5 (radius 54), the shot goes where you are with 8 units of aim assist (a kick between targets or past the end ones misses: "So close!"), the glow comes after two wrong kicks.
+- **Score:** goals at the first kick; stars at 80% / 50%; a goal gets a net bulge, confetti and a synthesized crowd cheer.
+- Simulator: arrows step, K kicks.
 
 ## Penguin Ice Slide
 

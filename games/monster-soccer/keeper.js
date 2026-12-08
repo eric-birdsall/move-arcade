@@ -1,5 +1,4 @@
-import { drawGameSprite } from '../../engine/game-sprites.js';
-// Monster Goalkeeper: one friendly monster kicks soft balls at your goal. A golden circle shows
+// Monster Soccer, Keeper mode: one friendly monster kicks soft balls at your goal. A golden circle shows
 // where each ball is going, placed somewhere you aren't, so you have to move. A save is any part
 // of you (hands, arms, head, body, legs, feet) in the circle when the ball arrives.
 // Close (laptop) or Middle (waist up): the circles come within reach of your arms and head.
@@ -7,8 +6,8 @@ import { say } from '../../engine/voice.js';
 import { settings } from '../../engine/settings.js';
 import { segmentHitsCircle } from '../../engine/signals.js';
 import { saveResult, topScores } from '../../engine/storage.js';
-
-const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+import { drawGameSprite } from '../../engine/game-sprites.js';
+import { clamp, LIMBS, oval, text, GOAL, drawStadium, drawGoal } from './stadium.js';
 // Seconds of wind-up and of flight per shot. Little kids start slow and speed up a little each
 // shot: about 4.3 s per shot at first, 3.3 s by the eighth (normal mode stays at about 3 s).
 export function shotTimes(kid, shot, total) {
@@ -20,140 +19,17 @@ export function shotTimes(kid, shot, total) {
 const CIRCLE = { kid: 60, normal: 45 };
 // A body part's own size, as drawn: hand, limb half-width, head.
 const PART = { hand: 22, limb: 13, head: 28 };
-const GOAL = { x0: 100, x1: 900, y0: 180, y1: 570 };
 const COLOR = '#80d9aa';
-const LIMBS = [[11,12],[11,23],[12,24],[23,24],[11,13],[13,15],[12,14],[14,16],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32]];
-function oval(c, x, y, rx, ry, color) {
-  c.fillStyle = color; c.beginPath(); c.ellipse(x,y,rx,ry,0,0,Math.PI*2); c.fill();
-}
-function text(c, label, x, y, size, color = '#fff7df') {
-  c.font = `800 ${size}px ui-rounded, system-ui, sans-serif`; c.fillStyle = color;
-  c.textAlign = 'center';
-  // A soft dark outline keeps the words readable on the sky and the grass.
-  c.save(); c.lineJoin = 'round'; c.lineWidth = Math.max(4, size * 0.22); c.strokeStyle = 'rgba(12,30,48,.65)';
-  c.strokeText(label,x,y); c.restore();
-  c.fillText(label,x,y);
-}
-
-// ---------- the stadium (drawn once per screen size; see _scene) ----------
-// You're the keeper, seen from just behind your goal: the pitch runs away from you to the stands.
-const HORIZON = 300; // where the pitch meets the far stands
 const KICKER = { x: 775, y: 360 }; // off to one side, so you can stand in the middle and still see it
 const BALL_FROM = { x: 728, y: 410 }; // the kicker's foot
-// The pitch in perspective: X in goal half-widths (a post is ±1), depth d from the goal line (in
-// the same units), to screen. The goal line itself (d = 0) is the bottom of the goal.
-function pitch(X, d) {
-  const z = 1 + d * 0.8;
-  return { x: 500 + X * 400 / z, y: HORIZON + (GOAL.y1 - HORIZON) / z };
-}
-function drawStadium(c) {
-  // Sky
-  const sky = c.createLinearGradient(0, 0, 0, HORIZON);
-  sky.addColorStop(0, '#5aa7e0'); sky.addColorStop(1, '#bfe2f6');
-  c.fillStyle = sky; c.fillRect(0, 0, 1000, HORIZON);
-  // Stands: a roof, then rows of fans in team colours
-  c.fillStyle = '#2d3a4a'; c.fillRect(0, 150, 1000, 12);
-  c.fillStyle = '#5b6878'; c.fillRect(0, 162, 1000, HORIZON - 162);
-  const fans = ['#f4f1e8', '#e2534b', '#ffd35c', '#4f8fe0', '#f29bc0', '#7fd18a', '#30343b'];
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let row = 0; row < 9; row++) {
-    const y = 172 + row * 11.5, step = 9;
-    c.fillStyle = row % 2 ? '#56626f' : '#4d5865'; c.fillRect(0, y - 6, 1000, 11.5);
-    for (let x = (row % 2) * 4; x < 1000; x += step) {
-      c.fillStyle = fans[Math.floor(rnd() * fans.length)];
-      c.beginPath(); c.arc(x + rnd() * 2, y + rnd() * 2, 3.3, 0, Math.PI * 2); c.fill();
-    }
-  }
-  // Advertising boards along the far touchline
-  const boards = ['#e2534b', '#2f6fd0', '#f2b632', '#24a866'];
-  for (let i = 0; i < 10; i++) {
-    c.fillStyle = boards[i % boards.length]; c.fillRect(i * 100, HORIZON - 14, 100, 14);
-    c.fillStyle = 'rgba(255,255,255,.75)'; c.fillRect(i * 100 + 22, HORIZON - 9, 56, 4);
-  }
-  // Grass, mowed in stripes that get wider as they come toward you
-  c.fillStyle = '#3f9a49'; c.fillRect(0, HORIZON, 1000, 650 - HORIZON);
-  for (let k = 0; k < 40; k++) {
-    const a = pitch(0, k * 0.4), b = pitch(0, (k + 1) * 0.4);
-    if (b.y < HORIZON + 1) break;
-    if (k % 2) continue;
-    c.fillStyle = '#48a853'; c.fillRect(0, b.y, 1000, a.y - b.y);
-  }
-  // Below the goal line too (where you stand)
-  c.fillStyle = '#48a853'; c.fillRect(0, GOAL.y1, 1000, 650 - GOAL.y1);
-  // Pitch markings: goal line, six-yard box, penalty box, penalty spot and the arc
-  c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineCap = 'round';
-  const line = (pts, w) => {
-    c.lineWidth = w; c.beginPath();
-    pts.forEach(([X, d], i) => { const p = pitch(X, d); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); });
-    c.stroke();
-  };
-  line([[-12, 0], [12, 0]], 5);
-  line([[-2.5, 0], [-2.5, 1.5], [2.5, 1.5], [2.5, 0]], 4);
-  line([[-5.5, 0], [-5.5, 4.5], [5.5, 4.5], [5.5, 0]], 3);
-  const spot = pitch(0, 3);
-  c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.ellipse(spot.x, spot.y, 5, 2.2, 0, 0, Math.PI * 2); c.fill();
-  const arc = [];
-  for (let a = -0.93; a <= 0.93; a += 0.06) arc.push([Math.sin(a) * 2.5, 3 + Math.cos(a) * 2.5]);
-  line(arc.filter(([, d]) => d >= 4.5), 3);
-}
+// Saved scores keep the game's id, so Keeper bests from before the rename carry over.
+export const KEEPER_ID = 'monster-soccer';
 
-// The goal, from behind: round white posts and crossbar, the net's roof and sides running back
-// toward you, and the back netting you look through, a fine diamond mesh.
-function drawGoal(c) {
-  const { x0, x1, y0, y1 } = GOAL, P = 9; // post radius
-  // Shadows of the frame on the grass
-  c.fillStyle = 'rgba(10,40,20,.22)';
-  c.beginPath(); c.ellipse(x0, y1 + 4, 26, 6, 0, 0, Math.PI * 2); c.ellipse(x1, y1 + 4, 26, 6, 0, 0, Math.PI * 2); c.fill();
-  // Net roof and sides: panels from the frame out to the edges of the screen (the back of the net
-  // is behind you, nearer than the posts)
-  const back = { x0: -60, x1: 1060, y0: 95, y1: 700 };
-  c.save();
-  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.2;
-  const panel = (a, b, A, B, n, m) => {
-    // a-b: the edge on the frame; A-B: the same edge at the back. n lines across, m lines along.
-    const lerp = (p, q, t) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
-    c.fillStyle = 'rgba(255,255,255,.05)';
-    c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(B.x, B.y); c.lineTo(A.x, A.y); c.closePath(); c.fill();
-    for (let i = 0; i <= n; i++) {
-      const p = lerp(a, b, i / n), q = lerp(A, B, i / n);
-      c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
-    }
-    for (let j = 1; j <= m; j++) {
-      const t = Math.pow(j / m, 1.6); // closer lines spread out, like the mesh coming toward you
-      const p = lerp(a, A, t), q = lerp(b, B, t);
-      c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
-    }
-  };
-  panel({ x: x0, y: y0 }, { x: x1, y: y0 }, { x: back.x0, y: back.y0 }, { x: back.x1, y: back.y0 }, 32, 5); // roof
-  panel({ x: x0, y: y0 }, { x: x0, y: y1 }, { x: back.x0, y: back.y0 }, { x: back.x0, y: back.y1 }, 14, 5); // left
-  panel({ x: x1, y: y0 }, { x: x1, y: y1 }, { x: back.x1, y: back.y0 }, { x: back.x1, y: back.y1 }, 14, 5); // right
-  c.restore();
-  // Posts and crossbar: white tubes, lit from the left
-  const post = (x) => {
-    const g = c.createLinearGradient(x - P, 0, x + P, 0);
-    g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#eef2f4'); g.addColorStop(1, '#a9b4bc');
-    c.fillStyle = g; c.fillRect(x - P, y0 - P, P * 2, y1 - y0 + P);
-  };
-  post(x0); post(x1);
-  const bar = c.createLinearGradient(0, y0 - P, 0, y0 + P);
-  bar.addColorStop(0, '#ffffff'); bar.addColorStop(0.55, '#eef2f4'); bar.addColorStop(1, '#a9b4bc');
-  c.fillStyle = bar; c.fillRect(x0 - P, y0 - P, x1 - x0 + P * 2, P * 2);
-  // The back netting, between you and the pitch: a faint diamond mesh over the whole view
-  c.save();
-  c.strokeStyle = 'rgba(255,255,255,.13)'; c.lineWidth = 1;
-  for (let k = -700; k < 1700; k += 24) {
-    c.beginPath(); c.moveTo(k, 0); c.lineTo(k + 650, 650); c.stroke();
-    c.beginPath(); c.moveTo(k + 650, 0); c.lineTo(k, 650); c.stroke();
-  }
-  c.restore();
-}
-
-export const monsterGoalkeeper = {
-  title: 'Monster Goalkeeper',
-  start(engine) {
-    this.engine = engine;
-    engine.ui.prompt(null); // clear the setup screen's "Hold still…"; this game writes its own messages
+// One mode of Monster Soccer (monster-soccer.js): start() it with the engine and the game, which
+// adds the button to switch to Striker on the results card.
+export const keeper = {
+  start(engine, host) {
+    this.engine = engine; this.host = host;
     this.reset();
   },
   reset() {
@@ -283,13 +159,14 @@ export const monsterGoalkeeper = {
   _finish() {
     this.phase='results'; this.ball=null;
     const stars=this.saves>=this.total*0.8?3:this.saves>=this.total*0.5?2:1;
-    saveResult('monster-goalkeeper',{score:this.saves,stars,duration:this.time},this.kid);
-    const best=topScores('monster-goalkeeper',this.kid)[0]?.score || this.saves;
+    saveResult(KEEPER_ID,{score:this.saves,stars,duration:this.time},this.kid);
+    const best=topScores(KEEPER_ID,this.kid)[0]?.score || this.saves;
     this.engine.finish({
       title: 'Super keeping!', stars,
       line: `${this.saves} saves from ${this.total} shots · Best: ${best} · Longest streak: ${this.bestStreak}`,
       say: `Well done! You saved ${this.saves} of ${this.total} shots!`,
       again: { onClick: () => this.reset() },
+      extra: this.host.switchButtons('keeper'),
     });
   },
   update(dt,input) {
@@ -370,7 +247,7 @@ export const monsterGoalkeeper = {
       c.restore();
     }
     for(const p of this.particles){c.save();c.globalAlpha=Math.max(0,p.life);oval(c,p.x,p.y,5,5,p.color);c.restore();}
-    text(c,'MONSTER GOALKEEPER',500,49,32);
+    text(c,'GOALKEEPER',500,49,32);
     text(c,`${this.saves} SAVES   ·   ${Math.min(this.shots+1,this.total)} / ${this.total} SHOTS`,500,87,22,'#b9f1ed');
     text(c,this.message,500,133,25,this.flash>0&&this.saved?'#ffe39a':'#fff7df');
     text(c,'Get any part of you in the golden circle!',500,615,20,'#e0f5e8');

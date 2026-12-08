@@ -10,11 +10,13 @@ export const GROWN_UP_CODE = '2580';
 // "Show all games for now": every game until the tab closes, without changing the saved list.
 export const SHOW_ALL_KEY = 'moveArcade.showAll';
 
+import { currentId } from './renamed.js';
+
 // The saved list, limited to games that still exist; the defaults if none of them do.
 export function releasedGames(allIds) {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(RELEASED_KEY)); } catch {}
-  const ids = Array.isArray(saved) ? saved.filter((id) => allIds.includes(id)) : [];
+  const ids = Array.isArray(saved) ? saved.map(currentId).filter((id) => allIds.includes(id)) : [];
   return ids.length ? ids : DEFAULT_RELEASED.filter((id) => allIds.includes(id));
 }
 

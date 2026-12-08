@@ -53,6 +53,9 @@ const EXPAND = {
   'b.pose.name': ['Jumping statue', 'Flamingo statue', 'Little frog statue', 'Reach for the sky statue', 'Airplane statue', 'Superhero statue', 'Ice statue'],
   'this.streak': nums(3, 20),
   'c.n': nums(2, 12),
+  // Monster Soccer, Striker: targets 1–5, count on from 1–4, 8 or 10 calls a round
+  'numberWord(c.n)': nums(1, 5), 'numberWord(hit.n)': nums(1, 5), 'numberWord(c.a)': nums(1, 4),
+  'numberWord(this.firstKick)': nums(2, 10), 'numberWord(M.calls)': ['eight', 'ten'],
   // engine/callout.js colours, and the way to go
   't.colour.name': ['red', 'blue', 'yellow', 'green', 'purple', 'orange'],
   'hit.colour.name': ['red', 'blue', 'yellow', 'green', 'purple', 'orange'],
@@ -61,12 +64,12 @@ const EXPAND = {
   // whole sentences collected from their own literals
   'this.a.praise': SKIP, 'pick(PRAISE)': SKIP, got: SKIP, 'this.q.steps[this.q.step].line': SKIP,
   'this.a.say': SKIP, 'f.thanks': SKIP, line: SKIP, lefts: SKIP, 'st.line.replace(/^Now /, \'\')': SKIP,
-  'this.message': SKIP, lead: SKIP, 'this._call(t)': SKIP,
+  'this.message': SKIP, find: SKIP, first: SKIP, lead: SKIP, 'this._call(t)': SKIP,
   // sentences written out in SENTENCES, or not speech (error text, labels built for the screen)
   'Cap(rel)': DROP, 'word(b)': DROP, 'word(sum)': DROP, 'this.saves': DROP, 'st.hint': DROP, 'WHERE[this._target()]': DROP, where: DROP,
   'err.message': DROP, 'err && err.message ? err.message : err': DROP, 'i + 1': DROP, gameId: DROP,
   'c.label': DROP, 'nameOf(c)': DROP, "Math.ceil(clamp(this.landHold / (this.kid ? 2 : 3), 0, 1) * 100)": DROP,
-  'side[0].toUpperCase()': DROP,
+  'side[0].toUpperCase()': DROP, 'numberWord(hint.a)': DROP,
 };
 
 // Sentences whose numbers depend on each other, written out in full instead of slot by slot.
@@ -84,8 +87,9 @@ const SENTENCES = {
   // Hints: "Four is behind you!", "One more than four is five! It's behind you!"
   ...['in front of you', 'behind you', 'to your left', 'to your right', 'up high', 'down low', 'on your left', 'on your right'].flatMap((w) => [
     `It's ${w}!`, ...range(1, 12).map((n) => `${numberWord(n)} is ${w}!`)])],
-  // Monster Goalkeeper result
-  'monster-goalkeeper': range(0, 12).flatMap((t) => range(0, t).map((s) => `You saved ${numberWord(s)} of ${numberWord(t)} shots!`)),
+  // Monster Soccer results (Keeper; Striker's are below)
+  'monster-soccer': [...range(0, 12).flatMap((t) => range(0, t).map((s) => `You saved ${numberWord(s)} of ${numberWord(t)} shots!`)),
+    ...range(1, 4).map((a) => `One more than ${numberWord(a)} is ${numberWord(a + 1)}!`)],
   // Settings: "Talking: On" etc. (label: value)
   common: [...[['Little kids', 'Off', 'On'], ['Talking', 'On', 'Off'], ['Menu music', 'On', 'Off'], ['Distance', 'Close', 'Middle', 'Far'],
     ['Camera picture', 'Silhouette', 'Dimmed', 'Bright', 'Hidden'], ['Fist moves', 'On', 'Off'],

@@ -17,7 +17,7 @@ See LICENSE-GRAPHICS.
 
 - squirrel.svg: 1f43f.svg (same Twemoji source and licence above).
 
-## Shoo Squirrels, Beach Ball Dodge and Monster Goalkeeper atlas
+## Shoo Squirrels, Beach Ball Dodge and Monster Soccer atlas
 
 `shoo-pool-goal.png` is a game-specific sprite atlas baked from mini-games:
 - Squirrel: `PopSquirrel.glb`, the character used by Shoo Away.

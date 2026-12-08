@@ -3,6 +3,16 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-08T10:15:00-07:00',
+    title: 'Monster Goalkeeper is now Monster Soccer, with a new Striker game',
+    items: [
+      'Monster Soccer: pick the glove to be the goalkeeper (the same game as before), or the boot to be the striker.',
+      'Striker: kick the ball at the number the voice calls. Step left or right to line up with it, then kick. A wrong number just says which way to go.',
+      'Striker, little kids: three big targets, and every kick goes into the one in front of you.',
+      'Striker needs to see your feet, so it plays at Far distance. Your saved scores and released games carry over to the new name.',
+    ],
+  },
+  {
     time: '2026-12-07T17:25:00-07:00',
     title: 'Harder little-kids Beach Ball Dodge, and a new Goalkeeper',
     items: [

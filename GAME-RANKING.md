@@ -34,7 +34,7 @@ Each criterion is scored 1–5. The score is the weighted total, also out of 5.
 | 4 | Fruit Swipe | 3 | 5 | 5 | 1 | 5 | **3.90** | 4.40 |
 | 4 | Tower Builder | 4 | 3 | 4 | 4 | 5 | **3.90** | 4.35 |
 | 7 | Shape Gate | 4 | 4 | 4 | 3 | 4 | **3.85** | 4.30 |
-| 8 | Monster Goalkeeper | 4 | 5 | 4 | 1 | 4 | **3.80** | 4.25 |
+| 8 | Monster Soccer (Keeper) | 4 | 5 | 4 | 1 | 4 | **3.80** | 4.25 |
 | 9 | Robot Walker | 4 | 3 | 4 | 5 | 3 | **3.75** | 4.25 |
 | 9 | Animal Parade | 5 | 2 | 4 | 3 | 5 | **3.75** | 4.50 |
 | 11 | Firefighter Rescue | 5 | 3 | 4 | 2 | 4 | **3.70** | 4.35 |
@@ -90,7 +90,7 @@ The tag after each idea is the criterion it should raise.
 - **Learn:** walls shaped like letters or numbers ("Make a seven!").
 - **Fun:** let kids design a wall shape by striking a pose, which then comes back as a wall in a later round.
 
-#### 8. Monster Goalkeeper (3.80)
+#### 8. Monster Soccer (3.80, scored before Striker mode)
 - **Learn:** number each monster and have the voice say which one shoots next ("Number three is kicking!").
 - **Ex:** add shots that need a jump to save (high balls) or a dive (low corner balls).
 - **Fun:** monster celebrations or sulks after each save.
@@ -207,6 +207,6 @@ The earlier movement-only ranking gave these games 3.00, 2.85 and 2.05. Those sc
 
 1. **Shuffle and randomise the fixed-sequence games** (Animal Parade, Firefighter Rescue, Big Step Adventure, Rocket Pump, Jungle Run). They give the best workouts but play the same way every time, so this is the cheapest replayability gain.
 2. **Add a small-room mode** to the games that need floor space (Number Hop, Beach Ball Dodge, Mole Stomp, Big Step Adventure).
-3. **Add number and colour calls** to action games that teach nothing yet (Snowball Fight, Monster Goalkeeper, Mole Stomp, Penguin Ice Slide, Balloon Swords). Each one reuses the existing voice clip pipeline and the gentle redirect-on-wrong pattern from Hose Heroes and Number Hop.
+3. **Add number and colour calls** to action games that teach nothing yet (Snowball Fight, Monster Soccer's Keeper mode, Mole Stomp, Penguin Ice Slide, Balloon Swords). Each one reuses the existing voice clip pipeline and the gentle redirect-on-wrong pattern from Hose Heroes and Number Hop.
 4. **Add squat and reach targets to the arm-only games** (Fruit Swipe, Hose Heroes, Balloon Swords, Toy Tidy-Up) to raise their exercise scores.
 5. ~~**Make Jungle Run self-powered**, so running in place drives the run.~~ **Done.**

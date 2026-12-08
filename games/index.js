@@ -119,11 +119,11 @@ export const GAMES = [
     load: () => import('./penguin-ice-slide/penguin-ice-slide.js').then((m) => m.penguinIceSlide),
   },
   {
-    id: 'monster-goalkeeper',
-    title: 'Monster Goalkeeper',
-    thumb: 'games/monster-goalkeeper/thumb.svg',
-    say: 'Monster Goalkeeper',
-    load: () => import('./monster-goalkeeper/monster-goalkeeper.js').then((m) => m.monsterGoalkeeper),
+    id: 'monster-soccer',
+    title: 'Monster Soccer',
+    thumb: 'games/monster-soccer/thumb.svg',
+    say: 'Monster Soccer',
+    load: () => import('./monster-soccer/monster-soccer.js').then((m) => m.monsterSoccer),
   },
   {
     id: 'mole-stomp',

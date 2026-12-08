@@ -20,6 +20,7 @@ import { buildUI } from './ui.js';
 import { SimBody } from './sim.js';
 import { GripTracker } from './grip.js';
 import { drawHandCursor } from './hand-cursor.js';
+import { currentId } from './renamed.js';
 
 const GRACE_S = 3; // player missing: game keeps running this long before auto-pause
 const PAUSE_HOLD_S = 1; // forearms crossed in an X this long = pause
@@ -63,7 +64,7 @@ export class Engine {
     this.music = new MenuMusic(music || []); // main-menu background tracks, shuffled
     const params = new URLSearchParams(location.search);
     this.simMode = params.has('sim');
-    this._autoGame = params.get('game'); // ?game=fruit-swipe skips the menu once
+    this._autoGame = params.get('game') && currentId(params.get('game')); // ?game=fruit-swipe skips the menu once
 
     this.video = document.createElement('video');
     this.video.playsInline = true;
