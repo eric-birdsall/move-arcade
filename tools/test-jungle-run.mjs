@@ -3,7 +3,7 @@
 globalThis.addEventListener = () => {};
 const { SimBody } = await import('../engine/sim.js');
 const { toFramePoints, bodyMetrics } = await import('../engine/players.js');
-const { readRun, RunSense } = await import('../games/jungle-run/sense.js');
+const { readRun, RunSense, MAX } = await import('../games/jungle-run/sense.js');
 
 let fails = 0;
 const ok = (cond, msg) => { if (!cond) { fails++; console.log('FAIL', msg); } else console.log('ok  ', msg); };
@@ -69,6 +69,18 @@ const still = () => [0, 0];
 {
   const kid = run(4, jog(1.6), { kid: true }), big = run(4, jog(1.6));
   ok(kid.drive > big.drive, `little kids reach speed with slower steps (${kid.drive.toFixed(2)} > ${big.drive.toFixed(2)})`);
+}
+// The easy-jog pace (FULL) really reaches full speed: the game's smoothed, capped speed, averaged.
+for (const [kid, rate] of [[true, 1.4], [false, 2.0]]) {
+  const sense = new RunSense(), clock = { t: 10 };
+  let speed = 0, sum = 0, n = 0;
+  const knees = jog(rate);
+  for (let f = 0; f < 8 * 30; f++) {
+    run(DT, knees, { kid, sense, clock });
+    speed += (sense.drive - speed) * Math.min(1, DT * 3); // as jungle-run.js smooths it
+    if (f >= 4 * 30) { sum += Math.min(MAX, speed); n++; }
+  }
+  ok(sum / n >= 0.97, `${kid ? 'little kids' : 'grown-ups'}: ${Math.round(rate * 60)} steps a minute is full speed (${Math.round((sum / n) * 100)}%)`);
 }
 // A small march, not high knees: each knee and foot only `lift` body units up in turn.
 {

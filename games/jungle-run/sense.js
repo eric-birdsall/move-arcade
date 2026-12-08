@@ -6,11 +6,14 @@
 // body units (scale ≈ shoulder width), and a slow baseline is subtracted, so standing a little
 // turned or closer to the camera doesn't change how big a step has to be.
 //
-// drive (0 … MAX) is the run speed as a share of the race speed: each step tops it up and it
-// fades between steps, so it settles where the step rate is (FULL steps a second = 1).
+// drive is the run speed as a share of the race speed: each step tops it up and it fades between
+// steps, so on average it sits at the step rate over FULL (FULL steps a second = 1). It rises and
+// falls around that average with every step, so the game caps the smoothed speed at MAX, never
+// drive itself: capping each peak would pull the average down (FULL steps gave only 82–92%).
 // No imports, so tools/test-jungle-run.mjs can run it in node.
 
-const MAX = 1.2; // running faster than FULL makes you up to 20% faster
+export const MAX = 1.2; // running faster than FULL makes you up to 20% faster
+const CEIL = 2; // just a bound on drive, well above MAX, so a sprint doesn't coast on for long
 const FADE = 1.2; // per second: stop running and you coast to a stop in about two seconds
 const FULL = { kid: 1.4, big: 2.0 }; // steps a second for full speed: an easy jog
 // One leg this much higher than the other (knee + half the ankle). Seen from the front a lifted
@@ -70,7 +73,7 @@ export class RunSense {
     this.last = side;
     this.steps++;
     this.lastStepAt = t;
-    this.drive = Math.min(MAX, this.drive + FADE / FULL[k]);
+    this.drive = Math.min(CEIL, this.drive + FADE / FULL[k]);
     return true;
   }
 }

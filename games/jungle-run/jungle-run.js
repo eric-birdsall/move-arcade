@@ -15,7 +15,7 @@
 import { say } from '../../engine/voice.js';
 import { rnd, pick, clamp, EYE, BACK, LANE, NEAR } from './world.js';
 import { drawing, BANANA_URL } from './draw.js';
-import { readRun, RunSense } from './sense.js';
+import { readRun, RunSense, MAX as MAX_RUN } from './sense.js';
 
 const LEVEL_KEY = 'moveArcade.jungleRun.level';
 const G = 2400, JV = 1000; // virtual px/s², jump speed → about 0.83 s in the air, 208 px high
@@ -234,7 +234,7 @@ export const jungleRun = {
       P.pace = Math.min(1, P.pace + sdt * 0.9); // recovery after a bump or mud
       P.run += (this.runner.drive - P.run) * Math.min(1, dt * 3); // smooths out the single steps
       // In the air you keep the speed you took off with, and a jump always carries you over.
-      v = P.ground ? R.speed * P.pace * P.run : P.airV;
+      v = P.ground ? R.speed * P.pace * Math.min(MAX_RUN, P.run) : P.airV;
       this._runCues(dt);
     } else if (this.phase === 'finish') {
       R.fin += dt;
@@ -247,7 +247,7 @@ export const jungleRun = {
     if (P.mud > 0) P.mud -= sdt;
     if (P.buf > 0 && P.ground && P.stumble <= 0 && this.phase === 'run') {
       P.vy = JV; P.ground = false; P.buf = 0; sfx.jump(); this._dust(6);
-      P.airV = Math.max(R.speed * P.pace * P.run, R.speed * 0.85);
+      P.airV = Math.max(R.speed * P.pace * Math.min(MAX_RUN, P.run), R.speed * 0.85);
       // If the helper had stopped time, restart it now so the jump takes off (and doesn't land at once).
       if (this.timeScale < 0.3) this.timeScale = 0.3;
     }

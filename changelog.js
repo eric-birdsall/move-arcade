@@ -3,6 +3,13 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-08T16:55:00-07:00',
+    title: 'Jungle Run: full speed at an easy jog',
+    items: [
+      'Reaching top speed is much easier: an easy jog in place now really gets you there, no sprinting needed.',
+    ],
+  },
+  {
     time: '2026-12-08T16:40:00-07:00',
     title: 'Jungle Run is on the kids\' menu, and easier to run',
     items: [
