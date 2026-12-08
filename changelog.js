@@ -9,6 +9,7 @@ export const CHANGELOG = [
       'Jungle Run is now one of the games on the kids\' menu.',
       'Running in place is easier: a normal march gets you going, so you don\'t need high knees.',
       'An easy jog is enough for full speed.',
+      'Jungle Run bananas are now proper 3D-looking bananas.',
     ],
   },
   {

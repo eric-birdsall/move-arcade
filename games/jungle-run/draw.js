@@ -3,6 +3,17 @@
 import { settings } from '../../engine/settings.js';
 import { clamp, hash, LANE, FROG_X, PATH, WALL, ROOF, DRAW, NEAR, HAZE, SLOT, fogged } from './world.js';
 
+// The banana: a picture baked from mini-games' Kenney banana model (assets/README.md). The flat
+// drawn banana stands in until it has loaded (and in node tests, where there's no Image).
+export const BANANA_URL = new URL('./assets/banana.png', import.meta.url).href;
+let bananaImg = null;
+function bananaSprite() {
+  if (typeof Image === 'undefined') return null;
+  if (!bananaImg) { bananaImg = new Image(); bananaImg.src = BANANA_URL; }
+  return bananaImg.complete && bananaImg.naturalWidth ? bananaImg : null;
+}
+bananaSprite();
+
 // Drawing methods of the game object (mixed into it in jungle-run.js, so `this` is the game).
 export const drawing = {
   // A gradient along one screen axis for a plane whose screen coordinate is v + K / depth, hazed with depth.
@@ -423,7 +434,17 @@ export const drawing = {
 
   _drawBanana(x, y, s = 1, seed = x) {
     const c = this.ctx;
-    c.save(); c.translate(x, y + Math.sin(this.time * 4 + seed * 0.05) * 3); c.scale(s, s); c.rotate(-0.3 + Math.sin(this.time * 2 + seed) * 0.2);
+    c.save(); c.translate(x, y + Math.sin(this.time * 4 + seed * 0.05) * 3); c.scale(s, s);
+    const img = bananaSprite();
+    if (img) {
+      // The picture is already tipped like the drawn one; it just sways.
+      const w = 50, h = w * img.naturalHeight / img.naturalWidth;
+      c.rotate(Math.sin(this.time * 2 + seed) * 0.2);
+      c.drawImage(img, -w / 2, -h / 2, w, h);
+      c.restore();
+      return;
+    }
+    c.rotate(-0.3 + Math.sin(this.time * 2 + seed) * 0.2);
     c.lineCap = 'round';
     for (const [col, w] of [['#b07f00', 12], ['#ffd84d', 8]]) {
       c.strokeStyle = this._col(col); c.lineWidth = w;
@@ -498,7 +519,7 @@ export const drawing = {
       if (p.star) this._star(p.x, p.y, p.r * 1.6, p.col); else this._circle(p.x, p.y, p.r, p.col);
     }
     c.globalAlpha = 1;
-    const tx = 36 * this.SC, ty = 34 * this.SC;
+    const tx = 44 * this.SC, ty = 34 * this.SC;
     for (const f of this.flyers) {
       const k = clamp(f.t / 0.55, 0, 1), e = k * k;
       const x = f.x + (tx - f.x) * e, y = f.y + (ty - f.y) * e - Math.sin(k * Math.PI) * H * 0.12;
@@ -581,11 +602,11 @@ export const drawing = {
 
   _drawHUD() {
     const c = this.ctx, { VW, R, P, F } = this;
-    this._drawBanana(36, 34, 1.15);
+    this._drawBanana(44, 34, 1.05);
     c.font = '800 34px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
     c.textAlign = 'left'; c.textBaseline = 'middle';
-    c.lineWidth = 6; c.strokeStyle = '#3b2a1a'; c.strokeText(R.got, 62, 36);
-    c.fillStyle = '#fff'; c.fillText(R.got, 62, 36);
+    c.lineWidth = 6; c.strokeStyle = '#3b2a1a'; c.strokeText(R.got, 76, 36);
+    c.fillStyle = '#fff'; c.fillText(R.got, 76, 36);
     // Race progress: monkey and frog heading for the flag. Leaves room for the prompt below it.
     const bw = Math.min(VW * 0.4, 420), bx = (VW - bw) / 2, by = 18;
     this._rrect(bx - 4, by - 4, bw + 8, 22, 11, 'rgba(0,0,0,.25)');

@@ -14,7 +14,7 @@
 
 import { say } from '../../engine/voice.js';
 import { rnd, pick, clamp, EYE, BACK, LANE, NEAR } from './world.js';
-import { drawing } from './draw.js';
+import { drawing, BANANA_URL } from './draw.js';
 import { readRun, RunSense } from './sense.js';
 
 const LEVEL_KEY = 'moveArcade.jungleRun.level';
@@ -33,9 +33,8 @@ const STYLE = `
 .jr-prize { display: flex; align-items: center; justify-content: center; gap: 48px; }
 .jr-prize svg.medal { width: min(22vh, 180px); height: auto; }
 .jr-bn { color: #ffe14d; display: flex; align-items: center; gap: 14px; font-size: min(14vh, 110px); font-weight: 800; }
-.jr-bn svg { width: min(12vh, 100px); height: auto; }
+.jr-bn img { width: min(14vh, 120px); height: auto; }
 `;
-const BANANA_SVG = '<svg viewBox="0 0 60 50" aria-hidden="true"><path d="M8 14 Q14 44 50 38" stroke="#b07f00" stroke-width="15" fill="none" stroke-linecap="round"/><path d="M8 14 Q14 44 50 38" stroke="#ffd84d" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="8" cy="12" r="3.5" fill="#6b4a12"/><circle cx="51" cy="38" r="3" fill="#6b4a12"/></svg>';
 
 // ---------- sound effects ----------
 let AC = null;
@@ -404,7 +403,7 @@ export const jungleRun = {
         <circle cx="60" cy="102" r="50" fill="${won ? '#d99a00' : '#8f9ba3'}"/><circle cx="60" cy="102" r="40" fill="${won ? '#ffd23f' : '#d5dde2'}"/>
         <text x="60" y="122" text-anchor="middle" font-size="56" font-weight="bold" fill="#fff">${won ? 1 : 2}</text>
       </svg>
-      <div class="jr-bn">${BANANA_SVG}<span>${n}</span></div>`;
+      <div class="jr-bn"><img src="${BANANA_URL}" alt=""><span>${n}</span></div>`;
     this.tapEl.classList.add('ma-hidden');
     const got = n === 1 ? 'You got one banana!' : `You got ${words(n)} bananas!`;
     this.engine.finish({
