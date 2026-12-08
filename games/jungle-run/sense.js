@@ -12,8 +12,12 @@
 
 const MAX = 1.2; // running faster than FULL makes you up to 20% faster
 const FADE = 1.2; // per second: stop running and you coast to a stop in about two seconds
-const FULL = { kid: 1.6, big: 2.3 }; // steps a second for full speed
-const LEG_T = { kid: 0.16, big: 0.2 }; // one leg this much higher than the other (knee + half the ankle)
+const FULL = { kid: 1.4, big: 2.0 }; // steps a second for full speed: an easy jog
+// One leg this much higher than the other (knee + half the ankle). Seen from the front a lifted
+// knee mostly comes toward the camera, so even a good march only raises it a little on screen:
+// 0.12 is a knee about 5 cm up plus the foot off the floor. Two steps need a swing of 2T, side to
+// side, so tracking jitter standing still (a few hundredths) doesn't count.
+const LEG_T = { kid: 0.1, big: 0.12 };
 const ARM_T = { kid: 0.4, big: 0.5 }; // one wrist this much higher than the other
 
 // Per-frame step signal, or null when the player isn't tracked.

@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-08T16:29:00-07:00',
+    title: 'Jungle Run is on the kids\' menu, and easier to run',
+    items: [
+      'Jungle Run is now one of the games on the kids\' menu.',
+      'Running in place is easier: a normal march gets you going, so you don\'t need high knees.',
+      'An easy jog is enough for full speed.',
+    ],
+  },
+  {
     time: '2026-12-08T11:27:00-07:00',
     title: 'Backyard Apple Catch: hear when time is nearly up, and it speeds up',
     items: [

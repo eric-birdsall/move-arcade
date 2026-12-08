@@ -70,6 +70,31 @@ const still = () => [0, 0];
   const kid = run(4, jog(1.6), { kid: true }), big = run(4, jog(1.6));
   ok(kid.drive > big.drive, `little kids reach speed with slower steps (${kid.drive.toFixed(2)} > ${big.drive.toFixed(2)})`);
 }
+// A small march, not high knees: each knee and foot only `lift` body units up in turn.
+{
+  const legsLm = (side, lift, jitter = 0) => {
+    const lm = Array.from({ length: 33 }, () => ({ x: 640, y: 300, v: 0.1 }));
+    const j = () => (Math.random() - 0.5) * 2 * jitter * 100;
+    lm[11] = { x: 590, y: 300, v: 1 }; lm[12] = { x: 690, y: 300, v: 1 };
+    lm[23] = { x: 610, y: 420, v: 1 }; lm[24] = { x: 670, y: 420, v: 1 };
+    lm[25] = { x: 610, y: 520 - (side === 0 ? lift * 100 : 0) + j(), v: 1 }; lm[26] = { x: 670, y: 520 - (side === 1 ? lift * 100 : 0) + j(), v: 1 };
+    lm[27] = { x: 610, y: 620 - (side === 0 ? lift * 100 : 0) + j(), v: 1 }; lm[28] = { x: 670, y: 620 - (side === 1 ? lift * 100 : 0) + j(), v: 1 };
+    return { player: { present: true, lm, metrics: { shouldersOk: true, scale: 100 } }, view };
+  };
+  const march = (lift, kid, rate = 2, jitter = 0) => {
+    const sense = new RunSense();
+    let t = 0;
+    for (let f = 0; f < 150; f++) { t += DT; sense.update(readRun(legsLm(lift ? Math.floor(t * rate) % 2 : -1, lift, jitter)), t, DT, { kid }); }
+    return sense;
+  };
+  const big = march(0.09, false), kid = march(0.07, true);
+  ok(big.steps >= 8 && big.drive > 0.6, `a small march (knee and foot 0.09 up) runs (${big.steps} steps, ${big.drive.toFixed(2)})`);
+  ok(kid.steps >= 8 && kid.drive > 0.6, `little kids: an even smaller march (0.07) runs (${kid.steps} steps, ${kid.drive.toFixed(2)})`);
+  const shuffle = march(0.04, false);
+  ok(shuffle.steps === 0, `just shifting weight (0.04) isn't running (${shuffle.steps})`);
+  const noisy = march(0, true, 2, 0.04);
+  ok(noisy.steps <= 1, `standing still with tracking jitter doesn't run (${noisy.steps})`);
+}
 // Arms only: legs out of view → alternating wrists.
 {
   const sense = new RunSense();
