@@ -26,8 +26,17 @@ g._move(.25,input);assert(Math.abs(g.me.x-1.1)<1e-8,'source knockback distance')
 reset();g.me.x=2.2;g.me.trip={vx:4.4,vy:0,left:.25};g._move(.25,input);assert.equal(g.phase,'splash','normal knockback can end the run');
 g.update(1.3,input);assert.equal(g.phase,'results');assert(finished.line.includes('seconds survived'));
 reset(true);g.me.x=2.2;g.me.trip={vx:4.4,vy:0,left:.25};g._move(.25,input);assert.equal(g.phase,'play');assert.equal(g.me.x,2.25,'kids stay on raft');
-assert(g.schedule.every(w=>w.axis==='z'&&w.speed===3&&!w.partner),'kids use slow single throws');
-assert(g.schedule.every(w=>w.launch-w.at>=1.99),'kids get longer warnings');
+{const S=g.schedule,in1=S.filter(w=>w.at<30),in3=S.filter(w=>w.at>=60);
+assert(in1.length&&in1.every(w=>w.axis==='z'&&w.speed===3&&!w.partner&&w.launch-w.at>=1.99),'kids wave 1: slow single up-and-down throws, long warning');
+assert(S.some(w=>w.axis==='x'),'kids later waves come from the sides too');
+assert(in3.every(w=>w.speed<=3.8&&w.launch-w.at>=1.49),'kids wave 3 stays gentler than normal');
+assert(S.filter(w=>!w.partner).every(w=>w.aim),'every kid throw aims at the player');
+assert(S.every(w=>!w.partner||Math.abs(w.offset)>=2),'kid doubles leave a clear gap');
+assert(S.every(w=>w.at<90),'kid throws fit the round');
+const {kidWaveAt}=await import('../games/beach-ball-dodge/beach-ball-dodge.js');
+assert.deepEqual([0,29.9,30,59.9,60,89.9,95].map(kidWaveAt),[1,1,2,2,3,3,3],'kid waves every 30 s');
+let doubles=0;for(let seed=1;seed<40;seed++){g.seed=seed;doubles+=(await import('../games/beach-ball-dodge/beach-ball-dodge.js')).kidSchedule(seed).filter(w=>w.partner).length;}
+assert(doubles>0,'kid wave 3 sometimes throws two');}
 reset();g.schedule=[];g.time=89.99;g.update(.02,input);assert.equal(g.phase,'results','dry finish at round limit');
 reset();g.time=2;g.me.x=.4;g.schedule=[{id:1,axis:'z',dir:1,aim:true,target:0,lane:0,at:2,launch:3.1,speed:4}];g._bots(.03);assert.equal(g.schedule[0].lane,.4);
 g.me.x=1.7;g.time=2.5;g._bots(.03);assert.equal(g.schedule[0].lane,.4,'warned lane stays locked');

@@ -4,7 +4,7 @@ import { settings, setSetting } from './settings.js';
 import { say } from './voice.js';
 import { buildSettingsScreen } from './settings-screen.js';
 import { buildChangelogScreen, formatTime } from './changelog-screen.js';
-import { GROWN_UP_CODE, menuGames, releasedGames, saveReleasedGames, sessionShowAll, setSessionShowAll, devShowAll } from './released.js';
+import { GROWN_UP_CODE, activeIds, menuGames, releasedGames, saveReleasedGames, sessionShowAll, setSessionShowAll, devShowAll } from './released.js';
 
 // Small gear drawn as SVG (no emoji).
 const GEAR_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${(() => {
@@ -163,7 +163,9 @@ export function buildUI(root, { title, games = null, changelog = null }) {
         ${devShowAll() ? '<div class="ma-hint">Every game shows here anyway (this computer, or ?all). Add ?kids to the address to see the kids\' menu.</div>' : ''}
         <label class="ma-check"><input type="checkbox" data-show-all> Show all games for now</label>
         <div class="ma-hint">Ticked games show on the main menu, on this device. Show all lasts until this tab closes.</div>
-        ${games.map((g) => `<label class="ma-check"><input type="checkbox" data-release="${g.id}"> ${g.title}</label>`).join('')}
+        ${games.filter((g) => !g.inactive).map((g) => `<label class="ma-check"><input type="checkbox" data-release="${g.id}"> ${g.title}</label>`).join('')}
+        ${games.some((g) => g.inactive) ? `<div class="ma-hint">Inactive (too like another game; can't be released):</div>
+        ${games.filter((g) => g.inactive).map((g) => `<label class="ma-check ma-inactive"><input type="checkbox" disabled> ${g.title} <span class="ma-tag">Inactive</span></label>`).join('')}` : ''}
       </div>
     </div>` : ''}
     <div class="ma-hint">Pause: cross your arms in an X, or Esc. Pick a button: hold an open hand on it, or close your hand into a fist over it. On the main menu, with fist moves on, only a fist picks. Air Paint: make a fist to paint.</div>`);
@@ -237,7 +239,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     openBox.classList.add('ma-hidden');
   };
   const syncGameBoxes = () => {
-    const released = releasedGames(games.map((g) => g.id));
+    const released = releasedGames(activeIds(games));
     openBox.querySelectorAll('[data-release]').forEach((b) => { b.checked = released.includes(b.dataset.release); });
     openBox.querySelector('[data-show-all]').checked = sessionShowAll();
   };

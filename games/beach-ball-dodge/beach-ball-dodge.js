@@ -1,8 +1,8 @@
-import { wireSchedule, settleLane, waveAt, wireAt, catches, inLane, shoveDistance } from './rules.js';
+import { wireSchedule, settleLane, waveAt, rng, wireAt, catches, inLane, shoveDistance } from './rules.js';
 import { renderPool } from './scene.js';
 // Beach Ball Dodge: mini-games' square pool float, scheduled waves and knockback.
-// Normal mode ends on a splash or after 90 seconds. Little kids get slower
-// single throws, longer warnings and protected edges. Motion, touch and keyboard
+// Normal mode ends on a splash or after 90 seconds. Little kids get three gentle
+// 30-second waves (KID_WAVES), longer warnings and protected edges. Motion, touch and keyboard
 // controls are retained; artwork is baked locally with no runtime 3D dependency.
 
 import { say } from '../../engine/voice.js';
@@ -15,6 +15,32 @@ export const KIND = 'livewire';
 const ID = 'beach-ball-dodge';
 const ROUND = 90;
 const HALF=MAP.pool/2,FR=MAP.float/2,BALL_R=.4;
+
+// Little kids: three 30-second waves that get a bit harder, never as hard as normal mode
+// (no crossing or three-ball throws, and the edges keep you on the float). Every single ball
+// aims at the player, so each one needs a real dodge.
+export const KID_WAVES = [
+  { until: 30, speed: 3.0, warn: 2.0, gap: 3.5, axes: ['z'], doubles: 0 }, // up and down only
+  { until: 60, speed: 3.4, warn: 1.7, gap: 3.2, axes: ['z', 'x'], doubles: 0 }, // from the sides too
+  { until: 90, speed: 3.8, warn: 1.5, gap: 3.0, axes: ['z', 'x'], doubles: 0.35 }, // sometimes two at once
+];
+export const kidWaveAt = (t) => Math.min(KID_WAVES.length, KID_WAVES.findIndex((w) => t < w.until) + 1 || KID_WAVES.length);
+export function kidSchedule(seed, until = ROUND) {
+  const rand = rng(seed), side = () => (rand() < 0.5 ? -1 : 1), wires = [];
+  let t = 2, id = 1;
+  while (t < until) {
+    const w = KID_WAVES[kidWaveAt(t) - 1];
+    const axis = w.axes[Math.floor(rand() * w.axes.length) % w.axes.length], dir = side();
+    const at = t, launch = t + w.warn, first = id;
+    wires.push({ id: id++, axis, dir, speed: w.speed, at, launch, lane: 0, aim: true, target: 0 });
+    // A second ball beside the first, at least 2 m away, so there's always a clear spot.
+    if (rand() < w.doubles)
+      wires.push({ id: id++, axis, dir, speed: w.speed, at, launch, lane: 0, partner: first,
+        offset: side() * Math.round((2 + rand() * 0.6) * 100) / 100 });
+    t += w.gap;
+  }
+  return wires;
+}
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -73,14 +99,7 @@ export const beachBallDodge = {
     this.dodged = 0; this.bonks = 0; this.splashes = 0;
     this.base = null; this.manualT = Infinity; this.message = ''; this.msgT = 0;
     this.seed = (Math.random()*2**32)>>>0;
-    this.schedule = wireSchedule(this.seed, ROUND);
-    if (this.kid) {
-      // Repeat the introductory single-lane wave with extra warning time.
-      const intro = wireSchedule(this.seed, 14).filter(w=>w.at<14);
-      this.schedule = Array.from({length:7},(_,group)=>intro.map((w,i)=>({
-        ...w,id:group*intro.length+i+1,at:w.at+group*14,launch:w.at+group*14+2,speed:3,
-      }))).flat().filter(w=>w.at<ROUND);
-    }
+    this.schedule = this.kid ? kidSchedule(this.seed, ROUND) : wireSchedule(this.seed, ROUND);
     this.bots = []; this.wave = 1;
     this.engine.finish(null);
     say(this.kid
@@ -172,7 +191,7 @@ export const beachBallDodge = {
   },
 
   _bots(dt) {
-    const wave = this.kid ? 1 : waveAt(this.time);
+    const wave = this.kid ? kidWaveAt(this.time) : waveAt(this.time);
     if (wave !== this.wave) { this.wave=wave;this._msg(`Wave ${wave}!`,true); }
     for (const w of this.schedule) {
       if (w.at > this.time) continue;

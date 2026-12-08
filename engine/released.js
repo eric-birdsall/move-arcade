@@ -40,9 +40,13 @@ export function devShowAll(search = location.search) {
   return ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 }
 
-// Which games the main menu shows right now, in menu order.
+// Games that can be released: all but those marked `inactive` in games/index.js.
+export const activeIds = (games) => games.filter((g) => !g.inactive).map((g) => g.id);
+
+// Which games the main menu shows right now, in menu order. Inactive games show only with
+// Show all or the developer bypass, never as released.
 export function menuGames(games) {
   if (devShowAll() || sessionShowAll()) return games;
-  const released = releasedGames(games.map((g) => g.id));
+  const released = releasedGames(activeIds(games));
   return games.filter((g) => released.includes(g.id));
 }

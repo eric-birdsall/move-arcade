@@ -3,6 +3,16 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-07T17:25:00-07:00',
+    title: 'Harder little-kids Beach Ball Dodge, and a new Goalkeeper',
+    items: [
+      'Monster Goalkeeper: one monster kicks, and a golden circle shows where the ball is going. It always lands somewhere you are not, so move any part of you into the circle to save it.',
+      'Monster Goalkeeper: a new stadium. A real-looking goal with posts and a net, a mowed pitch with its markings, and fans in the stands. The kicker stands off to the side, so you can stand in the middle of the goal and still see it.',
+      'Monster Goalkeeper, little kids: the balls get a little quicker each shot.',
+      'Beach Ball Dodge, little kids: three waves that get harder. First up and down, then from the sides, then sometimes two balls at once. Every ball is aimed at you.',
+    ],
+  },
+  {
     time: '2026-12-07T15:30:00-07:00',
     title: 'Number Hop and Tower Builder up close',
     items: [

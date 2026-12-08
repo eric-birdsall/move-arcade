@@ -1,13 +1,14 @@
 // The mini-games shown on the main menu, in menu order.
 // To add a game: make games/<id>/<id>.js exporting a game object (see PLAN.md, "Engine API"),
 // then add an entry here. `say` is what the menu speaks when a hand hovers the card.
+// `inactive: true` keeps a game off the kids' menu: it can't be released in the gear panel.
 // `thumb` is a 16:9 screenshot (path from the site root). No emoji: use real screenshots or drawn art.
 
 export const GAMES = [
   {
     id: 'backyard-apple-catch',
     title: 'Backyard Apple Catch',
-    thumb: 'games/backyard-apple-catch/thumb.svg',
+    thumb: 'games/backyard-apple-catch/thumb.jpg',
     say: 'Backyard Apple Catch',
     load: () => import('./backyard-apple-catch/backyard-apple-catch.js').then(m => m.backyardAppleCatch),
   },
@@ -28,7 +29,7 @@ export const GAMES = [
   {
     id: 'number-hop',
     title: 'Number Hop',
-    thumb: 'games/number-hop/thumb.svg',
+    thumb: 'games/number-hop/thumb.jpg',
     say: 'Number Hop',
     load: () => import('./number-hop/number-hop.js').then((m) => m.numberHop),
   },
@@ -62,6 +63,7 @@ export const GAMES = [
   },
   {
     id: 'balloon-swords',
+    inactive: true, // too like another game (GAME-RANKING.md): never released to kids
     title: 'Balloon Swords',
     thumb: 'games/balloon-swords/thumb.svg',
     say: 'Balloon Swords',
@@ -95,6 +97,7 @@ export const GAMES = [
   },
   {
     id: 'valley-wings',
+    inactive: true, // too like another game (GAME-RANKING.md): never released to kids
     title: 'Valley Wings',
     thumb: 'games/valley-wings/thumb.svg',
     say: 'Valley Wings',
@@ -109,6 +112,7 @@ export const GAMES = [
   },
   {
     id: 'penguin-ice-slide',
+    inactive: true, // too like another game (GAME-RANKING.md): never released to kids
     title: 'Penguin Ice Slide',
     thumb: 'games/penguin-ice-slide/thumb.svg',
     say: 'Penguin Ice Slide',
