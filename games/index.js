@@ -121,7 +121,7 @@ export const GAMES = [
   {
     id: 'monster-soccer',
     title: 'Monster Soccer',
-    thumb: 'games/monster-soccer/thumb.svg',
+    thumb: 'games/monster-soccer/thumb.jpg',
     say: 'Monster Soccer',
     load: () => import('./monster-soccer/monster-soccer.js').then((m) => m.monsterSoccer),
   },
