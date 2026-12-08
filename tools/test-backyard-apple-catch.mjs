@@ -1,15 +1,15 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-let saves=0,finished;
+let saves=0,finished;const said=[];globalThis.testSay=t=>said.push(t);
 globalThis.testSave=()=>saves++;
 const source=fs.readFileSync('games/backyard-apple-catch/backyard-apple-catch.js','utf8')
 .replace("import { settings } from '../../engine/settings.js';", "const settings={feed:'silhouette'};")
-.replace("import { say } from '../../engine/voice.js';",'const say=()=>{};')
+.replace("import { say } from '../../engine/voice.js';",'const say=globalThis.testSay;')
 .replace("import { saveResult, topScores } from '../../engine/storage.js';",'const saveResult=globalThis.testSave,topScores=()=>[];');
 const {backyardAppleCatch:g}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const input={W:1000,H:650,view:{box:{},toScreen:p=>p},player:{present:true,metrics:{shouldersOk:true,shoulderMid:{x:500,y:320},hipMid:{x:500,y:505},scale:160}},hands:{left:{visible:true,x:440,y:480},right:{visible:true,x:560,y:480}}};
 g.start({input,ui:{prompt(){}},finish:r=>finished=r});
-g.update(4.1,input);assert.equal(g.phase,'play');assert.equal(g.basket.x,500);assert.equal(g.basket.y,480);
+g.update(4.9,input);assert.equal(g.phase,'ready','the intro has time to finish');g.update(0.2,input);assert.equal(g.phase,'play');assert.equal(g.basket.x,500);assert.equal(g.basket.y,480);
 assert.equal(g.basket.w,220,'larger basket');
 input.hands.left.x=800;input.hands.right.x=950;g._track(input);assert.equal(g.basket.x,530,'sideways hand reach is limited');
 assert.ok(g.basket.x+g.basket.w*.42<635,'reaching stays inside the body column');
@@ -24,16 +24,27 @@ assert.equal(g.wantsMask,true);
 let pineOnly=false,triple=false;
 for(let n=0;n<2000;n++) {g._newWave();const a=g.wave.items.filter(i=>i.kind==='apple').length;assert.ok(a<=1);assert.equal(new Set(g.wave.items.map(i=>i.lane)).size,g.wave.items.length);pineOnly ||= a===0;triple ||= a===1&&g.wave.items.length===3;}
 assert.ok(pineOnly&&triple);
+// Little kids: at most two things at once.
+g.kid=true;for(let n=0;n<2000;n++){g._newWave();assert.ok(g.wave.items.length<=2);}g.kid=false;
 g.wave=null;g.next=99;
 const drop=kind=>{g.items=[{kind,x:500,y:470,vy:200,rot:0}];g.update(.1,input);};
-drop('apple');assert.equal(g.score,1);assert.equal(g.items.length,0);
-drop('pinecone');assert.equal(g.score,0);assert.equal(g.bonks,1);
-drop('pinecone');assert.equal(g.score,0);
-g.items=[{kind:'apple',x:230,y:470,vy:200,rot:0}];g.update(.1,input);assert.equal(g.score,0);
+said.length=0;
+drop('apple');assert.equal(g.score,1);assert.equal(g.items.length,0);assert.deepEqual(said,['One apple!'],'each catch is counted aloud');
+drop('apple');assert.equal(g.score,2);assert.equal(said.at(-1),'2 apples!');
+// No-fail: a pinecone bounces out and never takes an apple away; only the first one is explained.
+drop('pinecone');assert.equal(g.score,2);assert.equal(g.bonks,1);assert.equal(said.at(-1),'Boing! Pinecones bounce out.');
+assert.ok(g.items[0].bounced&&g.items[0].vy<0,'pinecone bounces up and out');
+for(let n=0;n<20;n++)g.update(.1,input);assert.equal(g.items.length,0);assert.equal(g.score,2,'a bounced pinecone is never caught again');
+said.length=0;drop('pinecone');assert.equal(g.score,2);assert.equal(said.length,0);
+g.items=[{kind:'apple',x:230,y:470,vy:200,rot:0}];g.update(.1,input);assert.equal(g.score,2);
 // A lingering apple prevents another wave even after the timer elapses.
 g.next=0;g.wave=null;g.items=[{kind:'apple',x:230,y:200,vy:0,rot:0}];g.update(.1,input);assert.equal(g.wave,null);
-input.player.present=false;drop('apple');assert.equal(g.score,0);assert.equal(g.basket.active,false);
-input.player.present=true;g.left=.01;g.update(.1,input);assert.equal(g.phase,'results');assert.equal(saves,1);assert.match(finished.line,/0 apples/);
+input.player.present=false;g.left=60;said.length=0;drop('apple');assert.equal(g.score,2);assert.equal(g.basket.active,false);
+// Out of view: spoken after a second, then every 8 s, not every frame.
+for(let n=0;n<10;n++)g.update(.1,input);assert.deepEqual(said,['Step into view to hold the basket.']);
+for(let n=0;n<80;n++)g.update(.1,input);assert.equal(said.length,2);
+input.player.present=true;g.score=1;g.left=.01;g.update(.1,input);assert.equal(g.phase,'results');assert.equal(saves,1);
+assert.match(finished.line,/^1 apple ·/);assert.equal(finished.say,'You finished with one apple!');
 g.update(.1,input);assert.equal(saves,1);
 finished.again.onClick();assert.equal(g.phase,'ready');assert.equal(g.score,0);assert.equal(g.items.length,0);
 // Exercise all drawing calls without requiring a camera or browser.

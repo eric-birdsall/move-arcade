@@ -205,6 +205,15 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **No-fail:** after 35 s (kids 28 s) with 6 s of no progress, the animal says "Good try!" and moves on. Hold moves drain slowly instead of resetting when you wobble.
 - Keys: Space does the move outside `?sim=1` (hold it for hold moves); M in `?sim=1`. A self view sits bottom right; the parade line top left shows who is next.
 
+## Backyard Apple Catch
+
+`games/backyard-apple-catch/backyard-apple-catch.js`, sprites in `assets/` (baked from mini-games by `tools/export-apple-catch-sprites.py`). A 1000 × 650 playfield with three drop lanes under one backyard tree, the player's camera cutout behind the falling things.
+- **Basket:** follows the hips (side steps pick the lane); hands nudge it at most 30 units sideways and set its height (210–550). Catches use a swept rim crossing, so fast falls can't skip it. With the body out of view the basket greys out and the round freezes.
+- **Waves:** one at a time; the branch shakes with a preview ring before dropping 1–3 things in different lanes, at most one apple. Little kids: at most two things, 85% chance of an apple (72% normal), slower falls.
+- **No-fail:** a pinecone in the basket bounces out with "Boing!" and costs nothing; the first one each round says "Boing! Pinecones bounce out."
+- **Voice:** a short intro that ends inside the 5 s countdown; every catch is counted aloud ("One apple!", "Two apples!"); out of view for 1 s, "Step into view to hold the basket." (again every 8 s). Results: apples, best and stars (7 / 15).
+- Test: `node tools/test-backyard-apple-catch.mjs`.
+
 ## Monster Soccer
 
 `games/monster-soccer/`: `monster-soccer.js` is the game (a picture picker, then one of two modes, with a switch button on each results card); `keeper.js` and `striker.js` are the modes; `stadium.js` draws both views (from behind your goal, and facing the other goal). Was Monster Goalkeeper: `engine/renamed.js` maps the old id in `?game=`, the released list and saved scores. Keeper scores stay under `monster-soccer`; Striker's are `monster-soccer-striker`.

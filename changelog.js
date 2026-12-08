@@ -3,6 +3,17 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-08T11:05:00-07:00',
+    title: 'Backyard Apple Catch: kinder pinecones, and it counts your apples',
+    items: [
+      'The voice counts every apple you catch: "One apple! Two apples!"',
+      'Pinecones bounce out of the basket with a "Boing!" and never take an apple away.',
+      'A shorter start: "Catch the apples! Step side to side to move your basket." It finishes before the first apple falls.',
+      'If you step out of view, the voice tells you to step back in.',
+      'Little kids get fewer pinecones, and never three things falling at once.',
+    ],
+  },
+  {
     time: '2026-12-08T10:15:00-07:00',
     title: 'Monster Goalkeeper is now Monster Soccer, with a new Striker game',
     items: [

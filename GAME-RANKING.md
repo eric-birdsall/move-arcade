@@ -42,12 +42,13 @@ Each criterion is scored 1–5. The score is the weighted total, also out of 5.
 | 13 | Hose Heroes | 2 | 3 | 5 | 4 | 5 | **3.60** | 4.10 |
 | 14 | Valley Wings | 4 | 4 | 4 | 1 | 4 | **3.55** | 4.00 |
 | 15 | Jungle Run | 4 | 3 | 5 | 1 | 4 | **3.50** | 4.30 |
-| 16 | Penguin Ice Slide | 4 | 3 | 4 | 1 | 4 | **3.30** | 4.00 |
-| 16 | Karate Boards | 4 | 3 | 4 | 2 | 3 | **3.30** | 3.95 |
-| 16 | Big Step Adventure | 5 | 2 | 4 | 3 | 2 | **3.30** | 3.90 |
-| 19 | Beach Ball Dodge | 4 | 4 | 4 | 1 | 2 | **3.25** | 3.85 |
-| 19 | Balloon Swords | 3 | 3 | 5 | 1 | 4 | **3.25** | 4.00 |
-| 21 | Toy Tidy-Up | 3 | 3 | 3 | 3 | 4 | **3.15** | 3.90 |
+| 16 | Backyard Apple Catch | 3 | 4 | 4 | 2 | 4 | **3.45** | 4.10 |
+| 17 | Penguin Ice Slide | 4 | 3 | 4 | 1 | 4 | **3.30** | 4.00 |
+| 17 | Karate Boards | 4 | 3 | 4 | 2 | 3 | **3.30** | 3.95 |
+| 17 | Big Step Adventure | 5 | 2 | 4 | 3 | 2 | **3.30** | 3.90 |
+| 20 | Beach Ball Dodge | 4 | 4 | 4 | 1 | 2 | **3.25** | 3.85 |
+| 20 | Balloon Swords | 3 | 3 | 5 | 1 | 4 | **3.25** | 4.00 |
+| 22 | Toy Tidy-Up | 3 | 3 | 3 | 3 | 4 | **3.15** | 3.90 |
 
 Bubble Playground isn't ranked: it's an engine test area, not a game.
 
@@ -128,31 +129,37 @@ The tag after each idea is the criterion it should raise.
 - **Replay:** random paths, and race different animals (frog, monkey, tortoise) with different speeds.
 - **Learn:** count the obstacles jumped, or pick a path by a number or colour at forks.
 
-#### 16. Penguin Ice Slide (3.30)
+#### 16. Backyard Apple Catch (3.45, scored Dec 8, 2026, after the fixes below)
+- ~~**Learn / Ease:** count each catch aloud, let pinecones bounce out instead of costing an apple, a short intro that finishes before play, and spoken "step into view".~~ **Done** (Dec 8, 2026).
+- **Learn:** counting rounds ("Catch three apples!"), with a cheer and a new goal when the basket holds that many.
+- **Ex:** some apples drop low or high, so kids squat or reach up, and a "jump" apple from the top of the tree.
+- **Fun:** a golden apple now and then, and a squirrel who comes to take the pinecones.
+
+#### 17. Penguin Ice Slide (3.30)
 - **Replay:** random courses, a fish-count best, and unlockable hats or scarves for the penguin.
 - **Learn:** the voice counts the fish, with a goal ("Catch five fish for the baby penguins!").
 - **Fun:** baby penguins waiting at home who cheer when you arrive.
 
-#### 16. Karate Boards (3.30)
+#### 17. Karate Boards (3.30)
 - **Ease:** a front-facing mode (no turning sideways) where high and low boards appear in front of you, since side-on tracking is the hardest part.
 - **Learn:** number the boards and have the voice call which one to strike ("Break board two!"), or call "left" and "right".
 - **Replay:** belt colours earned over sessions (white, yellow, orange…).
 
-#### 16. Big Step Adventure (3.30)
+#### 17. Big Step Adventure (3.30)
 - **Replay:** random trail order and a choice of animal friend (fox, bunny, hedgehog).
 - **Ease:** a "no ottoman" mode that uses a taped line on the floor (step over it, jump across it), so the game works without furniture.
 - **Learn:** have the voice use position words on purpose ("Go *over*… now go *under*… stand *on top*").
 
-#### 19. Beach Ball Dodge (3.25)
+#### 20. Beach Ball Dodge (3.25)
 - **Ease:** a side-to-side-only mode for small rooms, with balls only from the left and right.
 - **Learn:** coloured balls, with "Catch the yellow one!" rounds mixed in with dodging.
 
-#### 19. Balloon Swords (3.25)
+#### 20. Balloon Swords (3.25)
 - **Replay:** waves with a goal ("Pop ten balloons!"), and special balloons (giant, split-in-two, confetti).
 - **Ex:** put balloons low and high so kids have to squat and reach, and drift some to the sides to make kids step.
 - **Learn:** balloons with numbers or colours to pop in order.
 
-#### 21. Toy Tidy-Up (3.15)
+#### 22. Toy Tidy-Up (3.15)
 - **Fun:** have the puppy react to every toy put away (tail wag, happy bark) and sometimes steal one back.
 - **Replay:** random rooms (bedroom, garden, beach) with different toys, and sorting by shape or size as well as colour.
 - **Ex:** put some boxes on high shelves (reach up) and some under the bed (squat).

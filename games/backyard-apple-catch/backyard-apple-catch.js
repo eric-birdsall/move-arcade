@@ -5,6 +5,9 @@ import { saveResult, topScores } from '../../engine/storage.js';
 const ID = 'backyard-apple-catch', ROUND = 60;
 const LANES = [230, 500, 770];
 const BASKET_WIDTH = 220, SIDE_REACH = 30;
+// Short enough to finish before the first apple falls (READY seconds of countdown).
+const INTRO = 'Catch the apples! Step side to side to move your basket.', READY = 5;
+const AWAY_LINE = 'Step into view to hold the basket.', AWAY_FIRST = 1, AWAY_EVERY = 8;
 // Transparent renders of the original mini-games models; procedural art remains a loading fallback.
 const SPRITES = new Map();
 function spriteFor(name) {
@@ -30,11 +33,11 @@ export const backyardAppleCatch = {
     this.reset(); },
   reset() {
     this.kid=!!this.engine.input?.kidMode;
-    this.phase='ready';this.ready=4;this.left=ROUND;this.time=0;this.score=0;this.caught=0;this.bonks=0;
+    this.phase='ready';this.ready=READY;this.left=ROUND;this.time=0;this.score=0;this.bonks=0;this.away=0;
     this.items=[];this.wave=null;this.next=0.3;this.fx=[];
     this.basket={x:500,y:485,w:BASKET_WIDTH,active:false};this.previous={...this.basket};
     this.engine.finish(null);
-    say('Catch the apples! Side step left, right, or to the middle to move your basket. Raise or lower your hands to lift the basket. Avoid the pinecones. Watch for shaking branches!',{force:true});
+    say(INTRO,{force:true});
   },
   _track(input) {
     this.previous={...this.basket};
@@ -71,7 +74,8 @@ export const backyardAppleCatch = {
     // Every nonempty subset is possible. A wave can have zero or one apple.
     const order=[0,1,2];
     for(let i=2;i>0;i--) { const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]; }
-    const count=1+Math.floor(Math.random()*3), apple=Math.random()<0.72;
+    // Little kids get fewer pinecones: at most two things at once, and more apples.
+    const count=1+Math.floor(Math.random()*(this.kid?2:3)), apple=Math.random()<(this.kid?0.85:0.72);
     this.wave={left:this.kid?1.2:0.9,items:order.slice(0,count).map((lane,i)=>({lane,kind:apple&&i===0?'apple':'pinecone'}))};
   },
   _finish() {
@@ -79,14 +83,21 @@ export const backyardAppleCatch = {
     const stars=this.score>=15?3:this.score>=7?2:1;
     saveResult(ID,{score:this.score,stars,duration:ROUND},this.kid);
     const best=topScores(ID,this.kid)[0]?.score??this.score;
+    const done=this.score===1?'You finished with one apple!':`You finished with ${this.score} apples!`;
     this.engine.finish({title:'Harvest complete!',stars,
-      line:`${this.score} apples · ${this.caught} caught · ${this.bonks} pinecones · Best: ${best}`,
-      say:`You finished with ${this.score} apples!`,again:{label:'Catch again',onClick:()=>this.reset()}});
+      line:`${this.score===1?'1 apple':`${this.score} apples`} · Best: ${best}`,
+      say:done,again:{label:'Catch again',onClick:()=>this.reset()}});
   },
   update(dt,input) {
     this._track(input);
     if(this.phase==='results')return;
     this.time+=dt;
+    // Out of view: say how to get the basket back, after a moment and then now and again.
+    if(this.basket.active||this.phase!=='play')this.away=0;
+    else {
+      const was=this.away;this.away+=dt;
+      if(was<AWAY_FIRST&&this.away>=AWAY_FIRST || was>=AWAY_FIRST&&Math.floor((was-AWAY_FIRST)/AWAY_EVERY)<Math.floor((this.away-AWAY_FIRST)/AWAY_EVERY))say(AWAY_LINE);
+    }
     for(const f of this.fx) {f.y-=dt*38;f.life-=dt;}
     this.fx=this.fx.filter(f=>f.life>0);
     if(this.phase==='ready') {this.ready-=dt;if(this.ready<=0)this.phase='play';return;}
@@ -106,17 +117,25 @@ export const backyardAppleCatch = {
       if(this.next<=0&&!this.items.length)this._newWave();
     }
     for(const item of this.items) {
-      const oldY=item.y;item.vy+=dt*65;item.y+=item.vy*dt;item.rot+=dt*(item.kind==='apple'?0.4:-0.7);
+      // A bounced pinecone drops off quickly, so the next wave isn't held up.
+      const oldY=item.y;item.vy+=dt*(item.bounced?900:65);item.y+=item.vy*dt;item.x+=(item.vx||0)*dt;item.rot+=dt*(item.kind==='apple'?0.4:-0.7);
+      if(item.bounced){if(item.y>700)item.out=true;continue;}
       const b=this.basket,p=this.previous;
       // Relative swept crossing prevents fast falls or moving hands from skipping the rim.
       const before=oldY-p.y,after=item.y-b.y;
       if(p.active&&before<=0&&after>=0) {
         const k=clamp(-before/(after-before||1),0,1),bx=p.x+(b.x-p.x)*k;
         if(Math.abs(item.x-bx)<b.w*0.42) {
-          item.out=true;
-          if(item.kind==='apple'){this.score++;this.caught++;}
-          else {this.score=Math.max(0,this.score-1);this.bonks++;}
-          this.fx.push({x:b.x,y:b.y-35,life:1,good:item.kind==='apple',label:item.kind==='apple'?'+1 apple':'−1 apple'});
+          if(item.kind==='apple') {
+            item.out=true;this.score++;
+            say(this.score===1?'One apple!':`${this.score} apples!`,{force:true});
+            this.fx.push({x:b.x,y:b.y-35,life:1,good:true,label:`${this.score}`});
+          } else {
+            // No-fail: a pinecone just bounces out of the basket. The first one each round is explained.
+            this.bonks++;item.bounced=true;item.y=b.y-4;item.vy=-320;item.vx=(item.x<b.x?-1:1)*220;
+            if(this.bonks===1)say('Boing! Pinecones bounce out.');
+            this.fx.push({x:b.x,y:b.y-35,life:1,good:false,label:'Boing!'});
+          }
         }
       }
       if(item.y>700)item.out=true;
@@ -180,13 +199,13 @@ export const backyardAppleCatch = {
     }
     c.restore();
     c.fillStyle='#fff9e5';c.beginPath();c.roundRect(25,20,215,65,20);c.fill();
-    text(c,`${this.score} apples`,132,63,32,'#365d35');
+    text(c,this.score===1?'1 apple':`${this.score} apples`,132,63,32,'#365d35');
     c.fillStyle='#fff9e5';c.beginPath();c.roundRect(805,20,170,65,20);c.fill();text(c,`${Math.ceil(this.left)}s left`,890,62,28,'#365d35');
-    for(const f of this.fx){c.globalAlpha=Math.min(1,f.life*2);text(c,f.label,f.x,f.y,28,f.good?'#fff4a4':'#8b302b');}c.globalAlpha=1;
+    for(const f of this.fx){c.globalAlpha=Math.min(1,f.life*2);text(c,f.label,f.x,f.y,f.good?40:28,f.good?'#fff4a4':'#fff9e5');}c.globalAlpha=1;
     if(this.phase==='ready'||(!b.active&&this.phase==='play')) {
       c.fillStyle='#254c3de8';c.beginPath();c.roundRect(170,260,660,122,24);c.fill();
-      text(c,this.phase==='ready'?'Catch apples. Dodge pinecones.':'Step into view to hold the basket',500,306,28);
-      text(c,this.phase==='ready'?`Side step to move · Lift hands to raise basket · ${Math.ceil(this.ready)}`:'Keep your shoulders and body in view',500,348,21);
+      text(c,this.phase==='ready'?'Catch the apples!':'Step into view to hold the basket',500,306,28);
+      text(c,this.phase==='ready'?`Step side to side to move · ${Math.ceil(this.ready)}`:'Keep your shoulders and body in view',500,348,21);
     }
     c.restore();
   },
