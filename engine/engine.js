@@ -19,6 +19,7 @@ import { CONNECTIONS, LM } from './skeleton.js';
 import { buildUI } from './ui.js';
 import { SimBody } from './sim.js';
 import { GripTracker } from './grip.js';
+import { drawHandCursor } from './hand-cursor.js';
 
 const GRACE_S = 3; // player missing: game keeps running this long before auto-pause
 const PAUSE_HOLD_S = 1; // forearms crossed in an X this long = pause
@@ -606,7 +607,7 @@ export class Engine {
     ctx.restore();
   }
 
-  // Glowing hand blades with trails. Games may call this themselves (set drawsHands: true).
+  // Hand cursors (open hand / fist) with glowing trails. Games may call this themselves (set drawsHands: true).
   drawHands(ctx, { radius = Math.max(10, this.H / 45) } = {}) {
     for (const h of Object.values(this.signals.hands)) {
       if (!h.visible || !h.trail.length) continue;
@@ -625,25 +626,8 @@ export class Engine {
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
-      if (h.grip === 'fist') {
-        // Closed hand: a tight, solid knob with a white ring.
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.arc(h.x, h.y, radius * 1.05, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = Math.max(3, radius * 0.3);
-        ctx.stroke();
-        continue;
-      }
-      const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, radius * 2);
-      g.addColorStop(0, 'rgba(255,255,255,0.95)');
-      g.addColorStop(0.35, color);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(h.x, h.y, radius * 2, 0, Math.PI * 2);
-      ctx.fill();
+      // An open hand, or a fist when the hand closes (open while fist moves are off).
+      drawHandCursor(ctx, h.x, h.y, { size: radius * 3.4, color, side: h.side, fist: h.grip === 'fist' });
     }
   }
 
