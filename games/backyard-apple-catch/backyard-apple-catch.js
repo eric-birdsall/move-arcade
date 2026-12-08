@@ -7,6 +7,9 @@ const LANES = [230, 500, 770];
 const BASKET_WIDTH = 220, SIDE_REACH = 30;
 // Short enough to finish before the first apple falls (READY seconds of countdown).
 const INTRO = 'Catch the apples! Step side to side to move your basket.', READY = 5;
+// Speed-up over the round: falls, branch warnings and gaps all run this much faster by the end.
+// Little kids ramp more gently. The pace follows the clock, so it waits too when the clock does.
+const RAMP = 0.6, KID_RAMP = 0.3;
 const AWAY_LINE = 'Step into view to hold the basket.', AWAY_FIRST = 1, AWAY_EVERY = 8;
 // Transparent renders of the original mini-games models; procedural art remains a loading fallback.
 const SPRITES = new Map();
@@ -70,13 +73,16 @@ export const backyardAppleCatch = {
     c.drawImage(this._cut,0,0,1000,650);
     return true;
   },
+  // 1 at the start of play, rising evenly to 1 + RAMP when time runs out.
+  _pace() { return 1+(1-this.left/ROUND)*(this.kid?KID_RAMP:RAMP); },
   _newWave() {
     // Every nonempty subset is possible. A wave can have zero or one apple.
     const order=[0,1,2];
     for(let i=2;i>0;i--) { const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]; }
     // Little kids get fewer pinecones: at most two things at once, and more apples.
     const count=1+Math.floor(Math.random()*(this.kid?2:3)), apple=Math.random()<(this.kid?0.85:0.72);
-    this.wave={left:this.kid?1.2:0.9,items:order.slice(0,count).map((lane,i)=>({lane,kind:apple&&i===0?'apple':'pinecone'}))};
+    // The shaking-branch warning shortens with the pace, but never below a fair look.
+    this.wave={left:Math.max(this.kid?0.85:0.55,(this.kid?1.2:0.9)/this._pace()),items:order.slice(0,count).map((lane,i)=>({lane,kind:apple&&i===0?'apple':'pinecone'}))};
   },
   _finish() {
     this.phase='results';this.wave=null;this.items=[];
@@ -112,8 +118,9 @@ export const backyardAppleCatch = {
     if(this.wave) {
       this.wave.left-=dt;
       if(this.wave.left<=0) {
-        for(const item of this.wave.items)this.items.push({...item,x:LANES[item.lane],y:172,vy:this.kid?135:175,rot:0});
-        this.wave=null;this.next=this.kid?1.9:1.45;
+        const pace=this._pace();
+        for(const item of this.wave.items)this.items.push({...item,x:LANES[item.lane],y:172,vy:(this.kid?135:175)*pace,pace,rot:0});
+        this.wave=null;this.next=(this.kid?1.9:1.45)/pace;
       }
     } else {
       this.next-=dt;
@@ -122,7 +129,7 @@ export const backyardAppleCatch = {
     }
     for(const item of this.items) {
       // A bounced pinecone drops off quickly, so the next wave isn't held up.
-      const oldY=item.y;item.vy+=dt*(item.bounced?900:65);item.y+=item.vy*dt;item.x+=(item.vx||0)*dt;item.rot+=dt*(item.kind==='apple'?0.4:-0.7);
+      const oldY=item.y;item.vy+=dt*(item.bounced?900:65*(item.pace||1)**2);item.y+=item.vy*dt;item.x+=(item.vx||0)*dt;item.rot+=dt*(item.kind==='apple'?0.4:-0.7);
       if(item.bounced){if(item.y>700)item.out=true;continue;}
       const b=this.basket,p=this.previous;
       // Relative swept crossing prevents fast falls or moving hands from skipping the rim.

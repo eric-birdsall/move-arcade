@@ -3,11 +3,12 @@
 
 export const CHANGELOG = [
   {
-    time: '2026-12-08T11:10:00-07:00',
-    title: 'Backyard Apple Catch: hear when time is nearly up',
+    time: '2026-12-08T11:27:00-07:00',
+    title: 'Backyard Apple Catch: hear when time is nearly up, and it speeds up',
     items: [
       'The voice says "Ten seconds left!", then counts down the last five seconds.',
       'The clock waits while you are out of view, so stepping away doesn\'t use up your time.',
+      'Apples and pinecones fall a little faster as the round goes on (more gently for little kids).',
     ],
   },
   {

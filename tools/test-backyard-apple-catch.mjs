@@ -27,6 +27,13 @@ assert.ok(pineOnly&&triple);
 // Little kids: at most two things at once.
 g.kid=true;for(let n=0;n<2000;n++){g._newWave();assert.ok(g.wave.items.length<=2);}g.kid=false;
 g.wave=null;g.next=99;
+// Speed-up: everything runs faster as the clock runs down, gentler for little kids.
+g.left=60;assert.equal(g._pace(),1);g.left=30;assert.equal(g._pace(),1.3);g.left=0;assert.equal(g._pace(),1.6);
+g.kid=true;assert.equal(g._pace(),1.3);g.left=60;g._newWave();assert.equal(g.wave.left,1.2);g.left=0;g._newWave();assert.ok(Math.abs(g.wave.left-0.923)<0.01);g.kid=false;
+g._newWave();assert.equal(g.wave.left,0.5625,'the warning shortens');
+{const timeToBasket=left=>{g.left=left;g.next=99;g.wave={left:0,items:[{kind:'pinecone',lane:0}]};g.items=[];let t=0;g.update(0,input);while(g.items[0].y<480){g.update(.01,input);t+=.01;}g.items=[];return t;};
+ const slow=timeToBasket(60),fast=timeToBasket(1);assert.ok(fast<slow*0.7,`falls speed up (${slow.toFixed(2)} s -> ${fast.toFixed(2)} s)`);}
+g.left=60;g.wave=null;g.next=99;g.items=[];
 const drop=kind=>{g.items=[{kind,x:500,y:470,vy:200,rot:0}];g.update(.1,input);};
 said.length=0;
 drop('apple');assert.equal(g.score,1);assert.equal(g.items.length,0);assert.deepEqual(said,['One apple!'],'each catch is counted aloud');
