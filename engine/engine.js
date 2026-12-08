@@ -457,7 +457,9 @@ export class Engine {
     if (this.sim) {
       if (!this._simLast || now - this._simLast >= 33) { this._simLast = now; res = this.sim.detect(t); }
     } else {
-      this.tracker.setMask(this.started && !!this.game?.wantsMask);
+      // The menu shows the player cut out of the camera picture (green-screen style).
+      const menuCutout = this.state === 'menu' && settings.feed !== 'off';
+      this.tracker.setMask(menuCutout || (this.started && !!this.game?.wantsMask));
       res = this.tracker.detect(this.video, now);
     }
     const vw = this.sim ? this.sim.vw : this.video.videoWidth || 1280;
@@ -560,7 +562,10 @@ export class Engine {
       }
     }
     if (this.sim && !onMenu) this._drawSimBackdrop();
-    if (settings.feed === 'silhouette') this._drawSilhouette();
+    if (onMenu) {
+      // The player, cut out of the camera picture; the pose silhouette until the mask is ready.
+      if (settings.feed !== 'off' && !this._drawMenuCutout()) this._drawSilhouette();
+    } else if (settings.feed === 'silhouette') this._drawSilhouette();
     if (this.game && this.started) this.game.render?.(ctx, this.input);
     if (settings.debug || (this.sim && !onMenu)) this._drawSkeleton();
     if (this.state === 'calibrating') this._drawCalibration();
@@ -629,6 +634,33 @@ export class Engine {
       // An open hand, or a fist when the hand closes (open while fist moves are off).
       drawHandCursor(ctx, h.x, h.y, { size: radius * 3.4, color, side: h.side, fist: h.grip === 'fist' });
     }
+  }
+
+  // Main menu: the camera picture kept only where the person mask says the player is, with a
+  // feathered edge and a soft glow, over the night sky. False when there's no mask yet (or sim).
+  _drawMenuCutout() {
+    const mask = this.tracker?.mask, video = this.video;
+    if (this.sim || !mask || !video || video.readyState < 2 || !this.view.box || !this.player?.present) return false;
+    const c = this.ctx, cw = c.canvas.width, ch = c.canvas.height;
+    if (!this._cut) this._cut = document.createElement('canvas');
+    if (this._cut.width !== cw || this._cut.height !== ch) { this._cut.width = cw; this._cut.height = ch; }
+    const g = this._cut.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, cw, ch);
+    g.setTransform(c.getTransform());
+    this.view.drawFeed(g, video);
+    g.globalCompositeOperation = 'destination-in';
+    g.filter = `blur(${Math.max(4, ch / 110).toFixed(1)}px)`;
+    this.view.drawCrop(g, mask.canvas, mask.w, mask.h);
+    g.filter = 'none';
+    g.globalCompositeOperation = 'source-over';
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.shadowColor = 'rgba(160, 220, 255, 0.55)';
+    c.shadowBlur = ch / 40;
+    c.drawImage(this._cut, 0, 0);
+    c.restore();
+    return true;
   }
 
   // Filled pose silhouette: no camera pixels are shown in this mode.
