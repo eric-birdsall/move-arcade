@@ -3,7 +3,7 @@
 // behind GROWN_UP_CODE; the list is kept in this device's localStorage as an exact list,
 // so a game added later stays hidden until it's ticked. Until one is picked, DEFAULT_RELEASED.
 
-export const DEFAULT_RELEASED = ['backyard-apple-catch', 'number-hop', 'monster-soccer', 'jungle-run'];
+export const DEFAULT_RELEASED = ['jungle-run'];
 export const RELEASED_KEY = 'moveArcade.released';
 // Not real security: just enough to keep a young child out. Same code as mini-games.
 export const GROWN_UP_CODE = '2580';

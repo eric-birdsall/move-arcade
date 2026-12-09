@@ -3,6 +3,13 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-09T15:22:00-07:00',
+    title: 'Jungle Run is the game on the kids\' menu',
+    items: [
+      'The kids\' menu now starts with just Jungle Run. A grown-up can still tick other games in the gear panel\'s Games section.',
+    ],
+  },
+  {
     time: '2026-12-08T16:55:00-07:00',
     title: 'Jungle Run: full speed at an easy jog',
     items: [
