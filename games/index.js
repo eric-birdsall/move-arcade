@@ -177,6 +177,14 @@ export const GAMES = [
     load: () => import('./jungle-run/jungle-run.js').then((m) => m.jungleRun),
   },
   {
+    id: 'backyard-derby', close: true,
+    title: 'Backyard Derby',
+    thumb: 'games/backyard-derby/thumb.jpg',
+    say: 'Backyard Derby',
+    howTo: 'Hold your hands together like a bat, or use a soft foam bat. Swing when the ball gets to the ring. Hit a home run!',
+    load: () => import('./backyard-derby/backyard-derby.js').then((m) => m.backyardDerby),
+  },
+  {
     id: 'tidy-up',
     title: 'Toy Tidy-Up',
     thumb: 'games/tidy-up/thumb.jpg',

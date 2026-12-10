@@ -55,6 +55,7 @@ const EXPAND = {
   'c.n': nums(2, 12),
   // Monster Soccer, Striker: targets 1–5, count on from 1–4, 8 or 10 calls a round
   'numberWord(c.n)': nums(1, 5), 'numberWord(hit.n)': nums(1, 5), 'numberWord(c.a)': nums(1, 4),
+  'numberWord(this.homers)': nums(2, 10), 'numberWord(n)': nums(2, 10), // Backyard Derby
   'numberWord(this.firstKick)': nums(2, 10), 'numberWord(M.calls)': ['eight', 'ten'],
   // engine/callout.js colours, and the way to go
   't.colour.name': ['red', 'blue', 'yellow', 'green', 'purple', 'orange'],

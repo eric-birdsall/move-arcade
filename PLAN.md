@@ -216,6 +216,19 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **Clock:** 60 s, paused (with the falling things) while the body is out of view. "Ten seconds left!" at 10 s, then "Five! … One!"; catches aren't counted aloud for 1.6 s after the warning or during the countdown, so the time calls are heard.
 - Test: `node tools/test-backyard-apple-catch.mjs`.
 
+## Backyard Derby
+
+`games/backyard-derby/` — `backyard-derby.js` (rules, sounds, spoken lines), `sense.js` (pitch plans and swing judging, no imports), `draw.js` (art). A first-person home run derby on a 1000 × 650 playfield: Bear pitches from a backyard mound, you face the screen and swing across your body.
+- **View:** the infield sits 150 units right of centre (you stand in the batter's box beside home plate), so Bear and the pitch stay visible beside the player, who stands in the middle of the picture. The player is a faint pose silhouette (or the camera cut-out with Dimmed / Bright; nothing with Hidden), with the bat on top.
+- **Bat:** `engine/sword.js` on both forearms, 1.6 body units long (a kid's foam bat). The lead bat is the two-handed grip, else the forearm swinging hardest. Hands or any soft prop; the How to play card says so.
+- **Ring:** placed on the player's torso when the windup starts and following them until the release: chest (high), mid-chest (middle) or waist (low), from shoulders and hips (hips estimated at Close). A circle closes onto it as the ball comes in, and it glows at the perfect moment. The ball flies in perspective (small far away, growing fast at the end).
+- **Home run** (`SwingJudge`): the bat tip at least `minSpeed` playfield heights/s, sweeping through the ring widened by `assist`, within `window` of the ball's arrival plus 0.06 s for camera lag. Little kids: middle pitches only, 1.6 s flight, ±0.25 s, assist 55, ring 72. Normal: high / middle / low, 1.0 s ±15% flight getting 20% faster over the round, an occasional slow loopy pitch (12%), ±0.12 s, assist 14, ring 50.
+- **Swings only:** a missed swing counts once the tip has travelled 160 units (normal 200), so getting ready never uses one up. A missed swing gets a hint from the swing closest to the perfect moment: early, late, or right time but wrong place. A pitch with no swing is thrown again; after two in a row the voice says to swing. Ten swings a round; nobody in view → Bear waits.
+- **Home run show:** the camera zooms after the ball (2.2 s) to a landing spot on the side the bat was moving: left field = the pool (splash) or the hot-air balloon (bounces off); right field = the scoreboard (lights and HOME RUN!) or the fan on the roof (catches it). Never the same spot twice in a row. Then fireworks and a cheer (1.7 s) and the camera comes back (0.7 s). The voice counts home runs.
+- **Results:** home runs (stars at 4 / 7), the ten swings as balls, best per mode, "New best!".
+- **Simulator:** the mouse swings the right hand, B both hands, Space swings at the perfect moment.
+- Checks: `node tools/test-backyard-derby.mjs`.
+
 ## Monster Soccer
 
 `games/monster-soccer/`: `monster-soccer.js` is the game (a picture picker, then one of two modes, with a switch button on each results card); `keeper.js` and `striker.js` are the modes; `stadium.js` draws both views (from behind your goal, and facing the other goal). Was Monster Goalkeeper: `engine/renamed.js` maps the old id in `?game=`, the released list and saved scores. Keeper scores stay under `monster-soccer`; Striker's are `monster-soccer-striker`.

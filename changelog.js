@@ -3,6 +3,17 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-10T15:15:00-07:00',
+    title: 'New game: Backyard Derby',
+    items: [
+      'A home run derby in the backyard. Bear pitches from the mound; hold your hands together like a bat (or use a soft foam bat) and swing when the ball gets to the ring.',
+      'Hit it and the camera follows the ball over the fence: into the pool, off the hot-air balloon, onto the scoreboard or into a fan\'s glove. Fireworks and a cheer every time.',
+      'Ten swings a round. Pitches you don\'t swing at are thrown again, and a miss just gets a tip ("Swing a little sooner!").',
+      'Little-kids mode: every pitch is the same, slower, and the ball drifts to your bat. Normal mode: high, middle and low pitches that speed up, and the odd slow loopy one.',
+      'Plays at Close and Far. Hidden until a grown-up ticks it in the gear panel.',
+    ],
+  },
+  {
     time: '2026-12-10T14:26:00-07:00',
     title: 'Jungle Run: race photos are now little moving clips',
     items: [
