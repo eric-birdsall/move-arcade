@@ -13,6 +13,7 @@
 // path is a billboard drawn at its own depth, back to front. Jumping lifts the camera.
 
 import { say, speechSeconds } from '../../engine/voice.js';
+import { settings } from '../../engine/settings.js';
 import { rnd, pick, clamp, EYE, BACK, LANE, NEAR } from './world.js';
 import { drawing, BANANA_URL } from './draw.js';
 import { readRun, RunSense, MAX as MAX_RUN, readJump, JumpSense } from './sense.js';
@@ -210,7 +211,9 @@ export const jungleRun = {
     // Steps count from the start, so a runner already running in place sets off at GO.
     if (this.phase === 'ready' || this.phase === 'run') {
       P.landT += dt;
-      this.runner.update(readRun(input), this.time, dt, { kid: this.kid, hold: !P.ground || P.landT < 0.35 });
+      const R = readRun(input);
+      const stepped = this.runner.update(R, this.time, dt, { kid: this.kid, hold: !P.ground || P.landT < 0.35 });
+      this._logSteps(R, stepped);
     }
 
     if (this.phase === 'ready') {
@@ -343,6 +346,29 @@ export const jungleRun = {
     }
     if (this.phase === 'finish' && R.fin > 2.6) this._showResults();
     this._updateParts(sdt, dt);
+  },
+
+  // Debug view (D, or Settings → Debug view): the last few seconds of the step signals for the
+  // step meter (draw.js), to see how a real runner's steps compare with the thresholds.
+  _logSteps(R, stepped) {
+    if (!settings.debug) { this.stepLog = null; return; }
+    const log = (this.stepLog ||= []);
+    const r = this.runner;
+    log.push({ t: this.time, legs: r.legs.d, arms: r.arms.d, step: stepped, src: R?.src ?? null, kneeV: R?.kneeV ?? null });
+    while (log.length && this.time - log[0].t > 6) log.shift();
+  },
+
+  debugText() {
+    const log = this.stepLog;
+    if (!log?.length) return null;
+    const r = this.runner, last = log[log.length - 1], k = this.kid ? 'kid' : 'big';
+    const rate = log.filter((e) => e.step && last.t - e.t <= 4).length / Math.min(4, Math.max(1, last.t - log[0].t));
+    const kv = last.kneeV ? `L ${last.kneeV[0].toFixed(2)}  R ${last.kneeV[1].toFixed(2)}` : '–';
+    return [
+      `run legs   ${last.src ?? 'not seen'}   knee confidence ${kv}`,
+      `run steps  ${r.steps} (legs ${r.legs.steps}, arms ${r.arms.steps})   ${rate.toFixed(1)}/s, full speed at ${({ kid: 1.4, big: 2.0 })[k]}/s`,
+      `run speed  meter ${Math.round(r.drive * 100)}%   runner ${Math.round(this.P.run * 100)}%`,
+    ].join('\n');
   },
 
   // Spoken and on-screen nudges when the runner stops, or runs with arms only.

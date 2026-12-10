@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-10T07:41:00-07:00',
+    title: 'Jungle Run: running in place counts more steps',
+    items: [
+      'Small runners standing far back are read better: the game looks at quick knee lifts with less smoothing, and keeps counting when it is unsure of the knees or can only see the feet.',
+      'A step the camera misses, often on the weaker leg, no longer stalls the run.',
+      'Grown-ups: the Debug view (press D) shows a step meter in Jungle Run, with each step, the leg signal against the line it has to cross, and how sure the camera is of the knees.',
+    ],
+  },
+  {
     time: '2026-12-10T07:25:00-07:00',
     title: 'Close or Far, set up once',
     items: [

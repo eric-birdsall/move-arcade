@@ -6,7 +6,9 @@
 //   arms: how much higher one wrist is than the other (arms pumping at your sides)
 // So a step the knees miss is carried by the arms and the other way round, and a step both see
 // still counts once (the meters are never added). A signal that drops out for a moment (a knee
-// the tracker loses for a few frames) just pauses: it keeps its rhythm and baseline. Every
+// the tracker loses for a few frames) just pauses: it keeps its rhythm and baseline. With the
+// knees lost, the feet stand in for them. A step too small to see (often the weaker leg) doesn't
+// stall the rhythm: the same side coming up again after settling counts both steps. Every
 // distance is in body units (scale ≈ shoulder width), and a slow baseline is subtracted, so
 // standing a little turned or closer to the camera doesn't change how big a step has to be.
 //
@@ -27,25 +29,37 @@ const FULL = { kid: 1.4, big: 2.0 }; // steps a second for full speed: an easy j
 const LEG_T = { kid: 0.1, big: 0.12 };
 const ARM_T = { kid: 0.4, big: 0.5 }; // one wrist this much higher than the other
 
+// Knees and feet count from this tracker confidence. A small child far from the camera often
+// gets knees well placed but below the usual 0.5, so 0.5 made the legs drop out mid-run.
+const LEG_V = 0.35;
+// The same side again counts once the signal has come back down below this share of T (or
+// past the middle): the other side's step went unseen. A knee held up never comes back down.
+const REARM = 0.5;
+const MISSED_S = 1.2; // ...and within this long it counts the unseen step too (a normal stride)
 const LOST_S = 1; // a signal missing this long loses its place in the rhythm (the next step starts afresh)
 
 // Per-frame step signals, or null when the player isn't tracked. Each is null when out of view:
 //   legs, arms: > 0 when the player's right leg (or wrist) is the higher one, < 0 for the left
+//   src: what legs was read from ('knees+feet', 'knees', 'feet' or null); kneeV: knee confidences
+// Reads the player's lightly smoothed landmarks (players.js lmFast) when there are any: the main
+// smoothing rounds off a quick knee lift. The legs are knee + half the foot; with only one of the
+// two in view, 1.5 times that one, so the size of a step doesn't change with what's seen.
 export function readRun(input) {
   const p = input.player;
-  const lm = p?.present ? p.lm : null;
+  const lm = p?.present ? p.lmFast || p.lm : null;
   const m = p?.metrics;
   if (!lm || !m?.shouldersOk || !(m.scale > 0)) return null;
   const s = m.scale;
   const vh = input.view?.vh ?? Infinity;
-  const seen = (i) => lm[i] && lm[i].v >= 0.5 && lm[i].y < vh;
-  let legs = null, arms = null;
-  if ([23, 24, 25, 26].every(seen)) {
-    legs = (lm[25].y - lm[26].y) / s;
-    if (seen(27) && seen(28)) legs += 0.5 * (lm[27].y - lm[28].y) / s;
-  }
+  const seen = (i, v = 0.5) => lm[i] && lm[i].v >= v && lm[i].y < vh;
+  const knees = seen(25, LEG_V) && seen(26, LEG_V), feet = seen(27, LEG_V) && seen(28, LEG_V);
+  const kneeD = (lm[25]?.y - lm[26]?.y) / s, footD = (lm[27]?.y - lm[28]?.y) / s;
+  let legs = null, src = null, arms = null;
+  if (knees && feet) { legs = kneeD + 0.5 * footD; src = 'knees+feet'; }
+  else if (knees) { legs = 1.5 * kneeD; src = 'knees'; }
+  else if (feet) { legs = 1.5 * footD; src = 'feet'; }
   if (seen(15) && seen(16)) arms = (lm[15].y - lm[16].y) / s;
-  return { legs, arms };
+  return { legs, arms, src, kneeV: [lm[25]?.v ?? 0, lm[26]?.v ?? 0] };
 }
 
 // One signal's step counter and speed meter.
@@ -57,23 +71,36 @@ class Stepper {
     this.base = 0;
     this.steps = 0;
     this.seenAt = -Infinity;
+    this.stepAt = -Infinity;
+    this.settled = false; // back near the middle since the last step
+    this.d = null; // this frame's signal past the baseline (debug meter)
   }
 
   update(sig, t, dt, k, hold) {
     if (!hold) this.drive *= Math.exp(-FADE * dt);
     if (sig === null || sig === undefined) {
       if (t - this.seenAt > LOST_S) this.last = 0;
+      this.d = null;
       return false;
     }
     this.seenAt = t;
     // Slow baseline (about 3 s) for a camera that sees one side a little higher.
     this.base += (sig - this.base) * Math.min(1, dt / 3);
     const d = sig - this.base, T = this.T[k];
+    this.d = d;
+    if (this.last * d < T * REARM) this.settled = true; // came back down from the last step's side
     const side = d > T ? 1 : d < -T ? -1 : 0;
-    if (!side || side === this.last) return false;
+    if (!side) return false;
+    let n = 1;
+    if (side === this.last) {
+      if (!this.settled) return false;
+      if (t - this.stepAt < MISSED_S) n = 2; // the other side stepped too, unseen
+    }
     this.last = side;
-    this.steps++;
-    this.drive = Math.min(CEIL, this.drive + FADE / FULL[k]);
+    this.settled = false;
+    this.stepAt = t;
+    this.steps += n;
+    this.drive = Math.min(CEIL, this.drive + (n * FADE) / FULL[k]);
     return true;
   }
 }

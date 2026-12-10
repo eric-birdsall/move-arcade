@@ -39,6 +39,10 @@ export class Player {
     this.id = id;
     this.filter = new LandmarkFilter();
     this.lm = null; // smoothed mirrored frame-pixel landmarks
+    // Lightly smoothed copy for quick small moves (a knee lift when running in place): the main
+    // filter rounds off about a fifth of such a lift, more on a small, far-away body.
+    this.fastFilter = new LandmarkFilter(33, 4, 0.03);
+    this.lmFast = null;
     this.metrics = null;
     this.present = false;
     this.lastSeen = -Infinity;
@@ -103,8 +107,9 @@ export class PlayerManager {
     }
 
     if (match) {
-      if (t - player.lastSeen > FILTER_RESET_S) player.filter.reset();
+      if (t - player.lastSeen > FILTER_RESET_S) { player.filter.reset(); player.fastFilter.reset(); }
       player.lm = player.filter.apply(match.lm, t);
+      player.lmFast = player.fastFilter.apply(match.lm, t);
       player.metrics = bodyMetrics(player.lm);
       player.present = true;
       player.lastSeen = t;

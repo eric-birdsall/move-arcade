@@ -96,6 +96,57 @@ export const drawing = {
     this._drawHUD();
     ctx.restore();
     this._drawSelfView(ctx, input);
+    if (settings.debug) this._drawStepMeter(ctx, input);
+  },
+
+  // Debug view: the last 6 s of the step signals, in units of the step threshold (the dashed
+  // lines), so a step has to cross a line, then the other one. Green: legs, blue: arms; a tick
+  // at the top for each step counted. Sits above the small camera picture, bottom right.
+  _drawStepMeter(ctx, input) {
+    const log = this.stepLog;
+    if (!log?.length) return;
+    const { W, H } = input;
+    const k = this.kid ? 'kid' : 'big';
+    const legT = this.runner.legs.T[k], armT = this.runner.arms.T[k];
+    const w = Math.max(320, W * 0.22), h = 150, x = W - w - 16, y = H - H * 0.22 - 16 - h - 10;
+    const t1 = log[log.length - 1].t, RANGE = 3;
+    const px = (t) => x + w - ((t1 - t) / 6) * w;
+    const py = (v) => y + h / 2 - (Math.max(-RANGE, Math.min(RANGE, v)) / RANGE) * (h / 2 - 8);
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 14, 24, 0.78)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.setLineDash([5, 5]);
+    for (const v of [1, -1]) { ctx.beginPath(); ctx.moveTo(x, py(v)); ctx.lineTo(x + w, py(v)); ctx.stroke(); }
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    ctx.beginPath(); ctx.moveTo(x, py(0)); ctx.lineTo(x + w, py(0)); ctx.stroke();
+    const trace = (key, T, col) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      let pen = false;
+      for (const e of log) {
+        if (e[key] === null || e[key] === undefined) { pen = false; continue; }
+        const X = px(e.t), Y = py(e[key] / T);
+        if (pen) ctx.lineTo(X, Y); else ctx.moveTo(X, Y);
+        pen = true;
+      }
+      ctx.stroke();
+    };
+    trace('arms', armT, '#5ab8ff');
+    trace('legs', legT, '#7dff6a');
+    ctx.fillStyle = '#ffd84a';
+    for (const e of log) if (e.step) ctx.fillRect(px(e.t) - 1.5, y + 2, 3, 12);
+    // Knees not seen: a red strip along the bottom.
+    ctx.fillStyle = 'rgba(255, 80, 80, 0.8)';
+    for (let i = 1; i < log.length; i++) if (!log[i].src) ctx.fillRect(px(log[i - 1].t), y + h - 5, px(log[i].t) - px(log[i - 1].t) + 0.5, 5);
+    ctx.font = '12px ui-monospace, Menlo, monospace';
+    ctx.fillStyle = '#5ab8ff';
+    ctx.fillText('arms', x + 42, y + 28);
+    ctx.fillStyle = '#7dff6a';
+    ctx.fillText('legs', x + 6, y + 28);
+    ctx.restore();
   },
 
   // Small mirrored camera picture, bottom right, so players can see themselves jump, with the

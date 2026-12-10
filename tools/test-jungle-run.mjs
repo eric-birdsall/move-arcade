@@ -167,6 +167,64 @@ for (const [kid, rate] of [[true, 1.4], [false, 2.0]]) {
   ok(rest.steps === 0, `arms resting at your sides don't run (${rest.steps})`);
 }
 
+// A small child at Far (scale 55 px), little-kids mode: what the tracker gets wrong there.
+{
+  const S = 55;
+  // lift: [left, right] knee lift in body units; kneeV / footV: tracker confidence.
+  const frame = (t, { rate = 1.6, lift = [0.14, 0.14], kneeV = 1, footV = 1, jitter = 0 }) => {
+    const side = rate ? Math.floor(t * rate) % 2 : -1;
+    const j = () => (Math.random() - 0.5) * 2 * jitter * S;
+    const up = (i) => (side === i ? lift[i] * S : 0);
+    const lm = Array.from({ length: 33 }, () => ({ x: 640, y: 300, v: 0.1 }));
+    lm[11] = { x: 612, y: 300, v: 1 }; lm[12] = { x: 668, y: 300, v: 1 };
+    lm[23] = { x: 625, y: 370, v: 0.4 }; lm[24] = { x: 655, y: 370, v: 0.4 };
+    lm[25] = { x: 625, y: 425 - up(0) + j(), v: kneeV }; lm[26] = { x: 655, y: 425 - up(1) + j(), v: kneeV };
+    lm[27] = { x: 625, y: 480 - up(0) + j(), v: footV }; lm[28] = { x: 655, y: 480 - up(1) + j(), v: footV };
+    return { player: { present: true, lm, metrics: { shouldersOk: true, scale: S } }, view };
+  };
+  const go = (opts) => {
+    const sense = new RunSense();
+    let t = 10, sum = 0, n = 0, speed = 0;
+    for (let f = 0; f < 8 * 30; f++) {
+      t += DT;
+      sense.update(readRun(frame(t, opts)), t, DT, { kid: true });
+      speed += (sense.drive - speed) * Math.min(1, DT * 3);
+      if (f >= 2 * 30) { sum += Math.min(MAX, speed); n++; }
+    }
+    return { steps: sense.steps, avg: sum / n };
+  };
+  const pct = (r) => `${r.steps} steps, ${Math.round(r.avg * 100)}%`;
+  const even = go({});
+  ok(even.avg > 0.9, `far away, an easy jog is full speed (${pct(even)})`);
+  const weak = go({ lift: [0.03, 0.14] });
+  ok(weak.avg > 0.85, `one leg lifting too little to see doesn't stall the run (${pct(weak)}; both legs ${pct(even)})`);
+  const unsure = go({ kneeV: 0.4, footV: 0.4 });
+  ok(unsure.avg > 0.9, `knees and feet the tracker is unsure of (0.4) still run (${pct(unsure)})`);
+  const feetOnly = go({ kneeV: 0.1 });
+  ok(feetOnly.avg > 0.9, `knees lost: the feet carry the run (${pct(feetOnly)})`);
+  const still = go({ rate: 0, kneeV: 0.4, footV: 0.4, jitter: 0.03 });
+  ok(still.steps === 0, `standing still, unsure and jittery, doesn't run (${still.steps})`);
+  const held = go({ rate: 0, lift: [0, 0.3] });
+  ok(held.steps === 0, `a knee held up never counts again and again (${held.steps})`);
+}
+// The lightly smoothed landmarks keep more of a quick knee lift than the main ones.
+{
+  const { PlayerManager } = await import('../engine/players.js');
+  const pm = new PlayerManager();
+  let fast = 0, main = 0;
+  for (let f = 0; f < 300; f++) {
+    const t = f / 30, ph = t % (1 / 0.7);
+    const lift = ph < 0.3 ? 0.15 * 55 * Math.sin((Math.PI * ph) / 0.3) : 0;
+    const set = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 1 }));
+    set[11] = { x: 0.48, y: 0.4, visibility: 1 }; set[12] = { x: 0.52, y: 0.4, visibility: 1 };
+    set[25] = { x: 0.49, y: (425 - lift) / 720, visibility: 1 };
+    pm.update([set], t, 1280, 720);
+    if (t > 3) { const p = pm.primary; fast = Math.max(fast, 425 - p.lmFast[25].y); main = Math.max(main, 425 - p.lm[25].y); }
+  }
+  const pc = (v) => Math.round((v / (0.15 * 55)) * 100);
+  ok(pc(fast) >= 88 && fast > main, `a quick knee lift far away: ${pc(fast)}% kept for stepping (main smoothing ${pc(main)}%)`);
+}
+
 // Jumping, for a small child: scale 50 px (a 4-year-old about 42" tall, standing back for Far).
 // hip(t) and ankles(t) give how far up (body units) the hips and each ankle are; base: where the
 // hips stand in the frame (a child who wanders closer stands lower in the picture).

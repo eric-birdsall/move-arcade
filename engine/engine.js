@@ -941,7 +941,8 @@ export class Engine {
       `pose       ${pose}`,
       `pause X    ${sig.armsCrossed.toFixed(1)} s`,
       `hands      L ${sig.hands.left.grip ?? '–'}   R ${sig.hands.right.grip ?? '–'}   ${!settings.fistSelect ? '(fist moves off)' : this.sim ? '(sim: hold G / H)' : this.grip.ready ? `${this.grip.ms.toFixed(1)} ms` : this.grip.failed ? 'failed' : 'loading…'}`,
-    ].join('\n');
+      this.game?.debugText?.() ?? null,
+    ].filter((l) => l !== null).join('\n');
   }
 
   // ---------- input & settings ----------
