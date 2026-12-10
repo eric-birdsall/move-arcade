@@ -3,7 +3,7 @@
 
 export const CHANGELOG = [
   {
-    time: '2026-12-10T16:30:00-07:00',
+    time: '2026-12-10T16:07:00-07:00',
     title: 'New game: Backyard Derby 3D',
     items: [
       'Backyard Derby in a full 3D backyard. Bear winds up on the mound and the ball flies right at you.',
