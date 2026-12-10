@@ -1,4 +1,4 @@
-// Karate Boards. At Close (laptop) or Middle (waist up) the feet aren't in view, so it plays hands
+// Karate Boards. At Close (laptop) the feet aren't in view, so it plays hands
 // only from the start (punches, no kicks); at Far the Hands only button still switches to it.
 import { say } from '../../engine/voice.js';
 import { settings } from '../../engine/settings.js';

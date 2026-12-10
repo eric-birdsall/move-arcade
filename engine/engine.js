@@ -27,11 +27,15 @@ const PAUSE_HOLD_S = 1; // forearms crossed in an X this long = pause
 // Setup outlines per distance, in screen heights: u = one head-height, top = top of the head.
 const GUIDES = {
   near: { u: 0.27, top: 0.15 }, // Close: head and shoulders (laptop)
-  mid: { u: 0.17, top: 0.16 }, // Middle: waist up
   far: { u: 0.096, top: 0.155 }, // Far: whole body (TV)
 };
 const SHOULDERS_U = 1.8; // shoulder-joint width in head-heights, as drawn in the outline
 const FIT_MIN = 0.72, FIT_MAX = 1.3; // how far off the outline's size still counts as fitting
+// Kids mode: a child-size outline (a 4-year-old about 42" tall is about 0.62 of a grown-up), so a
+// small child fills it at the usual spot. It keeps the line at the edge of the view where it was:
+// the feet at Far, the shoulders at Close (in head-heights from the top).
+const KID_SIZE = 0.62;
+const KID_ANCHOR = { near: 1.34, far: 8 };
 const DOTS = [LM.nose, LM.leftShoulder, LM.rightShoulder, LM.leftElbow, LM.rightElbow, LM.leftWrist, LM.rightWrist,
   LM.leftHip, LM.rightHip, LM.leftKnee, LM.rightKnee, LM.leftAnkle, LM.rightAnkle];
 const DOT_SET = new Set(DOTS);
@@ -87,7 +91,8 @@ export class Engine {
     this.grip = new GripTracker();
     this._grip = { left: { prev: null, openAt: -9 }, right: { prev: null, openAt: -9 } };
     this.hover = new HoverSelect(this.ui.root, {
-      onEnter: (el) => say(el.dataset.say || el.textContent.trim()),
+      // A hand drifting onto a button mustn't cut off the How to play card's instructions.
+      onEnter: (el) => { if (!(this.state === 'howto' && el.classList.contains('ma-primary'))) say(el.dataset.say || el.textContent.trim()); },
       fistOnly: () => this.gripOn,
     });
 
@@ -151,7 +156,7 @@ export class Engine {
   get hands() { return this.signals.hands; }
 
   pause(reason = 'menu') {
-    if (this.state === 'paused' || this.state === 'boot' || this.state === 'menu' || !this.game) return;
+    if (this.state === 'paused' || this.state === 'boot' || this.state === 'menu' || this.state === 'howto' || !this.game) return;
     this.pauseReason = reason;
     this._returnHold = 0;
     this.game?.onPause?.();
@@ -172,13 +177,15 @@ export class Engine {
 
   recalibrate() {
     if (this.state === 'boot') return;
+    this.ui.howTo(null);
     this.ui.showPause(false);
     this.ui.count(0);
     if (this.started && this.state !== 'paused') this.game?.onPause?.();
     this._go('calibrating');
   }
 
-  // Main menu → load a game and start it with a 3-2-1.
+  // Main menu → load a game, show its How to play card (read aloud), then start it with a 3-2-1.
+  // Play again never comes through here (each game restarts itself), so a replay skips the card.
   async selectGame(id) {
     const entry = this.games?.find((g) => g.id === id);
     if (!entry || this._loadingGame) return;
@@ -196,14 +203,28 @@ export class Engine {
       this.started = false;
       this.ui.showMenu(false);
       this.ui.showPause(false);
-      if (!this.cal) this._quietCalNow();
-      this._go(this.cal ? 'countdown' : 'calibrating');
+      this.howToShown = !!entry.howTo; // games can skip their own spoken intro after the card
+      if (entry.howTo) {
+        this._go('howto');
+        this.ui.howTo({
+          title: entry.title, thumb: entry.thumb, text: entry.howTo,
+          onPlay: () => this._playFromHowTo(),
+          onMenu: this.hasMenu ? () => this.toMenu() : null,
+        });
+      } else this._playFromHowTo();
     } catch (err) {
       console.error(err);
       this.ui.toast(`Couldn't load that game: ${err.message}`);
     } finally {
       this._loadingGame = false;
     }
+  }
+
+  _playFromHowTo() {
+    if (!this.game) return;
+    this.ui.howTo(null);
+    if (!this.cal) this._quietCalNow();
+    this._go(this.cal ? 'countdown' : 'calibrating');
   }
 
   // Back to the main menu (only when the engine was made with a game list).
@@ -217,6 +238,7 @@ export class Engine {
     if (this.started && (this.state === 'running' || this.state === 'grace')) this.game?.onPause?.();
     this._clearGame();
     setVoiceGame(null);
+    this.ui.howTo(null);
     this.ui.showPause(false);
     this.ui.count(0);
     this._go('menu');
@@ -245,8 +267,9 @@ export class Engine {
         if (settings.fistSelect || this.game?.usesFingers) this._loadGrip();
       }
       this.ui.start.classList.add('ma-hidden');
-      // With a game list, open straight on the menu: the spot check runs quietly there (_quietCalStep).
-      this._go(this.hasMenu && !this._autoGame ? 'menu' : 'calibrating');
+      // The setup screen comes first, once per session: pick Close or Far and fit the outline. Then
+      // the menu (or the game a link named). Change View on the menu runs it again.
+      this._go('calibrating');
       requestAnimationFrame((now) => this._frame(now));
     } catch (err) {
       console.error(err);
@@ -374,7 +397,9 @@ export class Engine {
         this._calibrateStep(t, dt, p);
         break;
       case 'countdown': {
-        const n = 3 - Math.floor((t - this.stateT) / COUNT_STEP_S);
+        // A game with its own 3-2-1 (ownCountdown) starts at once the first time; resuming from a
+        // pause still gets the engine's countdown.
+        const n = !this.started && this.game?.ownCountdown ? 0 : 3 - Math.floor((t - this.stateT) / COUNT_STEP_S);
         if (n > 0) {
           this.ui.count(n);
         } else {
@@ -426,7 +451,9 @@ export class Engine {
       const head = p.lm[LM.nose];
       const motion = this._calPrev ? Math.hypot(m.shoulderMid.x - this._calPrev.x, m.shoulderMid.y - this._calPrev.y) / Math.max(dt, 1e-3) / m.scale : 0;
       this._calPrev = m.shoulderMid;
-      if (head.v < 0.5 || head.y < 0 || ratio > FIT_MAX) { msg = 'Step back a little!'; this._calDistKind = 'back'; }
+      // Kids mode: anyone from child size up to the grown-up outline's size fits (grown-ups play too).
+      const fitMax = g.kid ? FIT_MAX / KID_SIZE : FIT_MAX;
+      if (head.v < 0.5 || head.y < 0 || ratio > fitMax) { msg = 'Step back a little!'; this._calDistKind = 'back'; }
       else if (ratio < FIT_MIN) { msg = 'Come a little closer!'; this._calDistKind = 'forward'; }
       else if (g.dist !== 'near' && !m.hipsOk) { msg = 'Step back a little!'; this._calDistKind = 'back'; }
       else if (offCentre > 1.3) msg = 'Move to the middle!';
@@ -725,17 +752,20 @@ export class Engine {
   }
 
   // Where to stand: a dashed body outline sized for the chosen distance (Close = head and shoulders,
-  // Middle = waist up, Far = whole body). The player's tracked joints show as dots, green when inside it.
+  // Far = whole body). The player's tracked joints show as dots, green when inside it.
   _calGuide(dist = settings.distance) {
     const { W, H } = this;
     if (!GUIDES[dist]) dist = 'far';
-    const key = `${W}x${H}:${dist}`;
+    const kid = !!settings.kidMode;
+    const key = `${W}x${H}:${dist}:${kid ? 'kid' : 'big'}`;
     this._guides = this._guides || {};
     if (!this._guides[key]) {
       const gd = GUIDES[dist];
-      const u = Math.min(gd.u * H, (W * 0.3) / 1.7); // keep the arms clear of the distance buttons
-      const cx = W / 2, top = gd.top * H;
-      this._guides[key] = { key, dist, cx, top, u, path: bodyOutline(cx, top, u) };
+      let u = Math.min(gd.u * H, (W * 0.3) / 1.7); // keep the arms clear of the distance buttons
+      let top = gd.top * H;
+      if (kid) { top += KID_ANCHOR[dist] * u * (1 - KID_SIZE); u *= KID_SIZE; }
+      const cx = W / 2;
+      this._guides[key] = { key, dist, kid, cx, top, u, path: bodyOutline(cx, top, u) };
     }
     return this._guides[key];
   }
@@ -945,6 +975,7 @@ export class Engine {
       await this._openCamera();
       this._recalSoon();
     }
+    if (key === 'distance') this.ui.refreshMenu(); // Close shows only the upper-body games
     if (key === 'distance' && this.state === 'calibrating') { this._calProgress = 0; this.ui.syncDistancePick(); }
     else if (key === 'distance' && this.state !== 'boot') this._recalSoon();
     if (key === 'fistSelect' && value && this.state !== 'boot') this._loadGrip();

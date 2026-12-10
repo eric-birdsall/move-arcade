@@ -84,16 +84,15 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     </div>`);
   // Main menu: game tiles in pages of 4 × 2, with big arrow buttons to flip pages (they wrap around).
   // Only the games released to the kids are shown (engine/released.js); four or fewer get bigger tiles.
-  // Inside [data-fist-only] a button is picked by closing a hand into a fist (no hover timer) when fist moves are on.
   const PER_PAGE = 8;
   let pages = [];
   const arrow = (dir) => `<svg class="ma-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="${dir < 0 ? 'M15 4l-8 8 8 8' : 'M9 4l8 8-8 8'}"/></svg>`;
-  const menu = h('div', { class: 'ma-hub ma-hidden', 'data-fist-only': '' }, `
+  const menu = h('div', { class: 'ma-hub ma-hidden' }, `
     <div class="ma-hub-title">${title}</div>
     <div class="ma-hub-tiles"></div>
     <div class="ma-hub-corner ma-hub-left">
       <button class="ma-btn" data-hover data-say="Settings" data-settings><span>Settings</span></button>
-      <button class="ma-btn" data-hover data-say="Change view. Pick close, middle, or far." data-change-view><span>Change View</span></button>
+      <button class="ma-btn" data-hover data-say="Change view. Pick close or far." data-change-view><span>Change View</span></button>
     </div>
     ${changelog?.length ? `<div class="ma-hub-corner ma-hub-right"><button class="ma-btn ma-updated-btn" data-hover data-say="What's new" data-whatsnew>
       <span class="ma-bs-text"><span class="ma-bs-label">Last Updated</span><span class="ma-updated-time">${formatTime(changelog[0].time)}</span></span>
@@ -103,7 +102,6 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     + '<rect x="14.5" y="23" width="4.5" height="14" rx="2.2"/><rect x="21" y="23" width="4.5" height="14" rx="2.2"/>';
   const DISTANCES = [
     { id: 'near', name: 'Close', hint: 'Laptop', say: 'Close. Show your head and shoulders.', zoom: 2.7 },
-    { id: 'mid', name: 'Middle', hint: 'Waist up', say: 'Middle. Show from your waist up.', zoom: 1.7 },
     { id: 'far', name: 'Far', hint: 'Whole body', say: 'Far. Show your whole body.', zoom: 1 },
   ];
   const distPick = h('div', { class: 'ma-dist-pick ma-hidden' }, DISTANCES.map((d) => `
@@ -122,7 +120,6 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     <label>Distance from camera
       <select data-key="distance">
         <option value="near">Close (laptop)</option>
-        <option value="mid">Middle (waist up)</option>
         <option value="far">Far (TV, whole body)</option>
       </select></label>
     <label>Reach <span class="ma-hint" data-reach></span>
@@ -168,7 +165,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
         ${games.filter((g) => g.inactive).map((g) => `<label class="ma-check ma-inactive"><input type="checkbox" disabled> ${g.title} <span class="ma-tag">Inactive</span></label>`).join('')}` : ''}
       </div>
     </div>` : ''}
-    <div class="ma-hint">Pause: cross your arms in an X, or Esc. Pick a button: hold an open hand on it, or close your hand into a fist over it. On the main menu, with fist moves on, only a fist picks. Air Paint: make a fist to paint.</div>`);
+    <div class="ma-hint">Pause: cross your arms in an X, or Esc. Pick a button: point at it and close your hand into a fist. With fist moves off, hold an open hand on it instead. Air Paint: make a fist to paint.</div>`);
   const debug = h('div', { class: 'ma-debug ma-hidden' });
 
   // Games put their own buttons here; it sits under engine menus and is hidden unless playing.
@@ -204,13 +201,19 @@ export function buildUI(root, { title, games = null, changelog = null }) {
   const tiles = menu.querySelector('.ma-hub-tiles');
   let page = 0;
   let pickGame = null;
+  let changeView = null;
   function renderMenu() {
-    const shown = games ? menuGames(games) : [];
+    // Close (laptop) shows only the games that play with the head, shoulders, arms and hands.
+    const all = games ? menuGames(games) : [];
+    const shown = settings.distance === 'near' ? all.filter((g) => g.close) : all;
     pages = [];
     for (let i = 0; i < shown.length; i += PER_PAGE) pages.push(shown.slice(i, i + PER_PAGE));
     page = 0;
     const few = shown.length <= 4;
     tiles.innerHTML = `
+      ${!shown.length && all.length ? `<div class="ma-hub-games ma-hub-few" style="--n:1">
+        <button class="ma-btn ma-game-card ma-hub-none" data-hover data-say="These games need your whole body. Pick far." data-menu-far><span>These games need your whole body. Pick Far!</span></button>
+      </div>` : ''}
       ${pages.map((pg, i) => `<div class="ma-hub-games${few ? ' ma-hub-few' : ''}${i ? ' ma-hidden' : ''}" data-page="${i}" style="--n:${pg.length}">
         ${pg.map((g) => `<button class="ma-btn ma-game-card" data-hover data-say="${g.say || g.title}" data-game="${g.id}">
           ${g.thumb ? `<img class="ma-game-thumb" src="${g.thumb}" alt="" loading="lazy">` : ''}<span>${g.title}</span>
@@ -227,6 +230,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     if (step) return showPage(page + Number(step.dataset.pageStep));
     const card = e.target.closest('[data-game]');
     if (card) pickGame?.(card.dataset.game);
+    if (e.target.closest('[data-menu-far]')) changeView?.();
   });
 
   // Gear panel, Games section: behind the grown-up code each time the panel opens.
@@ -279,6 +283,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
   const REPLAY = icon('<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4M4 3.5v4.5h4.5"/>');
   const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
   let finishEl = null;
+  let howToEl = null;
 
   let promptText = '';
   prompt.addEventListener('click', () => say(promptText, { force: true }));
@@ -382,6 +387,44 @@ export function buildUI(root, { title, games = null, changelog = null }) {
       return el;
     },
     get finishOpen() { return !!finishEl?.isConnected; },
+    // "How to play" card, shown when a game is picked from the menu (not on Play again): the game's
+    // picture, name and instructions, read aloud. Tap the card to hear it again; the big Play button
+    // (hover, fist or tap) starts the game. opts: { title, thumb, text, onPlay, onMenu }.  howTo(null) hides it.
+    howTo(opts) {
+      howToEl?.remove();
+      howToEl = null;
+      if (!opts) return null;
+      const el = h('div', { class: 'ma-finish ma-howto', 'data-modal': '' }, `
+        <div class="ma-finish-card">
+          <div class="ma-howto-tap" role="button" title="Tap to hear it again">
+            ${opts.thumb ? '<img class="ma-howto-pic" alt="">' : ''}
+            <h2 class="ma-finish-title"></h2>
+            <p class="ma-howto-text"></p>
+          </div>
+          <div class="ma-menu ma-finish-btns"></div>
+        </div>`);
+      if (opts.thumb) el.querySelector('img').src = opts.thumb;
+      el.querySelector('.ma-finish-title').textContent = opts.title;
+      el.querySelector('.ma-howto-text').textContent = opts.text;
+      const read = () => say(opts.text, { force: true });
+      el.querySelector('.ma-howto-tap').addEventListener('click', read);
+      const btns = el.querySelector('.ma-finish-btns');
+      const add = (label, iconSvg, fn, primary) => {
+        const b = h('button', { class: `ma-btn${primary ? ' ma-primary' : ''}`, 'data-hover': '', 'data-say': label },
+          `${iconSvg}<span></span>`);
+        b.querySelector('span').textContent = label;
+        b.addEventListener('click', fn);
+        btns.appendChild(b);
+      };
+      add("Let's play!", ICONS.play, () => opts.onPlay?.(), true);
+      if (opts.onMenu) add('Main menu', ICONS.home, () => opts.onMenu(), false);
+      ui.appendChild(el);
+      howToEl = el;
+      read();
+      return el;
+    },
+    get howToOpen() { return !!howToEl?.isConnected; },
+    refreshMenu() { if (games) renderMenu(); },
     showMenu(on) {
       menu.classList.toggle('ma-hidden', !on);
     },
@@ -404,6 +447,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     panel,
     cameraSelect: panel.querySelector('[data-camera]'),
     onChangeView(fn) {
+      changeView = fn;
       menu.querySelectorAll('[data-change-view]').forEach((b) => b.addEventListener('click', fn));
     },
     onAction(name, fn) {

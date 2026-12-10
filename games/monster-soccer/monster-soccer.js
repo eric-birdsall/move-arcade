@@ -1,8 +1,8 @@
 // Monster Soccer: two ways to play, picked from two big pictures when the game opens.
 //   Keeper (keeper.js): a friendly monster kicks soft balls at your goal; get in the golden circle.
 //   Striker (striker.js): kick the ball at the numbered target the voice calls.
-// Striker needs your feet, so it plays only at Far distance: at Close or Middle its picture is
-// greyed out and says to step back. The results card has a button to switch to the other one.
+// Striker needs your feet, so it plays only at Far distance: at Close its picture is hidden and
+// Goalkeeper is the only way to play. The results card has a button to switch to the other one.
 import { say } from '../../engine/voice.js';
 import { settings } from '../../engine/settings.js';
 import { keeper } from './keeper.js';
@@ -50,16 +50,15 @@ export const monsterSoccer = {
     this.picker = el;
     this.strikerBtn = el.querySelector('[data-mode="striker"]');
     this._syncPicker(true);
-    this.message = 'Pick goalkeeper or striker!';
     say(this.message, { force: true });
   },
-  // Striker greys out (but still answers a hover, to say why) at Close and Middle.
+  // Striker shows only at Far: at Close (upper body only) the picker has just Goalkeeper.
   _syncPicker(force) {
     const far = this._far();
     if (!force && far === this._pickerFar) return;
     this._pickerFar = far;
-    this.strikerBtn.style.opacity = far ? '' : '0.45';
-    this.strikerBtn.dataset.say = far ? 'Striker' : 'Step back to play Striker.';
+    this.strikerBtn.style.display = far ? '' : 'none';
+    this.message = far ? 'Pick goalkeeper or striker!' : 'Pick goalkeeper!';
   },
   play(name) {
     if (name === 'striker' && !this._far()) { say('Step back to play Striker.', { force: true }); return; }

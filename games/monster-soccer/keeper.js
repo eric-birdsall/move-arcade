@@ -1,7 +1,7 @@
 // Monster Soccer, Keeper mode: one friendly monster kicks soft balls at your goal. A golden circle shows
 // where each ball is going, placed somewhere you aren't, so you have to move. A save is any part
 // of you (hands, arms, head, body, legs, feet) in the circle when the ball arrives.
-// Close (laptop) or Middle (waist up): the circles come within reach of your arms and head.
+// Close (laptop): the circles come within reach of your arms and head.
 import { say } from '../../engine/voice.js';
 import { settings } from '../../engine/settings.js';
 import { segmentHitsCircle } from '../../engine/signals.js';

@@ -76,11 +76,11 @@ pose(true);for(let i=0;i<4;i++)g.update(.1,input);
 lm[27].v=0;lm[26].v=.2;lm[28]={x:795,y:521,v:1};g.update(.08,input);
 assert.equal(g.phase,'celebrate');assert.equal(g.kicks,1);
 console.log('Passed karate regressions: stance, punch/kick cycles, delayed contact, occluded joints/resting leg, preview timing, duplicate rejection, full rounds, pause and rendering.');
-// Close / Middle: picking a nearer distance switches to hands only (punch boards only), with no feet in view.
-globalThis.testSettings.distance='mid';
+// Close: picking a nearer distance switches to hands only (punch boards only), with no feet in view.
+globalThis.testSettings.distance='near';
 for(const i of [25,26,27,28])lm[i].v=0;
 pose();for(const i of [25,26,27,28])lm[i].v=0;g.update(.1,input);
-assert.equal(g.handsOnly,true,'mid distance plays hands only');assert.equal(g.phase,'setup');
+assert.equal(g.handsOnly,true,'Close plays hands only');assert.equal(g.phase,'setup');
 for(let i=0;i<14;i++)g.update(.1,input);assert.equal(g.phase,'board','setup passes without feet up close');
 {let n=0,kinds=new Set();while(g.phase!=='results'&&n++<1000){if(g.target)kinds.add(g.target.kind);g.keys.add('t');if(g.phase==='board'&&g.clock===0&&g.sideGrace>0)g.keyStrike=g.target.kind;g.update(.1,input);}
  assert.equal(g.phase,'results');assert.deepEqual([...kinds],['punch'],'only punch boards up close');}

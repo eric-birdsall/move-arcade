@@ -2,7 +2,7 @@ import { drawGameSprite } from '../../engine/game-sprites.js';
 import { drawReusedArt } from '../../engine/reused-art.js';
 // Shoo Squirrels: find the squirrel called by number or placard colour.
 // Far: step beside it and make a real two-footed jump to shoo it away.
-// Close / Middle: swing a hand toward it. A resting hand never scores.
+// Close: swing a hand toward it. A resting hand never scores.
 // Squirrels scurry away, with a gentle redirect when the wrong one is shooed.
 // One minute normally; little-kids mode has no clock and ends at ten.
 // Internal mole/stomp identifiers stay stable for existing game links and jump checks.

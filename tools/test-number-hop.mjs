@@ -1,4 +1,4 @@
-// Number Hop touch mode (Close / Middle): touch the right lily pad with a hand. A wrong pad says its
+// Number Hop touch mode (Close): touch the right lily pad with a hand. A wrong pad says its
 // number, a hand left resting on a pad never answers, and hints say "up high" / "down low" instead
 // of "behind you". Run: node tools/test-number-hop.mjs
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const source = fs.readFileSync('games/number-hop/number-hop.js', 'utf8')
   .replace("import { say } from '../../engine/voice.js';", 'const say=()=>{};')
   .replace("import { settings } from '../../engine/settings.js';", 'const settings=globalThis.testSettings;');
-globalThis.testSettings = { distance: 'mid', kidMode: true };
+globalThis.testSettings = { distance: 'near', kidMode: true };
 const resolvedSource = source.replace(/from '(\.\.\/\.\.\/engine\/[^']+)'/g, (_, relative) => `from '${new URL(relative.replace('../../engine/', '../engine/'), import.meta.url).href}'`);
 const { numberHop: g } = await import('data:text/javascript;base64,' + Buffer.from(resolvedSource).toString('base64'));
 
@@ -22,7 +22,7 @@ const touch = (slot, side = 'right') => Object.assign(hands[side], { visible: tr
 const lift = (side = 'right') => Object.assign(hands[side], { visible: true, x: 40, y: 40 });
 
 g.start(g.engine);
-assert.equal(g.touch, true, 'Middle plays by touch');
+assert.equal(g.touch, true, 'Close plays by touch');
 assert.equal(g.drawsHands, false, 'the engine draws the hand glows in touch mode');
 assert.equal(prompt, 'Touch the lily pads with your hands!');
 run(2.7);

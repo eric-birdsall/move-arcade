@@ -2,7 +2,7 @@ import { drawReusedArt } from '../../engine/reused-art.js';
 // Tower Builder: squat down to pick up a numbered block, stand up tall and reach high to drop it on
 // top of the tower. The voice counts every block and says how many more reach the next goal: a bird,
 // a cloud, a rainbow, then the moon. The view zooms out as the tower grows. No-fail, no timer.
-// At Close (laptop) or Middle distance the legs are out of view, so there's no squat: reach a hand
+// At Close (laptop) distance the legs are out of view, so there's no squat: reach a hand
 // down to the cart of blocks to grab one, then reach up high.
 // Keyboard: S / Down = squat (grab), Space / Up = reach (place).
 

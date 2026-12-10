@@ -3,6 +3,32 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-10T07:25:00-07:00',
+    title: 'Close or Far, set up once',
+    items: [
+      'The setup screen comes first again, before the menu, once per session: pick Close or Far and stand in the outline. Change View on the menu runs it again.',
+      'Middle is gone: just Close (laptop) and Far (whole body).',
+      'At Close the menu shows only games played with your head, arms and hands. Monster Soccer offers only Goalkeeper there.',
+    ],
+  },
+  {
+    time: '2026-12-10T07:01:00-07:00',
+    title: 'How to play, before every game',
+    items: [
+      'Picking a game now shows a How to play card with its picture, read out loud. Tap the card to hear it again, then pick Let\'s play.',
+      'Play again skips the card and goes straight into the next round.',
+      'Jungle Run: after the card, the race goes straight to three, two, one, go! A new race just says "Let\'s race again!" or "Next race!" first.',
+    ],
+  },
+  {
+    time: '2026-12-09T16:30:00-07:00',
+    title: 'Every button: point, then make a fist',
+    items: [
+      'All buttons, in games and menus, are now picked by pointing at them and closing your hand into a fist. Just holding a hand over a button no longer picks it.',
+      'If fist moves are turned off in settings, or can\'t start on this computer, holding a hand on a button still works.',
+    ],
+  },
+  {
     time: '2026-12-09T15:22:00-07:00',
     title: 'Jungle Run is the game on the kids\' menu',
     items: [

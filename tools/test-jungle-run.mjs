@@ -3,7 +3,9 @@
 globalThis.addEventListener = () => {};
 const { SimBody } = await import('../engine/sim.js');
 const { toFramePoints, bodyMetrics } = await import('../engine/players.js');
-const { readRun, RunSense, MAX } = await import('../games/jungle-run/sense.js');
+const { readRun, RunSense, MAX, readJump, JumpSense } = await import('../games/jungle-run/sense.js');
+const { Signals } = await import('../engine/signals.js');
+const { Monkey, monkeyTargets, REST } = await import('../games/jungle-run/monkey.js');
 
 let fails = 0;
 const ok = (cond, msg) => { if (!cond) { fails++; console.log('FAIL', msg); } else console.log('ok  ', msg); };
@@ -119,6 +121,139 @@ for (const [kid, rate] of [[true, 1.4], [false, 2.0]]) {
   let t = 0;
   for (let f = 0; f < 120; f++) { t += DT; sense.update(readRun(lmFor(Math.floor(t * 2.4) % 2)), t, DT); }
   ok(sense.mode === 'arms' && sense.steps >= 8 && sense.drive > 0.6, `pumping arms with legs hidden runs (${sense.mode}, ${sense.steps}, ${sense.drive.toFixed(2)})`);
+}
+
+// Legs and arms side by side: a front-on body (scale 100) stepping at 2 a second, arms pumping
+// opposite to the legs. offset: the camera sees the left knee this much higher.
+{
+  const body = (t, { rate = 2, lift = 0, armAmp = 0, offset = 0, kneesSeen = true, armsSeen = true, jitter = 0 }) => {
+    const side = rate ? Math.floor(t * rate) % 2 : -1;
+    const j = () => (Math.random() - 0.5) * 2 * jitter * 100;
+    const lm = Array.from({ length: 33 }, () => ({ x: 640, y: 300, v: 0.1 }));
+    lm[11] = { x: 590, y: 300, v: 1 }; lm[12] = { x: 690, y: 300, v: 1 };
+    lm[23] = { x: 610, y: 420, v: 1 }; lm[24] = { x: 670, y: 420, v: 1 };
+    const kv = kneesSeen ? 1 : 0.1, up = (i) => (side === i ? lift * 100 : 0);
+    lm[25] = { x: 610, y: 520 - up(0) - offset * 100 + j(), v: kv }; lm[26] = { x: 670, y: 520 - up(1) + j(), v: kv };
+    lm[27] = { x: 610, y: 620 - up(0) + j(), v: kv }; lm[28] = { x: 670, y: 620 - up(1) + j(), v: kv };
+    const av = armsSeen ? 1 : 0.1, aup = (i) => (side === i ? armAmp * 100 : 0);
+    lm[15] = { x: 580, y: 400 - aup(1) + j(), v: av }; lm[16] = { x: 700, y: 400 - aup(0) + j(), v: av };
+    return { player: { present: true, lm, metrics: { shouldersOk: true, scale: 100 } }, view };
+  };
+  // Run for 8 s; opts may change by frame. Returns steps and the average capped speed after 2 s.
+  const go = (opts) => {
+    const sense = new RunSense();
+    let t = 10, sum = 0, n = 0;
+    for (let f = 0; f < 8 * 30; f++) {
+      t += DT;
+      sense.update(readRun(body(t, typeof opts === 'function' ? opts(f) : opts)), t, DT);
+      if (f >= 2 * 30) { sum += Math.min(MAX, sense.drive); n++; }
+    }
+    return { steps: sense.steps, avg: sum / n, mode: sense.mode };
+  };
+  const pct = (r) => `${r.steps} steps, ${Math.round(r.avg * 100)}%`;
+  const steady = go({ lift: 0.14, offset: 0.15, armsSeen: false });
+  const blinky = go((f) => ({ lift: 0.14, offset: 0.15, armsSeen: false, kneesSeen: f % 15 >= 4 }));
+  ok(blinky.avg > steady.avg - 0.05, `knees the tracker keeps losing for a moment keep their rhythm (${pct(blinky)}; steady ${pct(steady)})`);
+  const tiny = go({ lift: 0.04, armsSeen: false }), tinyArms = go({ lift: 0.04, armAmp: 0.6 });
+  ok(tiny.steps === 0 && tinyArms.avg > 0.9, `pumping arms carry knee lifts too small to count (${pct(tinyArms)}; knees alone ${pct(tiny)})`);
+  ok(tinyArms.mode === 'legs', `...with the legs in view, it's still legs mode, so no "pump your arms" (${tinyArms.mode})`);
+  const legsOnly = go({ lift: 0.14, armsSeen: false }), both = go({ lift: 0.14, armAmp: 0.6 });
+  ok(both.steps === legsOnly.steps && Math.abs(both.avg - legsOnly.avg) < 0.03, `knees and arms on the same steps count once (${pct(both)}; knees alone ${pct(legsOnly)})`);
+  const blinkBoth = go((f) => ({ lift: 0.14, offset: 0.15, armAmp: 0.6, kneesSeen: f % 15 >= 4 }));
+  ok(blinkBoth.avg <= MAX && blinkBoth.steps <= legsOnly.steps + 1, `knees blinking out with arms pumping don't double up (${pct(blinkBoth)})`);
+  const still = go({ rate: 0, jitter: 0.04 });
+  ok(still.steps === 0, `standing still with jitter on knees and wrists doesn't run (${still.steps})`);
+  const rest = go({ rate: 0 });
+  ok(rest.steps === 0, `arms resting at your sides don't run (${rest.steps})`);
+}
+
+// Jumping, for a small child: scale 50 px (a 4-year-old about 42" tall, standing back for Far).
+// hip(t) and ankles(t) give how far up (body units) the hips and each ankle are; base: where the
+// hips stand in the frame (a child who wanders closer stands lower in the picture).
+{
+  const S = 50;
+  const frame = (hipUp, [la, ra], base = 400, feet = true) => {
+    const lm = Array.from({ length: 33 }, () => ({ x: 640, y: 300, v: 0.1 }));
+    const hy = base - hipUp * S;
+    lm[11] = { x: 615, y: hy - 60, v: 1 }; lm[12] = { x: 665, y: hy - 60, v: 1 };
+    lm[23] = { x: 625, y: hy, v: 1 }; lm[24] = { x: 655, y: hy, v: 1 };
+    lm[27] = { x: 625, y: base + 90 - la * S, v: feet ? 1 : 0.1 }; lm[28] = { x: 655, y: base + 90 - ra * S, v: feet ? 1 : 0.1 };
+    const m = { hipsOk: true, shouldersOk: true, hipMid: { x: 640, y: hy }, shoulderMid: { x: 640, y: hy - 60 }, scale: S };
+    return { player: { present: true, lm, metrics: m }, view: { vh: 720, scale: S } };
+  };
+  // A little kid's jump: a dip of 0.08, then up 0.14 above standing with the feet 0.08 off the floor.
+  const kidJump = (t) => {
+    if (t < 0 || t > 0.6) return [0, [0, 0]];
+    if (t < 0.2) return [-0.08 * Math.sin((t / 0.2) * Math.PI / 2), [0, 0]];
+    if (t < 0.45) { const k = Math.sin(((t - 0.2) / 0.25) * Math.PI); return [-0.08 + 0.22 * k, [0.08 * k, 0.08 * k]]; }
+    return [-0.08 * Math.sin(((0.6 - t) / 0.15) * Math.PI / 2), [0, 0]];
+  };
+  // Run 6 s; body(t) = [hipUp, ankles, base]. Counts Jungle Run's jumps and the engine's.
+  const go = (body, { kid = true, feet = true, cal = 400 } = {}) => {
+    const js = new JumpSense(), sig = new Signals();
+    sig.calibrate({ useHips: true, refY: cal });
+    let t = 0, own = 0, engine = 0;
+    for (let f = 0; f < 6 * 30; f++) {
+      t += DT;
+      const [h, ankles, base] = body(t);
+      const input = frame(h, ankles, base, feet);
+      if (js.update(readJump(input), t, DT, { kid })) own++;
+      sig.update(input.player, input.view, t, DT, false);
+      if (sig.events.includes('jump')) engine++;
+    }
+    return { own, engine };
+  };
+  const jumps = (n, base = 400) => (t) => { const [h, a] = kidJump((t % 1.5) - 0.5); return [h, a, base]; };
+  const four = go(jumps(4));
+  ok(four.own === 4, `a 4-year-old's small jump counts, every time (${four.own} of 4; the engine's own jump alone: ${four.engine})`);
+  const closer = go(jumps(4, 430));
+  ok(closer.own === 4, `...also after wandering a step closer to the camera (${closer.own} of 4; engine alone: ${closer.engine})`);
+  const noFeet = go((t) => { const [h] = kidJump((t % 1.5) - 0.5); return [h * 1.5, [0, 0], 400]; }, { feet: false });
+  ok(noFeet.own === 4, `feet out of view: a bigger hip rise still counts (${noFeet.own} of 4)`);
+  // Running in place: the hips bob 0.12, one foot up at a time.
+  const jog = go((t) => { const k = Math.floor(t * 2.4) % 2, ph = (t * 2.4) % 1; const b = 0.12 * Math.sin(ph * Math.PI); return [b, k ? [0.25 * Math.sin(ph * Math.PI), 0] : [0, 0.25 * Math.sin(ph * Math.PI)], 400]; });
+  ok(jog.own === 0, `running in place with a bouncy step isn't a jump (${jog.own})`);
+  // Crouching down and standing back up, feet on the floor.
+  const squat = go((t) => { const k = (t % 2) / 2; return [k < 0.5 ? -0.5 * Math.sin(k * 2 * Math.PI) : 0, [0, 0], 400]; });
+  ok(squat.own === 0, `crouching and standing back up isn't a jump (${squat.own})`);
+  const still = go(() => [(Math.random() - 0.5) * 0.06, [(Math.random() - 0.5) * 0.04, (Math.random() - 0.5) * 0.04], 400]);
+  ok(still.own === 0, `standing still with jittery tracking isn't a jump (${still.own})`);
+  const grown = go(jumps(4), { kid: false });
+  ok(grown.own === 0, `grown-ups need a bigger jump than that (${grown.own})`);
+}
+
+// The results-screen monkey copies the player's pose.
+{
+  // A front-on standing body in mirrored frame px (the player's left on the screen's left).
+  const pose = (over = {}) => {
+    const lm = Array.from({ length: 33 }, () => ({ x: 640, y: 300, v: 0.1 }));
+    const P = { 0: [640, 220], 11: [590, 300], 12: [690, 300], 13: [570, 380], 14: [710, 380], 15: [565, 450], 16: [715, 450],
+      23: [610, 470], 24: [670, 470], 25: [608, 570], 26: [672, 570], 27: [606, 660], 28: [674, 660], ...over };
+    for (const [i, [x, y]] of Object.entries(P)) lm[i] = { x, y, v: 1 };
+    return lm;
+  };
+  const deg = (a) => Math.round((a * 180) / Math.PI);
+  const settle = (lm, secs = 2) => { const m = new Monkey(); for (let i = 0; i < secs * 30; i++) m.update(monkeyTargets(lm, 720), DT); return m; };
+  const up = settle(pose({ 13: [585, 220], 15: [585, 140], 14: [695, 220], 16: [695, 140] }));
+  ok(Math.abs(deg(up.a.lUpper) + 90) < 12 && Math.abs(deg(up.a.rFore) + 90) < 12, `both arms up: the monkey's arms go up (${deg(up.a.lUpper)}°, ${deg(up.a.rFore)}°)`);
+  const leftOut = settle(pose({ 13: [510, 300], 15: [430, 300] }));
+  ok(Math.cos(leftOut.a.lUpper) < -0.9 && Math.cos(leftOut.a.rUpper) > -0.2, `left arm out sideways: the screen-left arm goes out left, the other stays down (${deg(leftOut.a.lUpper)}°, ${deg(leftOut.a.rUpper)}°)`);
+  const j = up.joints(400, 600, 100);
+  const lowFoot = Math.max(j.lFoot.y, j.rFoot.y);
+  ok(Math.abs(lowFoot - 600) < 1 && j.head.y < j.neck.y && j.lHand.y < j.head.y, `it stands on the ground with its head up and hands above it (foot ${lowFoot.toFixed(0)})`);
+  // Seen from the front a lifted knee comes toward the camera: the thigh just looks shorter.
+  const knee = settle(pose({ 25: [605, 500], 27: [608, 580] }));
+  const kj = knee.joints(400, 600, 100);
+  ok(Math.abs(kj.rFoot.y - 600) < 1 && kj.lFoot.y < 580, `a knee lift raises that foot; the other stays on the ground (${kj.lFoot.y.toFixed(0)}, ${kj.rFoot.y.toFixed(0)})`);
+  ok(knee.joints(400, 600, 100, 0.5).pelvis.y < kj.pelvis.y - 49, 'a jump lifts the monkey');
+  const noLegs = settle(pose({ 23: [0, 0], 24: [0, 0], 25: [0, 0], 26: [0, 0], 27: [0, 0], 28: [0, 0] }).map((p, i) => (i >= 23 ? { ...p, v: 0.1 } : p)));
+  ok(Math.abs(noLegs.a.lThigh - REST.lThigh) < 0.01 && Math.abs(noLegs.a.torso - REST.torso) < 0.01, 'legs out of view: its legs and body stand at rest');
+  const gone = settle(null);
+  ok(Object.keys(REST).every((k) => Math.abs(gone.a[k] - REST[k]) < 1e-6), 'nobody there: it stands at rest');
+  // Arm swinging across straight down (angle wraps past ±180°) doesn't spin the long way round.
+  const m = new Monkey(); m.a.lUpper = Math.PI - 0.05;
+  m.update({ ...monkeyTargets(null), lUpper: -Math.PI + 0.05 }, 1);
+  ok(Math.abs(Math.cos(m.a.lUpper) + 1) < 0.01, `turning across ±180° takes the short way (${deg(m.a.lUpper)}°)`);
 }
 
 console.log(fails ? `${fails} failed` : 'all passed');

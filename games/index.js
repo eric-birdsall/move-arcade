@@ -2,14 +2,17 @@
 // To add a game: make games/<id>/<id>.js exporting a game object (see PLAN.md, "Engine API"),
 // then add an entry here. `say` is what the menu speaks when a hand hovers the card.
 // `inactive: true` keeps a game off the kids' menu: it can't be released in the gear panel.
+// `close: true` means the game plays with only the head, shoulders, arms and hands in view (at Close it
+// has a hands-only way to play, or never needed legs). At the Close view the menu shows only these.
 // `thumb` is a 16:9 screenshot (path from the site root). No emoji: use real screenshots or drawn art.
 
 export const GAMES = [
   {
-    id: 'backyard-apple-catch',
+    id: 'backyard-apple-catch', close: true,
     title: 'Backyard Apple Catch',
     thumb: 'games/backyard-apple-catch/thumb.jpg',
     say: 'Backyard Apple Catch',
+    howTo: 'Step side to side to catch the apples in your basket. Lift your hands to lift the basket!',
     load: () => import('./backyard-apple-catch/backyard-apple-catch.js').then(m => m.backyardAppleCatch),
   },
   {
@@ -17,6 +20,7 @@ export const GAMES = [
     title: 'Robot Walker',
     thumb: 'games/robot-walker/thumb.svg',
     say: 'Robot Walker',
+    howTo: 'March to make the robot walk! Lift one arm and the other knee, then switch sides.',
     load: () => import('./robot-walker/robot-walker.js').then((m) => m.robotWalker),
   },
   {
@@ -24,20 +28,23 @@ export const GAMES = [
     title: 'Beach Ball Dodge',
     thumb: 'games/beach-ball-dodge/thumb.png',
     say: 'Beach Ball Dodge',
+    howTo: 'Step left and right to dodge the beach balls. Watch out for the pink lanes!',
     load: () => import('./beach-ball-dodge/beach-ball-dodge.js').then((m) => m.beachBallDodge),
   },
   {
-    id: 'number-hop',
+    id: 'number-hop', close: true,
     title: 'Number Hop',
     thumb: 'games/number-hop/thumb.jpg',
     say: 'Number Hop',
+    howTo: 'Listen for a number. Then hop to that lily pad!',
     load: () => import('./number-hop/number-hop.js').then((m) => m.numberHop),
   },
   {
-    id: 'tower-builder',
+    id: 'tower-builder', close: true,
     title: 'Tower Builder',
     thumb: 'games/tower-builder/thumb.svg',
     say: 'Tower Builder',
+    howTo: 'Squat down to grab a block. Then stand up tall and reach high to put it on your tower!',
     load: () => import('./tower-builder/tower-builder.js').then((m) => m.towerBuilder),
   },
   {
@@ -45,6 +52,7 @@ export const GAMES = [
     title: 'Freeze Dance Party',
     thumb: 'games/freeze-dance/thumb.svg',
     say: 'Freeze Dance Party',
+    howTo: 'Dance while the music plays. When the music stops, freeze!',
     load: () => import('./freeze-dance/freeze-dance.js').then((m) => m.freezeDance),
   },
   {
@@ -52,33 +60,38 @@ export const GAMES = [
     title: 'Big Step Adventure',
     thumb: 'games/big-step/thumb.svg',
     say: 'Big Step Adventure',
+    howTo: 'Climb up and down your step to help the fox along the trail!',
     load: () => import('./big-step/big-step.js').then((m) => m.bigStep),
   },
   {
-    id: 'hose-heroes',
+    id: 'hose-heroes', close: true,
     title: 'Hose Heroes',
     thumb: 'games/hose-heroes/thumb.svg',
     say: 'Hose Heroes',
+    howTo: 'Hold your hands together to aim the water. Put out the fires in order, one, two, three!',
     load: () => import('./hose-heroes/hose-heroes.js').then((m) => m.hoseHeroes),
   },
   {
-    id: 'balloon-swords',
+    id: 'balloon-swords', close: true,
     inactive: true, // too like another game (GAME-RANKING.md): never released to kids
     title: 'Balloon Swords',
     thumb: 'games/balloon-swords/thumb.svg',
     say: 'Balloon Swords',
+    howTo: 'Swing your arms to pop the balloons!',
     load: () => import('./balloon-swords/balloon-swords.js').then((m) => m.balloonSwords),
   },
   {
-    id: 'scratch-magic',
+    id: 'scratch-magic', close: true,
     title: 'Scratch Magic',
     thumb: 'games/scratch-magic/thumb.svg',
     say: 'Scratch Magic',
+    howTo: 'Wave your hand to scratch away the black. Find the hidden picture!',
     load: () => import('./scratch-magic/scratch-magic.js').then((m) => m.scratchMagic),
   },
   {
-    id: 'finger-garden', title: 'Finger Garden',
+    id: 'finger-garden', close: true, title: 'Finger Garden',
     thumb: 'games/finger-garden/thumb.svg', say: 'Finger Garden',
+    howTo: 'Hold up your fingers to grow flowers. Then tap each finger to your thumb!',
     load: () => import('./finger-garden/finger-garden.js').then(m => m.fingerGarden),
   },
   {
@@ -86,21 +99,24 @@ export const GAMES = [
     title: 'Snowball Fight',
     thumb: 'games/snowball-fight/thumb.svg',
     say: 'Snowball Fight',
+    howTo: 'Crouch down to grab a snowball. Then stand up, aim, and open your hand to throw!',
     load: () => import('./snowball-fight/snowball-fight.js').then((m) => m.snowballFight),
   },
   {
-    id: 'karate-boards',
+    id: 'karate-boards', close: true,
     title: 'Karate Boards',
     thumb: 'games/karate-boards/thumb.svg',
     say: 'Karate Boards',
+    howTo: 'Turn to the side. Punch the high boards and kick the low boards!',
     load: () => import('./karate-boards/karate-boards.js').then((m) => m.karateBoards),
   },
   {
-    id: 'valley-wings',
+    id: 'valley-wings', close: true,
     inactive: true, // too like another game (GAME-RANKING.md): never released to kids
     title: 'Valley Wings',
     thumb: 'games/valley-wings/thumb.svg',
     say: 'Valley Wings',
+    howTo: 'Flap your arms to fly the airplane. Lean to steer through the valley!',
     load: () => import('./valley-wings/valley-wings.js').then((m) => m.valleyWings),
   },
   {
@@ -108,6 +124,7 @@ export const GAMES = [
     title: 'Firefighter Rescue',
     thumb: 'games/firefighter-rescue/thumb.svg',
     say: 'Firefighter Rescue',
+    howTo: 'March with high knees to drive the fire truck. Then sweep your arms to spray the fires!',
     load: () => import('./firefighter-rescue/firefighter-rescue.js').then((m) => m.firefighterRescue),
   },
   {
@@ -116,34 +133,39 @@ export const GAMES = [
     title: 'Penguin Ice Slide',
     thumb: 'games/penguin-ice-slide/thumb.svg',
     say: 'Penguin Ice Slide',
+    howTo: 'Lean to steer the penguin. Jump over the cracks and squat under the ice!',
     load: () => import('./penguin-ice-slide/penguin-ice-slide.js').then((m) => m.penguinIceSlide),
   },
   {
-    id: 'monster-soccer',
+    id: 'monster-soccer', close: true,
     title: 'Monster Soccer',
     thumb: 'games/monster-soccer/thumb.jpg',
     say: 'Monster Soccer',
+    howTo: 'Pick the glove to stop the balls, or the boot to kick them!',
     load: () => import('./monster-soccer/monster-soccer.js').then((m) => m.monsterSoccer),
   },
   {
-    id: 'mole-stomp',
+    id: 'mole-stomp', close: true,
     title: 'Shoo Squirrels',
     thumb: 'games/mole-stomp/thumb.svg',
     say: 'Shoo Squirrels',
+    howTo: 'Listen for a number. Then shoo that squirrel away!',
     load: () => import('./mole-stomp/mole-stomp.js').then((m) => m.moleStomp),
   },
   {
-    id: 'fruit-swipe',
+    id: 'fruit-swipe', close: true,
     title: 'Fruit Swipe',
     thumb: 'games/fruit-swipe/thumb.jpg',
     say: 'Fruit Swipe',
+    howTo: 'Swipe the fruit with your hand to slice it. Stay away from the bombs!',
     load: () => import('./fruit-swipe/fruit-swipe.js').then((m) => m.fruitSwipe),
   },
   {
-    id: 'air-paint',
+    id: 'air-paint', close: true,
     title: 'Air Paint',
     thumb: 'games/air-paint/thumb.jpg',
     say: 'Air Paint',
+    howTo: 'Make a fist to paint in the air. Open your hand to stop!',
     load: () => import('./air-paint/air-paint.js').then((m) => m.airPaint),
   },
   {
@@ -151,6 +173,7 @@ export const GAMES = [
     title: 'Jungle Run',
     thumb: 'games/jungle-run/thumb.svg',
     say: 'Jungle Run',
+    howTo: 'Run in place to race the frog. Jump up high to jump over the logs!',
     load: () => import('./jungle-run/jungle-run.js').then((m) => m.jungleRun),
   },
   {
@@ -158,6 +181,7 @@ export const GAMES = [
     title: 'Toy Tidy-Up',
     thumb: 'games/tidy-up/thumb.jpg',
     say: 'Toy tidy up',
+    howTo: 'Pick up each toy. Walk it to the box with the same color!',
     load: () => import('./tidy-up/tidy-up.js').then((m) => m.tidyUp),
   },
   {
@@ -165,6 +189,7 @@ export const GAMES = [
     title: 'Shape Gate',
     thumb: 'games/shape-gate/thumb.jpg',
     say: 'Shape gate',
+    howTo: 'Make the shape in the wall to go through it!',
     load: () => import('./shape-gate/shape-gate.js').then((m) => m.shapeGate),
   },
   {
@@ -172,6 +197,7 @@ export const GAMES = [
     title: 'Rocket Pump',
     thumb: 'games/rocket-pump/thumb.jpg',
     say: 'Rocket pump',
+    howTo: 'Do jumping jacks to fill the rocket. Lean to steer through the stars!',
     load: () => import('./rocket-pump/rocket-pump.js').then((m) => m.rocketPump),
   },
   {
@@ -179,13 +205,15 @@ export const GAMES = [
     title: 'Animal Parade',
     thumb: 'games/animal-parade/thumb.jpg',
     say: 'Animal parade',
+    howTo: 'Copy each animal’s move. Then join the parade!',
     load: () => import('./animal-parade/animal-parade.js').then((m) => m.animalParade),
   },
   {
-    id: 'playground',
+    id: 'playground', close: true,
     title: 'Bubble Playground',
     thumb: 'games/playground/thumb.jpg',
     say: 'Bubble playground',
+    howTo: 'Pop the bubbles with your hands!',
     load: () => import('./playground/playground.js').then((m) => m.playground),
   },
 ];

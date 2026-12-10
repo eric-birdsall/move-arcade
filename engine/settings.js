@@ -3,7 +3,7 @@
 const KEY = 'moveArcade.settings';
 
 export const DEFAULTS = {
-  distance: 'far', // near (Close: laptop, head and shoulders) | mid (Middle: waist up) | far (Far: TV, whole body)
+  distance: 'far', // near (Close: laptop, head and shoulders) | far (Far: TV, whole body)
   reach: 1, // >1 = bigger movements needed, <1 = smaller movements
   kidMode: true,
   feed: 'silhouette', // silhouette | dim | full | off

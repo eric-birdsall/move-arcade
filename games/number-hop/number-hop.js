@@ -4,7 +4,7 @@
 // Move forward / Move back card); left and right come from where your hips are. Later questions
 // count on ("Hop to three. Now one more than three!") and, for big kids, add two numbers.
 // No-fail: a wrong pad just says its number, and a hint lights the right pad and says which way.
-// At Close (laptop) or Middle distance there's no room to hop, so you touch the pads with a hand
+// At Close (laptop) distance there's no room to hop, so you touch the pads with a hand
 // instead ("Touch number four!") and the frog hops there for you.
 
 import { say } from '../../engine/voice.js';

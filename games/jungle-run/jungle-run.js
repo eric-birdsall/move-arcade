@@ -1,5 +1,5 @@
 // Jungle Run: a first-person hurdles race down a jungle path against a frog. Run in place to run
-// (sense.js: alternating knees, or pumping arms when the legs are out of view): the faster you
+// (sense.js: alternating knees and pumping arms, whichever is faster right now): the faster you
 // step, the faster you go, and you coast to a stop when you stop. Jump with your whole body
 // (signals 'jump' event) to jump the logs, bamboo hurdles, rocks, mud and a sleepy crocodile
 // coming toward you. Space / up arrow / a tap also jump. No-fail: bumping an
@@ -12,10 +12,11 @@
 // Ground, walls and canopy are projected planes with distance haze; everything standing on the
 // path is a billboard drawn at its own depth, back to front. Jumping lifts the camera.
 
-import { say } from '../../engine/voice.js';
+import { say, speechSeconds } from '../../engine/voice.js';
 import { rnd, pick, clamp, EYE, BACK, LANE, NEAR } from './world.js';
 import { drawing, BANANA_URL } from './draw.js';
-import { readRun, RunSense, MAX as MAX_RUN } from './sense.js';
+import { readRun, RunSense, MAX as MAX_RUN, readJump, JumpSense } from './sense.js';
+import { Monkey, monkeyTargets } from './monkey.js';
 
 const LEVEL_KEY = 'moveArcade.jungleRun.level';
 const G = 2400, JV = 1000; // virtual px/s², jump speed → about 0.83 s in the air, 208 px high
@@ -27,6 +28,7 @@ const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 
 const words = (n) => (n < 20 ? ONES[n] : n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : '') : String(n));
 const OOPS = ['Oops! Keep going!', 'Up you get!', 'Whoa! Keep running!'];
 const GREAT = ['Great jump!', 'Wow, so high!', 'Super jumping!'];
+const COUNT_WORDS = ['Three!', 'Two!', 'One!'];
 
 const STYLE = `
 .jr-tap { position: fixed; inset: 0; }
@@ -34,6 +36,8 @@ const STYLE = `
 .jr-prize svg.medal { width: min(22vh, 180px); height: auto; }
 .jr-bn { color: #ffe14d; display: flex; align-items: center; gap: 14px; font-size: min(14vh, 110px); font-weight: 800; }
 .jr-bn img { width: min(14vh, 120px); height: auto; }
+/* Results: the card stands to the right so the dancing monkey has the left side (draw.js). */
+.ma-finish.jr-results { place-items: center end; padding-right: 4vw; background: rgba(5, 8, 20, 0.18); }
 `;
 
 // ---------- sound effects ----------
@@ -77,6 +81,7 @@ const sfx = {
   banana: () => { tone(1047, 0.09, { type: 'triangle', vol: 0.1 }); tone(1568, 0.14, { type: 'triangle', vol: 0.1, delay: 0.06 }); },
   bonk: () => { tone(200, 0.22, { type: 'triangle', slide: 110, vol: 0.18 }); noise(0.1, { freq: 400, vol: 0.08 }); },
   splash: () => { noise(0.4, { freq: 1200, q: 0.7, vol: 0.14 }); tone(500, 0.15, { slide: 200, vol: 0.05 }); },
+  count: () => tone(660, 0.18, { type: 'triangle', vol: 0.1 }),
   go: () => { tone(988, 0.35, { type: 'triangle', vol: 0.14 }); tone(1319, 0.35, { type: 'triangle', vol: 0.08 }); },
   yay: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.26, { type: 'triangle', vol: 0.12, delay: i * 0.11 })),
   nice: () => [659, 784].forEach((f, i) => tone(f, 0.18, { type: 'triangle', vol: 0.08, delay: i * 0.08 })),
@@ -84,6 +89,7 @@ const sfx = {
 
 export const jungleRun = {
   title: 'Jungle Run',
+  ownCountdown: true, // the race's own 3, 2, 1, GO! replaces the engine's at the start
 
   // The engine's hand glows would float over the jungle; show them only on the results card and pause screens.
   get drawsHands() {
@@ -151,6 +157,7 @@ export const jungleRun = {
     this.R = R;
     this.P = { x: 0, y: 0, vy: 0, ground: true, pace: 1, stumble: 0, phase: 0, buf: 0, squash: 0, mud: 0, run: 0, airV: 0, landT: 9 };
     this.runner = new RunSense();
+    this.jumper = new JumpSense(); // a forgiving jump, for little kids (sense.js)
     this.stillT = 0;
     this.runHint = false;
     this.armsSaid = false;
@@ -168,11 +175,19 @@ export const jungleRun = {
     this.goT = -9;
     this.phase = 'ready';
     this.readyT = 0;
+    this.countK = -1; // which of "3, 2, 1" is showing (0, 1, 2), -1 before the countdown
     this.engine.finish(null);
     this.tapEl.classList.remove('ma-hidden');
-    const lead = opening === 'next' ? 'Next race! A little faster! ' : opening === 'again' ? "Let's race again! " : "Let's race the frog! ";
     this.engine.ui.prompt('Run in place to go! Jump to jump over the logs!', { speak: false });
-    say(lead + 'Run in place to go! Jump up high to jump over the logs!', { force: true });
+    // The How to play card has already said how to play, so the first race goes straight to the
+    // countdown, and a new race only says its short lead. Without the card, the full intro.
+    let intro = '';
+    if (opening === 'next') intro = 'Next race! A little faster!';
+    else if (opening === 'again') intro = "Let's race again!";
+    else if (!this.engine.howToShown) intro = "Let's race the frog! Run in place to go! Jump up high to jump over the logs!";
+    if (intro) say(intro, { force: true });
+    // 3, 2, 1, GO! starts once the intro has been said.
+    this.countAt = intro ? Math.max(0.8, speechSeconds(intro) + 0.4) : 0.3;
   },
 
   _press() {
@@ -188,7 +203,9 @@ export const jungleRun = {
   update(dt, input) {
     this.time += dt;
     const { R, P, F } = this;
-    if (input.events?.includes('jump')) this._press();
+    // Either the engine's jump or Jungle Run's own, more forgiving one (sense.js).
+    const ownJump = this.jumper.update(readJump(input), this.time, dt, { kid: this.kid });
+    if (ownJump || input.events?.includes('jump')) this._press();
     this._layout(input.W, input.H);
     // Steps count from the start, so a runner already running in place sets off at GO.
     if (this.phase === 'ready' || this.phase === 'run') {
@@ -198,7 +215,14 @@ export const jungleRun = {
 
     if (this.phase === 'ready') {
       this.readyT += dt;
-      if (this.readyT > 3.2) {
+      // Countdown: a number a second, said and shown big (draw.js), then GO!
+      const k = Math.floor(this.readyT - this.countAt);
+      if (k >= 0 && k < 3 && k !== this.countK) {
+        this.countK = k;
+        sfx.count();
+        say(COUNT_WORDS[k], { force: true });
+      }
+      if (this.readyT >= this.countAt + 3) {
         this.phase = 'run';
         this.goT = this.time;
         sfx.go();
@@ -207,7 +231,14 @@ export const jungleRun = {
       }
       return;
     }
-    if (this.phase === 'results') { this._updateParts(dt, dt); return; }
+    if (this.phase === 'results') {
+      // The monkey copies the player's pose; a jump lifts it.
+      this.monkey.update(monkeyTargets(input.player?.present ? input.player.lm : null, input.view?.vh), dt);
+      const up = this.jumper.air ? this.jumper.rise : 0;
+      this.monkeyLift += (Math.max(0, Math.min(1.5, up * 2)) - this.monkeyLift) * Math.min(1, dt * 12);
+      this._updateParts(dt, dt);
+      return;
+    }
 
     // Helper: slow time, then stop, before an obstacle until the player jumps.
     let target = 1;
@@ -393,6 +424,9 @@ export const jungleRun = {
 
   _showResults() {
     this.phase = 'results';
+    this.monkey = new Monkey();
+    this.monkeyLift = 0;
+    this.resultsAt = this.time;
     const won = this.R.winner === 'you';
     const n = this.R.got;
     const prize = document.createElement('div');
@@ -406,12 +440,14 @@ export const jungleRun = {
       <div class="jr-bn"><img src="${BANANA_URL}" alt=""><span>${n}</span></div>`;
     this.tapEl.classList.add('ma-hidden');
     const got = n === 1 ? 'You got one banana!' : `You got ${words(n)} bananas!`;
-    this.engine.finish({
+    const card = this.engine.finish({
       title: won ? 'You won the race!' : 'Great running!',
       body: prize,
       say: `${won ? 'You won the race!' : 'The frog won this time. Great running!'} ${got}`,
       again: { label: won ? 'Next race' : 'Race again', onClick: () => this._continue() },
     });
+    card?.classList.add('jr-results');
+    this.resultsCard = card?.querySelector('.ma-finish-card') || null;
   },
 
   _continue() {

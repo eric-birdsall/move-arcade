@@ -146,6 +146,7 @@ html, body { margin: 0; height: 100%; background: var(--ma-bg); color: var(--ma-
 .ma-hub-games.ma-hub-few { grid-template-columns: repeat(var(--n), min(calc(84vw / var(--n)), 34vw, 60vh)); gap: 3vw; }
 .ma-hub-few .ma-game-card { padding: 14px 14px 18px; gap: 12px; border-radius: 30px; font-size: clamp(22px, 2.8vw, 44px); }
 .ma-hub-few .ma-game-thumb { border-radius: 18px; }
+.ma-hub-none { min-height: 30vh; padding: 4vh 3vw; text-align: center; line-height: 1.25; }
 .ma-game-thumb { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px;
   border: 2px solid rgba(255,255,255,0.12); background: #05070d; }
 .ma-hub-corner { position: absolute; bottom: 3vh; }
@@ -200,6 +201,10 @@ html, body { margin: 0; height: 100%; background: var(--ma-bg); color: var(--ma-
 .ma-finish-compact .ma-finish-btns { margin-top: 1vh; }
 .ma-finish-compact .ma-finish-btns .ma-btn { min-height: clamp(76px, 11vh, 120px); flex-direction: row; padding: 14px 30px; }
 .ma-finish-compact .ma-finish-btns .ma-icon { width: 44px; height: 44px; }
+.ma-howto-tap { cursor: pointer; }
+.ma-howto-pic { display: block; width: min(60vw, 46vh * 16 / 9, 640px); aspect-ratio: 16 / 9; object-fit: cover;
+  margin: 0 auto 2vh; border-radius: 20px; border: 3px solid rgba(255,255,255,0.25); }
+.ma-howto-text { margin: 1.2vh auto 0; max-width: 900px; font-size: clamp(22px, 3.4vh, 38px); line-height: 1.3; }
 @keyframes ma-finish-fade { from { opacity: 0; } }
 @keyframes ma-finish-pop { from { transform: scale(.6); opacity: 0; } }
 @keyframes ma-finish-star { from { transform: scale(0) rotate(-90deg); opacity: 0; } }

@@ -120,7 +120,7 @@ export const balloonSwords = {
   },
 
   // Where a new balloon starts: anywhere across the middle, but not straight up over your face
-  // and body, so it floats past beside you (Close, Middle and Far alike: the column scales with you).
+  // and body, so it floats past beside you (Close and Far alike: the column scales with you).
   _spawnX(W, r) {
     const any = () => W * (0.18 + Math.random() * 0.64);
     const b = this.room.b;

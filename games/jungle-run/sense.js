@@ -1,10 +1,14 @@
 // Jungle Run body sensing: running in place drives the race.
 //
-// A step is one foot coming up while the other stays down, alternating sides. With the legs in
-// view the signal is how much higher one knee (and ankle) is than the other; with the legs out of
-// view it falls back to the arms pumping (one wrist higher than the other). Every distance is in
-// body units (scale ≈ shoulder width), and a slow baseline is subtracted, so standing a little
-// turned or closer to the camera doesn't change how big a step has to be.
+// A step is one side coming up while the other stays down, alternating sides. Two signals are
+// read side by side, each with its own speed meter, and the runner goes at the higher one:
+//   legs: how much higher one knee (and ankle) is than the other
+//   arms: how much higher one wrist is than the other (arms pumping at your sides)
+// So a step the knees miss is carried by the arms and the other way round, and a step both see
+// still counts once (the meters are never added). A signal that drops out for a moment (a knee
+// the tracker loses for a few frames) just pauses: it keeps its rhythm and baseline. Every
+// distance is in body units (scale ≈ shoulder width), and a slow baseline is subtracted, so
+// standing a little turned or closer to the camera doesn't change how big a step has to be.
 //
 // drive is the run speed as a share of the race speed: each step tops it up and it fades between
 // steps, so on average it sits at the step rate over FULL (FULL steps a second = 1). It rises and
@@ -23,57 +27,152 @@ const FULL = { kid: 1.4, big: 2.0 }; // steps a second for full speed: an easy j
 const LEG_T = { kid: 0.1, big: 0.12 };
 const ARM_T = { kid: 0.4, big: 0.5 }; // one wrist this much higher than the other
 
-// Per-frame step signal, or null when the player isn't tracked.
-//   legs: true when both knees are in view (then sig comes from the legs)
-//   sig:  > 0 when the player's right leg (or arm) is the higher one, < 0 for the left
+const LOST_S = 1; // a signal missing this long loses its place in the rhythm (the next step starts afresh)
+
+// Per-frame step signals, or null when the player isn't tracked. Each is null when out of view:
+//   legs, arms: > 0 when the player's right leg (or wrist) is the higher one, < 0 for the left
 export function readRun(input) {
   const p = input.player;
   const lm = p?.present ? p.lm : null;
   const m = p?.metrics;
   if (!lm || !m?.shouldersOk || !(m.scale > 0)) return null;
   const s = m.scale;
-  const seen = (i) => lm[i] && lm[i].v >= 0.5;
   const vh = input.view?.vh ?? Infinity;
-  const legs = [23, 24, 25, 26].every(seen) && lm[25].y < vh && lm[26].y < vh;
-  if (legs) {
-    let sig = (lm[25].y - lm[26].y) / s;
-    if (seen(27) && seen(28) && lm[27].y < vh && lm[28].y < vh) sig += 0.5 * (lm[27].y - lm[28].y) / s;
-    return { legs: true, sig };
+  const seen = (i) => lm[i] && lm[i].v >= 0.5 && lm[i].y < vh;
+  let legs = null, arms = null;
+  if ([23, 24, 25, 26].every(seen)) {
+    legs = (lm[25].y - lm[26].y) / s;
+    if (seen(27) && seen(28)) legs += 0.5 * (lm[27].y - lm[28].y) / s;
   }
-  if (seen(15) && seen(16)) return { legs: false, sig: (lm[15].y - lm[16].y) / s };
-  return { legs: false, sig: null };
+  if (seen(15) && seen(16)) arms = (lm[15].y - lm[16].y) / s;
+  return { legs, arms };
+}
+
+// One signal's step counter and speed meter.
+class Stepper {
+  constructor(T) {
+    this.T = T; // { kid, big }: how far past the baseline a side has to come up
+    this.drive = 0;
+    this.last = 0; // side of the last step: -1, 0 (none yet), 1
+    this.base = 0;
+    this.steps = 0;
+    this.seenAt = -Infinity;
+  }
+
+  update(sig, t, dt, k, hold) {
+    if (!hold) this.drive *= Math.exp(-FADE * dt);
+    if (sig === null || sig === undefined) {
+      if (t - this.seenAt > LOST_S) this.last = 0;
+      return false;
+    }
+    this.seenAt = t;
+    // Slow baseline (about 3 s) for a camera that sees one side a little higher.
+    this.base += (sig - this.base) * Math.min(1, dt / 3);
+    const d = sig - this.base, T = this.T[k];
+    const side = d > T ? 1 : d < -T ? -1 : 0;
+    if (!side || side === this.last) return false;
+    this.last = side;
+    this.steps++;
+    this.drive = Math.min(CEIL, this.drive + FADE / FULL[k]);
+    return true;
+  }
 }
 
 export class RunSense {
   constructor() { this.reset(); }
 
   reset() {
-    this.drive = 0;
-    this.last = 0; // side of the last step: -1, 0 (none yet), 1
-    this.base = 0;
-    this.mode = null; // 'legs' | 'arms' | null
-    this.steps = 0;
+    this.legs = new Stepper(LEG_T);
+    this.arms = new Stepper(ARM_T);
+    this.drive = 0; // the higher of the two meters
+    this.mode = null; // 'legs' (legs in view) | 'arms' (only the arms in view) | null
+    this.steps = 0; // steps of whichever signal has counted more
     this.lastStepAt = -9;
   }
 
   // R from readRun. hold: keep drive from fading (in the air, just after landing).
-  // Returns true on a new step.
+  // Returns true when either signal takes a step.
   update(R, t, dt, { kid = false, hold = false } = {}) {
-    if (!hold) this.drive *= Math.exp(-FADE * dt);
-    const mode = !R || R.sig === null ? null : R.legs ? 'legs' : 'arms';
-    if (mode !== this.mode) { this.mode = mode; this.base = 0; this.last = 0; }
-    if (!mode) return false;
     const k = kid ? 'kid' : 'big';
-    // Slow baseline (about 3 s) for a camera that sees one side a little higher.
-    this.base += (R.sig - this.base) * Math.min(1, dt / 3);
-    const sig = R.sig - this.base;
-    const T = mode === 'legs' ? LEG_T[k] : ARM_T[k];
-    const side = sig > T ? 1 : sig < -T ? -1 : 0;
-    if (!side || side === this.last) return false;
-    this.last = side;
-    this.steps++;
-    this.lastStepAt = t;
-    this.drive = Math.min(CEIL, this.drive + FADE / FULL[k]);
+    const a = this.legs.update(R ? R.legs : null, t, dt, k, hold);
+    const b = this.arms.update(R ? R.arms : null, t, dt, k, hold);
+    this.drive = Math.max(this.legs.drive, this.arms.drive);
+    this.steps = Math.max(this.legs.steps, this.arms.steps);
+    const recent = (st) => t - st.seenAt <= LOST_S;
+    this.mode = recent(this.legs) ? 'legs' : recent(this.arms) ? 'arms' : null;
+    if (a || b) this.lastStepAt = t;
+    return a || b;
+  }
+}
+
+// ---------- jumping ----------
+// The engine's jump (signals.js) needs the hips 0.3 body units above the height it saw at the
+// spot check, and only re-learns that height while you stand close to it. A small child's jump is
+// only about that big, and a child who wanders a step closer to the camera, or who was not the
+// one standing in the outline, stands lower than that height: then no jump counts at all.
+// So Jungle Run also reads jumps its own way, and either one jumps:
+//   - the rise is measured from the lowest the hips were in the last moment (RECENT_S), so where
+//     you stand doesn't matter and the little dip before a jump counts toward it;
+//   - in units of your size right now, not at the spot check;
+//   - with the feet in view, the LOWER foot must come up too, even just onto tiptoes, so running
+//     in place (one foot always down) or standing up from a crouch isn't a jump.
+const RECENT_S = 0.6;
+const RISE = { kid: 0.18, big: 0.28 }; // hip rise from the recent lowest, feet in view
+const RISE_NO_FEET = { kid: 0.28, big: 0.38 }; // without the feet to check, a bigger rise
+const FEET_RISE = { kid: 0.05, big: 0.07 }; // the lower ankle up from its recent lowest
+const MAX_AIR_S = 1.2;
+
+// Hip height (frame px, smaller = higher), the lower ankle (or null) and the body scale, or null.
+export function readJump(input) {
+  const p = input.player;
+  const lm = p?.present ? p.lm : null;
+  const m = p?.metrics;
+  if (!lm || !m?.hipsOk || !m.hipMid || !(m.scale > 0)) return null;
+  const vh = input.view?.vh ?? Infinity;
+  const ok = (i) => lm[i] && lm[i].v >= 0.5 && lm[i].y < vh;
+  return { hip: m.hipMid.y, ankle: ok(27) && ok(28) ? Math.max(lm[27].y, lm[28].y) : null, scale: m.scale };
+}
+
+export class JumpSense {
+  constructor() { this.reset(); }
+
+  reset() {
+    this.hist = []; // [{ t, hip, ankle }]: the last RECENT_S
+    this.scale = null;
+    this.air = false;
+    this.t0 = 0;
+    this.jumps = 0;
+    this.rise = 0; // body units the hips are above their recent lowest
+  }
+
+  // J from readJump. Returns true on the frame a jump takes off.
+  update(J, t, dt, { kid = false } = {}) {
+    if (!J) { this.hist = []; this.air = false; this.rise = 0; return false; }
+    // Body size, smoothed (about 0.5 s): it barely changes in a jump, but jitters a little.
+    this.scale = this.scale === null ? J.scale : this.scale + (J.scale - this.scale) * Math.min(1, dt / 0.5);
+    const s = this.scale, k = kid ? 'kid' : 'big';
+    this.hist.push({ t, hip: J.hip, ankle: J.ankle });
+    while (this.hist.length && t - this.hist[0].t > RECENT_S) this.hist.shift();
+    let lowHip = -Infinity, lowAnkle = -Infinity, ankles = J.ankle !== null;
+    for (const h of this.hist) {
+      lowHip = Math.max(lowHip, h.hip);
+      if (h.ankle === null) ankles = false; else lowAnkle = Math.max(lowAnkle, h.ankle);
+    }
+    const rise = (lowHip - J.hip) / s;
+    this.rise = rise;
+    if (this.air) {
+      // Back down: the hips near the lowest they've been since take-off (or it took too long).
+      if (rise < RISE[k] * 0.4 || t - this.t0 > MAX_AIR_S) this.air = false;
+      return false;
+    }
+    const feetUp = ankles ? (lowAnkle - J.ankle) / s >= FEET_RISE[k] : null;
+    const jumped = feetUp === null ? rise >= RISE_NO_FEET[k] : rise >= RISE[k] && feetUp;
+    if (!jumped) return false;
+    this.air = true;
+    this.t0 = t;
+    this.jumps++;
+    // Measure the landing from the lowest point before this jump only.
+    this.hist = this.hist.filter((h) => h.hip === lowHip).slice(-1);
     return true;
   }
 }

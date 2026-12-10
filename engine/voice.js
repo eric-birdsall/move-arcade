@@ -121,6 +121,16 @@ export function hush() {
   try { window.speechSynthesis?.cancel(); } catch {}
 }
 
+// About how long say(text) takes, in seconds (0 with talking off): the clips' own lengths when
+// they're loaded, otherwise a rough guess for the browser voice. For waiting a line out.
+export function speechSeconds(text) {
+  if (!enabled || !text) return 0;
+  return sentences(text).reduce((sum, s) => {
+    const clip = findClip(clipKey(s));
+    return sum + (clip ? clip.dur : s.length * 0.075) + GAP_S;
+  }, 0);
+}
+
 // say(text, { force }) — repeated identical lines within 2.5 s are skipped unless forced.
 // A new line cuts off the one still playing.
 export function say(text, { force = false } = {}) {

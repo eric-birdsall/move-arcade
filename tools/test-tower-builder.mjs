@@ -1,4 +1,4 @@
-// Tower Builder: at Far a squat grabs a block; at Close / Middle a hand on the cart grabs it, and a
+// Tower Builder: at Far a squat grabs a block; at Close a hand on the cart grabs it, and a
 // hand up high drops it on the tower. Resting hands never grab. Run: node tools/test-tower-builder.mjs
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ const source = fs.readFileSync('games/tower-builder/tower-builder.js', 'utf8')
   .replace("import { say } from '../../engine/voice.js';", 'const say=()=>{};')
   .replace("import { settings } from '../../engine/settings.js';", 'const settings=globalThis.testSettings;')
   .replace("import { LM } from '../../engine/skeleton.js';", 'const LM={nose:0,leftWrist:15,rightWrist:16};');
-globalThis.testSettings = { distance: 'mid', kidMode: false, feed: 'silhouette' };
+globalThis.testSettings = { distance: 'near', kidMode: false, feed: 'silhouette' };
 const resolvedSource = source.replace(/from '(\.\.\/\.\.\/engine\/[^']+)'/g, (_, relative) => `from '${new URL(relative.replace('../../engine/', '../engine/'), import.meta.url).href}'`);
 const { towerBuilder: g } = await import('data:text/javascript;base64,' + Buffer.from(resolvedSource).toString('base64'));
 
@@ -15,7 +15,7 @@ let prompt = null, finished = null;
 g.engine = { state: 'running', ui: { prompt: (t) => { prompt = t; } }, finish: (r) => { finished = r; } };
 g.keys = { squat: false, reach: false };
 
-// A waist-up player (Middle): shoulders 160 px apart, hands resting at the hips.
+// A waist-up player: shoulders 160 px apart, hands resting at the hips.
 const lm = Array.from({ length: 33 }, () => ({ x: 640, y: 500, v: 1 }));
 const rest = () => {
   for (const [i, x, y] of [[0, 640, 200], [11, 560, 300], [12, 720, 300], [15, 540, 640], [16, 740, 640]]) Object.assign(lm[i], { x, y, v: 1 });
@@ -27,7 +27,7 @@ const run = (s, dt = 0.1) => { for (let k = 0; k < s / dt; k++) g.update(dt, inp
 
 rest();
 g.reset();
-assert.equal(g.close, true, 'Middle plays close up');
+assert.equal(g.close, true, 'Close plays close up');
 run(3.5);
 assert.equal(g.phase, 'ready');
 assert.equal(prompt, 'Reach down and grab block one!');
@@ -52,7 +52,7 @@ assert.equal(g.tower.length, 1, 'the block lands on the tower');
 globalThis.testSettings.distance = 'near';
 run(0.1);
 assert.equal(g.close, true);
-assert.equal(g.tower.length, 1, 'Middle to Close is the same mode, so the tower stays');
+assert.equal(g.tower.length, 1, 'Close stays the same mode, so the tower stays');
 rest(); run(1);
 Object.assign(lm[15], { x: 215, y: 545 }); run(0.1);
 assert.equal(g.phase, 'carry');
@@ -77,7 +77,7 @@ g.close = true; g._finish(); assert.match(finished.line, /Great reaching!/);
 g.close = false; g._finish(); assert.match(finished.line, /Great squats!/);
 
 // Tall screens: the camera frame is a band across the middle, and the cart stays reachable.
-globalThis.testSettings.distance = 'mid';
+globalThis.testSettings.distance = 'near';
 const tall = { ...input, W: 720, H: 1280 };
 rest(); g.reset(); g.update(0.1, tall);
 for (let k = 0; k < 35; k++) g.update(0.1, tall);

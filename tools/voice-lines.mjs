@@ -91,7 +91,7 @@ const SENTENCES = {
   'monster-soccer': [...range(0, 12).flatMap((t) => range(0, t).map((s) => `You saved ${numberWord(s)} of ${numberWord(t)} shots!`)),
     ...range(1, 4).map((a) => `One more than ${numberWord(a)} is ${numberWord(a + 1)}!`)],
   // Settings: "Talking: On" etc. (label: value)
-  common: [...[['Little kids', 'Off', 'On'], ['Talking', 'On', 'Off'], ['Menu music', 'On', 'Off'], ['Distance', 'Close', 'Middle', 'Far'],
+  common: [...[['Little kids', 'Off', 'On'], ['Talking', 'On', 'Off'], ['Menu music', 'On', 'Off'], ['Distance', 'Close', 'Far'],
     ['Camera picture', 'Silhouette', 'Dimmed', 'Bright', 'Hidden'], ['Fist moves', 'On', 'Off'],
     ['Tracking', 'Accurate', 'Fast'], ['Voice', 'Female', 'Male']]
     .flatMap(([label, ...names]) => names.map((v) => `${label}: ${v}`)),

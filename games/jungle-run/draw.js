@@ -1,6 +1,7 @@
 // Jungle Run: everything drawn on screen (jungle, path, obstacles, frog, arms, HUD).
 
 import { settings } from '../../engine/settings.js';
+import { CONNECTIONS, LM } from '../../engine/skeleton.js';
 import { clamp, hash, LANE, FROG_X, PATH, WALL, ROOF, DRAW, NEAR, HAZE, SLOT, fogged } from './world.js';
 
 // The banana: a picture baked from mini-games' Kenney banana model (assets/README.md). The flat
@@ -13,6 +14,12 @@ function bananaSprite() {
   return bananaImg.complete && bananaImg.naturalWidth ? bananaImg : null;
 }
 bananaSprite();
+
+// Body points shown in the corner camera picture; the ones that make you run (knees, ankles and
+// wrists: sense.js) in yellow.
+const SELF_DOTS = new Set([LM.nose, LM.leftShoulder, LM.rightShoulder, LM.leftElbow, LM.rightElbow, LM.leftWrist,
+  LM.rightWrist, LM.leftHip, LM.rightHip, LM.leftKnee, LM.rightKnee, LM.leftAnkle, LM.rightAnkle]);
+const RUN_DOTS = new Set([LM.leftKnee, LM.rightKnee, LM.leftAnkle, LM.rightAnkle, LM.leftWrist, LM.rightWrist]);
 
 // Drawing methods of the game object (mixed into it in jungle-run.js, so `this` is the game).
 export const drawing = {
@@ -75,7 +82,8 @@ export const drawing = {
     this._drawThings();
     ctx.restore();
     this._drawScreenFx();
-    this._drawArms();
+    if (this.phase === 'results') this._drawMonkey(W, H);
+    else this._drawArms();
     ctx.save();
     ctx.scale(this.SC, this.SC);
     this._drawHelp();
@@ -90,26 +98,64 @@ export const drawing = {
     this._drawSelfView(ctx, input);
   },
 
-  // Small mirrored camera picture, bottom right, so players can see themselves jump.
+  // Small mirrored camera picture, bottom right, so players can see themselves jump, with the
+  // body points the camera is reading on top. With the camera picture set to Silhouette (no
+  // camera pixels) and in the simulator: just the points, on a dark backdrop. Hidden: nothing.
   _drawSelfView(ctx, input) {
     const video = this.engine.video;
-    if (['off', 'silhouette'].includes(settings.feed) || this.engine.sim || !video || video.readyState < 2 || !input.view?.box) return;
+    if (settings.feed === 'off' || !input.view?.box) return;
+    const dark = settings.feed === 'silhouette' || !!this.engine.sim;
+    if (!dark && (!video || video.readyState < 2)) return;
     const { W, H } = input;
     const k = 0.22, w = W * k, h = H * k, x = W - w - 16, y = H - h - 16;
+    // Whole body when calibrated with the hips in view (Far), so players see their feet too.
+    const box = this.engine.cal?.useHips ? input.view.bodyBox() : input.view.box;
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, 16);
     ctx.clip();
     ctx.translate(x, y);
     ctx.scale(k, k);
-    // Whole body when calibrated with the hips in view (Far), so players see their feet too.
-    input.view.drawFeed(ctx, video, this.engine.cal?.useHips ? input.view.bodyBox() : undefined);
+    if (dark) { ctx.fillStyle = '#1b2a22'; ctx.fillRect(0, 0, W, H); }
+    else input.view.drawFeed(ctx, video, box);
+    this._drawSelfPoints(ctx, input.player, box, W, H);
     ctx.restore();
     ctx.strokeStyle = this.P.ground ? 'rgba(255,255,255,0.85)' : '#ffd23f';
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, 16);
     ctx.stroke();
+  },
+
+  // The tracked points in the corner picture (W x H units, cropped to box): thin lines between
+  // them, white dots, and the ones that make you run in yellow.
+  _drawSelfPoints(ctx, p, box, W, H) {
+    if (!p?.present || !p.lm) return;
+    const pts = p.lm.map((q) => ({ x: ((q.x - box.x) / box.w) * W, y: ((q.y - box.y) / box.h) * H, v: q.v }));
+    const seen = (i) => pts[i] && pts[i].v >= 0.5;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = H / 90;
+    ctx.beginPath();
+    for (const [a, b] of CONNECTIONS) {
+      if (!SELF_DOTS.has(a) || !SELF_DOTS.has(b) || !seen(a) || !seen(b)) continue;
+      ctx.moveTo(pts[a].x, pts[a].y);
+      ctx.lineTo(pts[b].x, pts[b].y);
+    }
+    ctx.stroke();
+    const r = H / 34;
+    ctx.lineWidth = H / 200;
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+    for (const i of SELF_DOTS) {
+      if (!seen(i)) continue;
+      ctx.fillStyle = RUN_DOTS.has(i) ? '#ffd23f' : '#ffffff';
+      ctx.beginPath();
+      ctx.arc(pts[i].x, pts[i].y, RUN_DOTS.has(i) ? r * 1.25 : r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
   },
 
   // Drawing helpers: colours are hazed by this.fd, the depth of what is being drawn (0 = no haze).
@@ -528,6 +574,19 @@ export const drawing = {
     }
   },
 
+  // Results: your monkey, dancing along with you, on the path to the left of the results card.
+  _drawMonkey(W, H) {
+    if (!this.monkey) return;
+    // The space left of the card (the whole width when the card is too wide to leave any).
+    const left = this.resultsCard?.getBoundingClientRect().left ?? W / 2;
+    const room = left > W * 0.2 ? left : W;
+    const x = room / 2, ground = H * 0.9;
+    // About 2.8 torso lengths tall (feet to the top of the head), arms reach about 1.6 out.
+    const u = Math.min((H * 0.6) / 2.8, (room * 0.46) / 1.6);
+    const k = clamp((this.time - this.resultsAt) / 0.4, 0, 1), pop = 1 - (1 - k) ** 3;
+    this.monkey.draw(this.ctx, x, ground, u * (0.6 + 0.4 * pop), { lift: this.monkeyLift, t: this.time, alpha: pop });
+  },
+
   // Your own monkey arms at the bottom of the view: pumping while running, flung up and out in a jump.
   _drawArms() {
     const c = this.ctx, { W, H } = this, P = this.P, A = this.arm, u = H / 100;
@@ -621,15 +680,27 @@ export const drawing = {
     this._circle(fx - 4, by + 1, 2, '#222'); this._circle(fx + 4, by + 1, 2, '#222');
     this._circle(mx, by + 7, 12, '#7a4a24'); this._ellipse(mx + 2, by + 10, 7, 6, '#f0c99a');
     this._circle(mx - 1, by + 4, 1.8, '#2a1608'); this._circle(mx + 5, by + 4, 1.8, '#2a1608');
+    // Countdown before the start: each number pops in big and shrinks a little over its second.
+    if (this.phase === 'ready' && this.countK >= 0) {
+      const f = clamp(this.readyT - this.countAt - this.countK, 0, 1);
+      const pop = f < 0.15 ? 0.6 + (f / 0.15) * 0.55 : 1.15 - (f - 0.15) * 0.25;
+      this._bigWord(String(3 - this.countK), pop, f > 0.8 ? (1 - f) / 0.2 : 1);
+    }
     if (this.phase === 'run' && this.time - this.goT < 0.8) {
       const k = this.time - this.goT;
-      c.save(); c.globalAlpha = Math.max(0, 1 - k / 0.8);
-      c.translate(VW / 2, this.VH * 0.32); c.scale(1 + k * 0.5, 1 + k * 0.5);
-      c.font = '800 150px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
-      c.textAlign = 'center';
-      c.lineWidth = 16; c.strokeStyle = '#2e6b1f'; c.strokeText('GO!', 0, 0);
-      c.fillStyle = '#ffe066'; c.fillText('GO!', 0, 0);
-      c.restore();
+      this._bigWord('GO!', 1 + k * 0.5, Math.max(0, 1 - k / 0.8));
     }
+  },
+
+  // A big yellow word in the middle of the screen (the countdown and GO!).
+  _bigWord(text, scale, alpha) {
+    const c = this.ctx;
+    c.save(); c.globalAlpha = alpha;
+    c.translate(this.VW / 2, this.VH * 0.32); c.scale(scale, scale);
+    c.font = '800 150px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.lineWidth = 16; c.strokeStyle = '#2e6b1f'; c.strokeText(text, 0, 0);
+    c.fillStyle = '#ffe066'; c.fillText(text, 0, 0);
+    c.restore();
   },
 };
