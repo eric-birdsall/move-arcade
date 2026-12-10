@@ -171,7 +171,7 @@ export const GAMES = [
   {
     id: 'jungle-run',
     title: 'Jungle Run',
-    thumb: 'games/jungle-run/thumb.svg',
+    thumb: 'games/jungle-run/thumb.jpg',
     say: 'Jungle Run',
     howTo: 'Run in place to race the frog. Jump up high to jump over the logs!',
     load: () => import('./jungle-run/jungle-run.js').then((m) => m.jungleRun),
