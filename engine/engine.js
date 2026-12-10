@@ -46,6 +46,9 @@ const NUM_POSES = 2; // detect a second body so passers-by don't steal the lock
 // Too close / too far card during play: body size vs. the size at the spot check.
 const PLAY_CLOSE = 1.4, PLAY_CLOSE_OK = 1.2; // show "Move back" above this, clear below the second
 const PLAY_FAR = 0.7, PLAY_FAR_OK = 0.83; // show "Move forward" below this, clear above the second
+// Lost the player: if they were this much bigger than at the spot check (or their shoulders filled
+// this share of the picture) just before, they walked up to the camera, so ask them to step back.
+const LOST_CLOSE = 1.25, LOST_CLOSE_W = 0.45;
 const HAND_COLORS = { left: '#ff5ad1', right: '#3ee6ff' };
 
 function ensureStyles() {
@@ -162,7 +165,9 @@ export class Engine {
     this.game?.onPause?.();
     this.ui.prompt(null);
     this.ui.count(0);
-    const msg = reason === 'lost' ? 'Come back and stand where the camera can see you!' : 'Take a break!';
+    const msg = reason !== 'lost' ? 'Take a break!'
+      : this._seenClose ? 'Step back where the camera can see you!'
+      : 'Come back and stand where the camera can see you!';
     this.ui.showPause(true, msg, true);
     say(msg);
     this._go('paused');
@@ -377,6 +382,15 @@ export class Engine {
     return null;
   }
 
+  // Is the player close to the camera this frame? Remembered while they're seen, so when they're lost
+  // the prompt can say whether to step back (too close: shoulders spill out of the picture) or come back.
+  _isClose(p) {
+    const m = p.metrics;
+    if (!m) return false;
+    if (this.cal?.scale && m.scale / this.cal.scale > LOST_CLOSE) return true;
+    return m.shoulderWidth > (this.view.vw || 1280) * LOST_CLOSE_W;
+  }
+
   // A new answer must hold for `hold` seconds before the card changes, so it doesn't flicker.
   _debounceDistWarn(raw, dt, hold) {
     const w = this._dw || (this._dw = { kind: null, cand: null, t: 0 });
@@ -411,9 +425,10 @@ export class Engine {
         break;
       }
       case 'running':
+        if (present) this._seenClose = this._isClose(p);
         if (!present) {
           this._go('grace');
-          this.ui.prompt('Come back!');
+          this.ui.prompt(this._seenClose ? 'Step back a little!' : 'Come back!');
         } else if (this.signals.armsCrossed >= PAUSE_HOLD_S) {
           this.pause('menu');
         }
