@@ -227,6 +227,7 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - **Home run show:** the camera zooms after the ball (2.2 s) to a landing spot on the side the bat was moving: left field = the pool (splash) or the hot-air balloon (bounces off); right field = the scoreboard (lights and HOME RUN!) or the fan on the roof (catches it). Never the same spot twice in a row. Then fireworks and a cheer (1.7 s) and the camera comes back (0.7 s). The voice counts home runs.
 - **Results:** home runs (stars at 4 / 7), the ten swings as balls, best per mode, "New best!".
 - **Simulator:** the mouse swings the right hand, B both hands, Space swings at the perfect moment.
+- Released to the kids' menu by default (`DEFAULT_RELEASED`), with Backyard Derby 3D and Jungle Run.
 - Checks: `node tools/test-backyard-derby.mjs`.
 
 ## Monster Soccer

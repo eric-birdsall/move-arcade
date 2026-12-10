@@ -3,6 +3,14 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-10T16:30:00-07:00',
+    title: 'Backyard Derby and Backyard Derby 3D are on the kids\' menu',
+    items: [
+      'Both home run derbies now show on the main menu next to Jungle Run: the flat one, and the 3D one with the swooping camera. They also play at Close (laptop) distance, so the Close menu has games too.',
+      'If a grown-up has already picked games in the gear panel, that list is kept: tick them there to add them.',
+    ],
+  },
+  {
     time: '2026-12-10T16:07:00-07:00',
     title: 'New game: Backyard Derby 3D',
     items: [
