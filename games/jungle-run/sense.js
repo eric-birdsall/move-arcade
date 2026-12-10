@@ -203,3 +203,50 @@ export class JumpSense {
     return true;
   }
 }
+
+// ---------- ducking ----------
+// Ducking under a branch: the shoulders drop well below where they stand. Like jumping, this
+// doesn't trust the spot check: the standing level is learned while upright (so running in place,
+// which bobs the shoulders a little, and where you stand don't matter), and the drop is in units
+// of your size right now. Shoulders, not hips, so bending over counts as well as squatting.
+const DROP = { kid: 0.32, big: 0.42 }; // shoulder drop below standing, to count as ducking
+const UPRIGHT = 0.15; // within this of standing, the standing level follows you
+
+// Shoulder height (frame px, smaller = higher) and the body scale, or null.
+export function readDuck(input) {
+  const p = input.player;
+  const m = p?.present ? p.metrics : null;
+  if (!m?.shoulderMid || !(m.scale > 0)) return null;
+  return { y: m.shoulderMid.y, scale: m.scale };
+}
+
+export class DuckSense {
+  constructor() { this.reset(); }
+
+  reset() {
+    this.stand = null; // standing shoulder level (frame px)
+    this.scale = null;
+    this.low = false;
+    this.drop = 0; // body units the shoulders are below standing
+  }
+
+  // D from readDuck. air: in a jump (the standing level isn't learned then). Returns true on the
+  // frame a duck starts; this.low stays true until you stand back up.
+  update(D, t, dt, { kid = false, air = false } = {}) {
+    if (!D) { this.reset(); return false; }
+    this.scale = this.scale === null ? D.scale : this.scale + (D.scale - this.scale) * Math.min(1, dt / 0.5);
+    if (this.stand === null) this.stand = D.y;
+    const s = this.scale, k = kid ? 'kid' : 'big';
+    const drop = (D.y - this.stand) / s;
+    this.drop = drop;
+    // Follow the standing level: quickly while upright, slowly otherwise (you moved, or stayed down).
+    if (!air) this.stand += (D.y - this.stand) * Math.min(1, dt / (Math.abs(drop) < UPRIGHT ? 0.8 : this.low ? 4 : 2));
+    if (this.low) {
+      if (drop < DROP[k] * 0.5) this.low = false;
+      return false;
+    }
+    if (air || drop < DROP[k]) return false;
+    this.low = true;
+    return true;
+  }
+}

@@ -3,6 +3,17 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-10T14:19:00-07:00',
+    title: 'Jungle Run: duck under branches, easier-to-see obstacles, race photos',
+    items: [
+      'Low branches hang across the path on every level: squat or bend down to duck under them, and grab the bananas underneath. On a keyboard, the down arrow ducks; a tap ducks when a branch is next.',
+      'When the race waits at a branch, it shows DUCK! with arrows pointing down.',
+      'Logs, hurdles, rocks, crocodiles and branches have a dark outline with a light edge, so they stand out from the jungle.',
+      'Race photos: the camera snaps you at fun moments (GO, jumps, ducks, the finish) and shows them on the results card. They stay on this computer, are gone when the next race starts, and a grown-up can tap one to see it big and save it. Settings, Race photos turns them off.',
+      'Setup screen: a Kids / Grown-ups button under Close and Far switches the outline size without opening the settings.',
+    ],
+  },
+  {
     time: '2026-12-10T10:20:00-07:00',
     title: 'Jungle Run: quieter jumps, longer runs',
     items: [

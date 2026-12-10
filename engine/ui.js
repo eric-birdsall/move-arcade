@@ -1,6 +1,6 @@
 // Builds the engine's DOM layer: start screen, prompts, countdown, pause menu, settings, debug.
 
-import { settings, setSetting } from './settings.js';
+import { settings, setSetting, onSettingChange } from './settings.js';
 import { say } from './voice.js';
 import { buildSettingsScreen } from './settings-screen.js';
 import { buildChangelogScreen, formatTime } from './changelog-screen.js';
@@ -31,7 +31,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
   const start = h('div', { class: 'ma-start' }, `
     <div class="ma-card">
       <h1>${title}</h1>
-      <p>Uses your webcam to see you move. Video stays on this computer; nothing is recorded or sent.</p>
+      <p>Uses your webcam to see you move. Video stays on this computer and is never sent anywhere.</p>
       <button class="ma-btn ma-primary" id="ma-startBtn"><span>Start</span></button>
       <button class="ma-sim-btn" id="ma-simBtn" title="Simulator: play with the mouse and keyboard, no camera" aria-label="Start the simulator">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -109,8 +109,31 @@ export function buildUI(root, { title, games = null, changelog = null }) {
       <svg class="ma-dist-icon" viewBox="0 0 40 40" aria-hidden="true"><g fill="currentColor" transform="translate(20 3) scale(${d.zoom}) translate(-20 -3)">${FIGURE}</g></svg>
       <span class="ma-bs-text"><span class="ma-bs-value">${d.name}</span><span class="ma-bs-label">${d.hint}</span></span>
     </button>`).join(''));
-  const syncDistancePick = () => distPick.querySelectorAll('[data-distance]').forEach((b) =>
-    b.classList.toggle('ma-on', b.dataset.distance === settings.distance));
+  // Below them, Kids or Grown-ups: switches Little-kid mode (the outline's size, and gentler games)
+  // without opening the settings. Shows a small and a big figure, the current one bright.
+  const KID_SAY = { true: 'Kids. Pick to switch to grown-ups.', false: 'Grown-ups. Pick to switch to kids.' };
+  const kidBtn = h('button', { class: 'ma-btn ma-dist-btn ma-kid-btn', 'data-hover': '', 'data-kid-toggle': '' }, `
+    <svg class="ma-dist-icon ma-kid-icon" viewBox="0 0 40 40" aria-hidden="true">
+      <g class="ma-kid-small" fill="currentColor" transform="translate(-4 15) scale(0.62)">${FIGURE}</g>
+      <g class="ma-kid-big" fill="currentColor" transform="translate(10 1)">${FIGURE}</g>
+    </svg>
+    <span class="ma-bs-text"><span class="ma-bs-value"></span><span class="ma-bs-label">Tap to switch</span></span>`);
+  distPick.append(kidBtn);
+  const syncKidBtn = () => {
+    const kid = !!settings.kidMode;
+    kidBtn.dataset.kid = String(kid);
+    kidBtn.dataset.say = KID_SAY[kid];
+    kidBtn.querySelector('.ma-bs-value').textContent = kid ? 'Kids' : 'Grown-ups';
+  };
+  kidBtn.addEventListener('click', () => {
+    setSetting('kidMode', !settings.kidMode);
+    say(settings.kidMode ? 'Kids.' : 'Grown-ups.', { force: true });
+  });
+  onSettingChange((key) => { if (key === 'kidMode') syncKidBtn(); });
+  const syncDistancePick = () => {
+    distPick.querySelectorAll('[data-distance]').forEach((b) => b.classList.toggle('ma-on', b.dataset.distance === settings.distance));
+    syncKidBtn();
+  };
   syncDistancePick();
   const toast = h('div', { class: 'ma-toast ma-hidden' });
   const camdot = h('div', { class: 'ma-camdot off', title: 'Camera on' });
@@ -134,6 +157,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
       </select></label>
     <label class="ma-check"><input type="checkbox" data-key="music"> Menu music</label>
     <label class="ma-check"><input type="checkbox" data-key="fistSelect"> Fist moves</label>
+    <label class="ma-check"><input type="checkbox" data-key="photos"> Race photos</label>
     <label>Camera picture
       <select data-key="feed">
         <option value="silhouette">Silhouette</option>

@@ -14,6 +14,7 @@ const CHOICES = [
   { key: 'distance', label: 'Distance', values: ['near', 'far'], names: ['Close', 'Far'] },
   { key: 'feed', label: 'Camera picture', values: ['silhouette', 'dim', 'full', 'off'], names: ['Silhouette', 'Dimmed', 'Bright', 'Hidden'] },
   { key: 'fistSelect', label: 'Fist moves', values: [true, false], names: ['On', 'Off'] },
+  { key: 'photos', label: 'Race photos', values: [true, false], names: ['On', 'Off'] },
   { key: 'model', label: 'Tracking', values: ['full', 'lite'], names: ['Accurate', 'Fast'] },
 ];
 const REACH = { min: 0.7, max: 1.4, step: 0.1 };

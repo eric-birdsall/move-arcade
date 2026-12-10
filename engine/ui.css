@@ -161,6 +161,10 @@ html, body { margin: 0; height: 100%; background: var(--ma-bg); color: var(--ma-
 .ma-dist-btn { min-width: 0; width: min(200px, 17vw); min-height: 0; padding: 12px 14px; flex-direction: column; gap: 4px; }
 .ma-dist-btn.ma-on { border-color: var(--ma-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ma-ok) 40%, transparent); }
 .ma-dist-icon { width: clamp(40px, 8vh, 72px); height: clamp(40px, 8vh, 72px); }
+/* Kids / Grown-ups switch, set apart below the distance buttons; the current size is bright. */
+.ma-kid-btn { margin-top: 3vh; }
+.ma-kid-icon g { transition: opacity .2s; }
+.ma-kid-btn[data-kid="true"] .ma-kid-big, .ma-kid-btn[data-kid="false"] .ma-kid-small { opacity: .28; }
 
 /* Too close / too far card */
 .ma-distwarn { position: fixed; top: 3vh; left: 2vw; width: clamp(150px, 19vh, 260px); padding: 10px 10px 0;

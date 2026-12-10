@@ -350,6 +350,7 @@ export const drawing = {
       const p = this._proj(it.x, it.y || 0, it.z);
       if (!p) continue;
       if (p.x < -C.W * 3 || p.x > C.W * 4) continue;
+      if (it.fn === this._obstacle) { this._drawOutlined(it, p); continue; }
       c.save();
       c.translate(p.x, p.y);
       c.scale(p.s, p.s);
@@ -421,17 +422,66 @@ export const drawing = {
   },
 
   // ----- race things -----
+  // Obstacles get a cartoon outline so they stand out from the jungle: a soft light rim, then a
+  // dark line, around the whole shape. The obstacle is drawn once into a scratch canvas the size
+  // of its box on screen, then stamped: a light silhouette and a dark one, nudged all around, then
+  // the obstacle on top. Its shadow and the helper's glow go underneath, without an outline.
+  _drawOutlined(it, p) {
+    const C = this.cam, main = this.ctx, o = it.o;
+    const fade = clamp((DRAW - p.d) / 500, 0, 1) * clamp(1 - ((o.hit ? o.kt : 0) - 0.5) / 0.6, 0, 1);
+    if (fade <= 0) return;
+    const lw = Math.max(2, C.H / 170) * clamp(p.s / 1.6, 0.4, 1); // the dark line, thinner far away
+    const m = Math.ceil(lw * 3);
+    const x0 = Math.max(0, Math.floor(p.x - 400 * p.s) - m), x1 = Math.min(C.W, Math.ceil(p.x + 400 * p.s) + m);
+    const y0 = Math.max(0, Math.floor(p.y - 300 * p.s) - m), y1 = Math.min(C.H, Math.ceil(p.y + 30 * p.s) + m);
+    const w = x1 - x0, h = y1 - y0;
+    if (w < 2 || h < 2) return;
+    main.save();
+    main.translate(p.x, p.y); main.scale(p.s, p.s);
+    this.fd = p.d;
+    main.globalAlpha = fade;
+    if (o.type === 'branch') this._ellipse(0, 0, 230, 14, 'rgba(40,25,10,0.18)');
+    else this._ellipse(0, 0, o.type === 'croc' ? 240 : 200, 12, 'rgba(40,25,10,0.25)');
+    if (this.helpO === o) {
+      // While the helper waits, the obstacle glows so it's clear what to jump or duck.
+      main.globalAlpha = fade * (0.3 + 0.2 * Math.sin(this.time * 8));
+      if (o.type === 'branch') this._ellipse(0, -o.h - 22, 300, 52, '#fff27a');
+      else this._ellipse(0, -o.h * 0.5, o.type === 'croc' ? 280 : 200, o.h * 0.8 + 14, '#fff27a');
+    }
+    main.restore();
+    if (!this._ob) this._ob = [document.createElement('canvas'), document.createElement('canvas')];
+    for (const cv of this._ob) if (cv.width < w || cv.height < h) { cv.width = Math.max(cv.width, w); cv.height = Math.max(cv.height, h); }
+    const [off, sil] = this._ob, oc = off.getContext('2d'), sc = sil.getContext('2d');
+    // The obstacle itself, full strength (the fade is applied when it's stamped).
+    oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalAlpha = 1; oc.clearRect(0, 0, w, h);
+    oc.save(); oc.translate(p.x - x0, p.y - y0); oc.scale(p.s, p.s);
+    this.ctx = oc;
+    try { this._obstacle(it, p); } finally { this.ctx = main; oc.restore(); }
+    const stamp = (col, r, a) => {
+      sc.setTransform(1, 0, 0, 1, 0, 0);
+      sc.globalCompositeOperation = 'copy'; sc.drawImage(off, 0, 0, w, h, 0, 0, w, h);
+      sc.globalCompositeOperation = 'source-in'; sc.fillStyle = col; sc.fillRect(0, 0, w, h);
+      sc.globalCompositeOperation = 'source-over';
+      main.globalAlpha = fade * a;
+      const n = r > 6 ? 16 : 8; // enough copies around that a wide rim has no gaps
+      for (let k = 0; k < n; k++) {
+        const an = (k * 2 * Math.PI) / n;
+        main.drawImage(sil, 0, 0, w, h, x0 + Math.cos(an) * r, y0 + Math.sin(an) * r, w, h);
+      }
+    };
+    main.save();
+    stamp('#fff7d6', lw * 2.2, 0.75);
+    stamp('#1c1206', lw, 1);
+    main.globalAlpha = fade;
+    main.drawImage(off, 0, 0, w, h, x0, y0, w, h);
+    main.restore();
+    this.fd = 0;
+  },
+
+  // Drawn into the scratch canvas by _drawOutlined (shadow and glow are drawn there too).
   _obstacle(it) {
     const o = it.o, c = this.ctx, kt = o.hit ? o.kt : 0;
-    c.globalAlpha *= clamp(1 - (kt - 0.5) / 0.6, 0, 1);
-    if (this.helpO === o) {
-      // While the helper waits, the obstacle glows so it's clear what to jump.
-      c.save(); c.globalAlpha *= 0.3 + 0.2 * Math.sin(this.time * 8);
-      this._ellipse(0, -o.h * 0.5, o.type === 'croc' ? 280 : 200, o.h * 0.8 + 14, '#fff27a');
-      c.restore();
-    }
-    // Shadow.
-    this._ellipse(0, 0, o.type === 'croc' ? 240 : 200, 12, 'rgba(40,25,10,0.25)');
+    if (o.type === 'branch') { this._branch(o, kt); return; }
     if (o.type === 'hurdle') {
       // Bamboo hurdle; topples over sideways when bumped.
       if (kt) { c.translate(-o.side * 120, 0); c.rotate(o.side * Math.min(kt / 0.35, 1) * 1.45); c.translate(o.side * 120, 0); }
@@ -481,6 +531,40 @@ export const drawing = {
       this._ellipse(90, -h * 0.9, 34, 7, '#5aa043');
     } else if (o.type === 'croc') {
       this._croc(o, kt);
+    }
+  },
+
+  // A low branch reaching across the path from a tree at one side, leaves hanging to about eye
+  // height (o.h): duck under it. When bumped it springs up and away.
+  _branch(o, kt) {
+    const c = this.ctx, sd = o.side, y = -o.h - 34, tx = sd * 300;
+    // The trunk it grows from, at the path's edge.
+    this._rrect(tx - 24, y - 120, 48, 120 - y, 10, '#6b4423');
+    this._rrect(tx - 24, y - 120, 14, 120 - y, 7, '#82552d');
+    if (kt) { c.translate(tx, y); c.rotate(-sd * Math.min(kt / 0.3, 1) * 0.8); c.translate(-tx, -y); }
+    // The limb: thick at the trunk, thinner across the path.
+    const ex = -sd * 290;
+    c.fillStyle = this._col('#7a4e27');
+    c.beginPath();
+    c.moveTo(tx, y - 24); c.quadraticCurveTo(0, y - 8, ex, y - 2);
+    c.lineTo(ex, y + 10); c.quadraticCurveTo(0, y + 22, tx, y + 20); c.closePath(); c.fill();
+    c.strokeStyle = this._col('#5c3818'); c.lineWidth = 2;
+    c.beginPath(); c.moveTo(tx, y + 2); c.quadraticCurveTo(0, y + 9, ex, y + 5); c.stroke();
+    // Leaves hanging down along it, to about eye height, swaying a little.
+    const sway = Math.sin((this.time || 0) * 2 + o.seed) * 0.06;
+    const cols = ['#3f8f34', '#4fa83f', '#5cbf4a', '#367a2c'];
+    for (let j = 0; j < 18; j++) {
+      const x = -275 + j * 32 + ((o.seed * 7 + j * 13) % 12);
+      const len = 36 + ((o.seed * 3 + j * 17) % 16); // down to about 70 px off the ground
+      const ly = y + 8 - ((j * 5) % 9);
+      for (const a of [-0.35, 0, 0.35]) this._leaf(x, ly, len * (a ? 0.8 : 1), Math.PI / 2 + a + sway, cols[(j + (a > 0 ? 1 : a < 0 ? 2 : 0)) % 4]);
+    }
+    // A couple of short twigs with leaves up top.
+    for (const x of [-140, 60, 190]) {
+      c.strokeStyle = this._col('#6b4423'); c.lineWidth = 5;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + 18, y - 34); c.stroke();
+      this._leaf(x + 18, y - 34, 30, -1.2, '#4fa83f');
+      this._leaf(x + 18, y - 34, 26, -0.4, '#5cbf4a');
     }
   },
 
@@ -648,6 +732,9 @@ export const drawing = {
       rx = 38 + Math.cos(this.time * 29) * 6; ry = 78 + Math.sin(this.time * 33) * 6;
     } else if (!P.ground) {
       lx = -46; ly = 70; rx = 46; ry = 70;
+    } else if (P.duckK > 0.5) {
+      // Ducking: hands low and out wide.
+      lx = -52; ly = 100; rx = 52; ry = 100;
     } else if (running) {
       const sw = Math.sin(P.phase);
       lx = -30; ly = 92 - sw * 8; rx = 30; ry = 92 + sw * 8;
@@ -672,22 +759,26 @@ export const drawing = {
   },
 
   // While the helper holds the race: a bouncing "JUMP!" with arrows pointing up.
+  // At a branch: "DUCK!" low on the screen, bobbing down, with arrows pointing down.
   _drawHelp() {
     if (!this.helpOn) return;
-    const c = this.ctx;
-    const x = this.VW / 2, y = this.VH * 0.26 - Math.abs(Math.sin(this.time * 5)) * 18;
+    const c = this.ctx, duck = this.helpO?.type === 'branch';
+    const b = Math.abs(Math.sin(this.time * 5)) * 18;
+    const x = this.VW / 2, y = duck ? this.VH * 0.6 + b : this.VH * 0.26 - b;
+    const d = duck ? -1 : 1; // arrows point up (jump) or down (duck)
     c.save();
     c.fillStyle = '#ffe066'; c.strokeStyle = '#2e6b1f'; c.lineWidth = 6; c.lineJoin = 'round';
     for (const dx of [-125, 125]) {
       c.beginPath();
-      c.moveTo(x + dx, y - 34); c.lineTo(x + dx + 22, y - 8); c.lineTo(x + dx + 9, y - 8); c.lineTo(x + dx + 9, y + 20);
-      c.lineTo(x + dx - 9, y + 20); c.lineTo(x + dx - 9, y - 8); c.lineTo(x + dx - 22, y - 8); c.closePath();
+      c.moveTo(x + dx, y - 6 - d * 28); c.lineTo(x + dx + 22, y - 6 - d * 2); c.lineTo(x + dx + 9, y - 6 - d * 2); c.lineTo(x + dx + 9, y - 6 + d * 26);
+      c.lineTo(x + dx - 9, y - 6 + d * 26); c.lineTo(x + dx - 9, y - 6 - d * 2); c.lineTo(x + dx - 22, y - 6 - d * 2); c.closePath();
       c.stroke(); c.fill();
     }
+    const word = duck ? 'DUCK!' : 'JUMP!';
     c.font = '800 52px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.lineWidth = 10; c.strokeText('JUMP!', x, y - 4);
-    c.fillText('JUMP!', x, y - 4);
+    c.lineWidth = 10; c.strokeText(word, x, y - 4);
+    c.fillText(word, x, y - 4);
     c.restore();
   },
 

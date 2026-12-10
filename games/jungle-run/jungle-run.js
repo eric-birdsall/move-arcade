@@ -4,7 +4,9 @@
 // (signals 'jump' event) to jump the logs, bamboo hurdles, rocks, mud and a sleepy crocodile
 // coming toward you. Space / up arrow / a tap also jump. No-fail: bumping an
 // obstacle knocks it aside and slows you down; the frog only wins after several trips near the end.
-// Little-kids mode: slower, and the race pauses before every obstacle until you jump.
+// Low branches are ducked under instead: squat or bend down (sense.js), or the
+// down arrow; a tap ducks when a branch is next. A duck, like a jump, always carries you through.
+// Little-kids mode: slower, and the race pauses before every obstacle until you jump or duck.
 // Normal mode: only the first three obstacles of race 1 wait for you. Each won race is a bit faster.
 //
 // The view is a Canvas 2D pinhole camera at the runner's eyes: world x = sideways, y = up,
@@ -16,13 +18,16 @@ import { say, speechSeconds } from '../../engine/voice.js';
 import { settings } from '../../engine/settings.js';
 import { rnd, pick, clamp, EYE, BACK, LANE, NEAR } from './world.js';
 import { drawing, BANANA_URL } from './draw.js';
-import { readRun, RunSense, MAX as MAX_RUN, readJump, JumpSense } from './sense.js';
+import { readRun, RunSense, MAX as MAX_RUN, readJump, JumpSense, readDuck, DuckSense } from './sense.js';
 import { Monkey, monkeyTargets } from './monkey.js';
+import { RacePhotos } from './photos.js';
 
 const LEVEL_KEY = 'moveArcade.jungleRun.level';
 const G = 2400, JV = 1000; // virtual px/s², jump speed → about 0.83 s in the air, 208 px high
-const TYPES = { hurdle: { w: 34, h: 72 }, log: { w: 54, h: 50 }, rock: { w: 66, h: 56 }, mud: { w: 130, h: 10 }, croc: { w: 140, h: 36 } };
-const typesFor = (lv) => (lv === 1 ? ['hurdle', 'log'] : lv === 2 ? ['hurdle', 'log', 'rock', 'mud'] : ['hurdle', 'log', 'rock', 'mud', 'croc']);
+const DUCK_S = 0.9; // a duck keeps you low this long (longer while you stay down)
+const TYPES = { branch: { w: 40, h: 96 }, hurdle: { w: 34, h: 72 }, log: { w: 54, h: 50 }, rock: { w: 66, h: 56 }, mud: { w: 130, h: 10 }, croc: { w: 140, h: 36 } };
+// Low branches to duck under come on every level.
+const typesFor = (lv) => (lv === 1 ? ['hurdle', 'log', 'branch'] : lv === 2 ? ['hurdle', 'log', 'rock', 'mud', 'branch'] : ['hurdle', 'log', 'rock', 'mud', 'croc', 'branch']);
 const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven',
   'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
@@ -78,6 +83,7 @@ function noise(d, o = {}) {
 }
 const sfx = {
   jump: () => tone(300, 0.24, { type: 'triangle', slide: 720, vol: 0.13 }),
+  duck: () => { tone(620, 0.22, { type: 'triangle', slide: 260, vol: 0.12 }); noise(0.18, { freq: 2200, q: 0.8, vol: 0.05 }); },
   land: () => noise(0.07, { freq: 260, vol: 0.06 }),
   banana: () => { tone(1047, 0.09, { type: 'triangle', vol: 0.1 }); tone(1568, 0.14, { type: 'triangle', vol: 0.1, delay: 0.06 }); },
   bonk: () => { tone(200, 0.22, { type: 'triangle', slide: 110, vol: 0.18 }); noise(0.1, { freq: 400, vol: 0.08 }); },
@@ -107,10 +113,17 @@ export const jungleRun = {
       document.head.appendChild(s);
     }
     try { this.level = Math.max(1, parseInt(localStorage.getItem(LEVEL_KEY), 10) || 1); } catch { this.level = 1; }
+    // For testing: ?level=N starts (and saves) that level.
+    const asked = parseInt(new URLSearchParams(location.search).get('level'), 10);
+    if (asked > 0) { this.level = asked; try { localStorage.setItem(LEVEL_KEY, String(asked)); } catch {} }
+    this.photos = new RacePhotos(engine);
     this._buildUI();
     this._onKey = (e) => {
       if (e.repeat || e.target.closest?.('input, select, textarea')) return;
-      if ([' ', 'arrowup', 'w'].includes(e.key.toLowerCase())) { e.preventDefault(); this._press(); }
+      const k = e.key.toLowerCase();
+      if (k === ' ') { e.preventDefault(); this._tapAction(); }
+      else if (['arrowup', 'w'].includes(k)) { e.preventDefault(); this._press(); }
+      else if (['arrowdown', 's'].includes(k)) { e.preventDefault(); this._duck(); }
     };
     addEventListener('keydown', this._onKey);
     this.time = 0;
@@ -119,6 +132,7 @@ export const jungleRun = {
 
   stop() {
     removeEventListener('keydown', this._onKey);
+    this.photos?.reset();
     this.engine?.ui.prompt(null);
   },
 
@@ -139,12 +153,16 @@ export const jungleRun = {
     // long as before: 5 at level 1, up to 15.
     const n = Math.min(Math.round(3.4 + 1.35 * lv), 15);
     for (let i = 0; i < n; i++) {
-      let type = i === 0 ? 'log' : i === 1 ? 'hurdle' : pick(ts);
+      // Level 1 always has a branch third, so ducking comes up early.
+      let type = i === 0 ? 'log' : i === 1 ? 'hurdle' : i === 2 && lv === 1 ? 'branch' : pick(ts);
       if (type === last) type = pick(ts);
       last = type;
       const T = TYPES[type];
       R.obs.push({ type, x, w: T.w, h: T.h, hit: false, passed: false, kt: 0, side: Math.random() < 0.5 ? -1 : 1, seed: Math.random() * 100 });
-      if (type !== 'mud' && Math.random() < 0.75) {
+      if (type === 'branch') {
+        // Bananas low under the branch: duck and grab them.
+        for (const dx of [-60, 0, 60]) R.bananas.push({ x: x + T.w / 2 + dx, y: 6, got: false });
+      } else if (type !== 'mud' && Math.random() < 0.75) {
         const c = x + T.w / 2;
         for (const dx of [-95, 0, 95]) R.bananas.push({ x: c + dx, y: arcY(dx), got: false });
       }
@@ -159,9 +177,10 @@ export const jungleRun = {
     }
     R.L = x + 400;
     this.R = R;
-    this.P = { x: 0, y: 0, vy: 0, ground: true, pace: 1, stumble: 0, phase: 0, buf: 0, squash: 0, mud: 0, run: 0, airV: 0, landT: 9 };
+    this.P = { x: 0, y: 0, vy: 0, ground: true, low: 0, lowV: 0, duckK: 0, pace: 1, stumble: 0, phase: 0, buf: 0, squash: 0, mud: 0, run: 0, airV: 0, landT: 9 };
     this.runner = new RunSense();
     this.jumper = new JumpSense(); // a forgiving jump, for little kids (sense.js)
+    this.ducker = new DuckSense();
     this.stillT = 0;
     this.runHint = false;
     this.armsSaid = false;
@@ -180,15 +199,16 @@ export const jungleRun = {
     this.phase = 'ready';
     this.readyT = 0;
     this.countK = -1; // which of "3, 2, 1" is showing (0, 1, 2), -1 before the countdown
+    this.photos.reset();
     this.engine.finish(null);
     this.tapEl.classList.remove('ma-hidden');
-    this.engine.ui.prompt('Run in place to go! Jump to jump over the logs!', { speak: false });
+    this.engine.ui.prompt('Run in place to go! Jump over logs, duck under branches!', { speak: false });
     // The How to play card has already said how to play, so the first race goes straight to the
     // countdown, and a new race only says its short lead. Without the card, the full intro.
     let intro = '';
     if (opening === 'next') intro = 'Next race! A little faster!';
     else if (opening === 'again') intro = "Let's race again!";
-    else if (!this.engine.howToShown) intro = "Let's race the frog! Run in place to go! Jump up high to jump over the logs!";
+    else if (!this.engine.howToShown) intro = "Let's race the frog! Run in place to go! Jump over the logs, and duck under the branches!";
     if (intro) say(intro, { force: true });
     // 3, 2, 1, GO! starts once the intro has been said.
     this.countAt = intro ? Math.max(0.8, speechSeconds(intro) + 0.4) : 0.3;
@@ -197,6 +217,31 @@ export const jungleRun = {
   _press() {
     audio();
     if (this.phase === 'run') this.P.buf = 0.25;
+  },
+
+  // The next obstacle, if it's a branch coming up soon.
+  _branchNext() {
+    const o = this.R.obs.find((q) => !q.passed && !q.hit);
+    return o?.type === 'branch' && o.x - this.P.x < this.R.speed * 1.2 ? o : null;
+  },
+
+  // A tap or Space: ducks when a branch is next, otherwise jumps.
+  _tapAction() {
+    if (this._branchNext()) this._duck(); else this._press();
+  },
+
+  _duck() {
+    audio();
+    const { P, R } = this;
+    if (this.phase !== 'run' || !P.ground || P.stumble > 0) return;
+    if (P.low <= 0) {
+      sfx.duck();
+      this.photos.snap('duck', this.time, 0.25); // once they're down low
+      P.lowV = Math.max(R.speed * P.pace * Math.min(MAX_RUN, P.run), R.speed * 0.85);
+      // If the helper had stopped time, restart it so the duck carries you under.
+      if (this.timeScale < 0.3) this.timeScale = 0.3;
+    }
+    P.low = DUCK_S;
   },
 
   _say(text, gap = 2.5) {
@@ -209,13 +254,19 @@ export const jungleRun = {
     const { R, P, F } = this;
     // Either the engine's jump or Jungle Run's own, more forgiving one (sense.js).
     const ownJump = this.jumper.update(readJump(input), this.time, dt, { kid: this.kid });
-    if (ownJump || input.events?.includes('jump')) this._press();
+    // While the helper waits at a branch, a jump would only bump it: wait for the duck instead.
+    if ((ownJump || input.events?.includes('jump')) && this.helpO?.type !== 'branch') this._press();
+    // Ducking: Jungle Run's own (sense.js) or the engine's squat. Staying down keeps you low.
+    const ownDuck = this.ducker.update(readDuck(input), this.time, dt, { kid: this.kid, air: this.jumper.air || !this.P?.ground });
+    if (ownDuck || input.events?.includes('squat')) this._duck();
+    else if ((this.ducker.low || input.signals?.squatting) && this.P?.low > 0) this.P.low = Math.max(this.P.low, 0.25);
     this._layout(input.W, input.H);
+    this.photos.update(this.time);
     // Steps count from the start, so a runner already running in place sets off at GO.
     if (this.phase === 'ready' || this.phase === 'run') {
       P.landT += dt;
       const R = readRun(input);
-      const stepped = this.runner.update(R, this.time, dt, { kid: this.kid, hold: !P.ground || P.landT < 0.35 });
+      const stepped = this.runner.update(R, this.time, dt, { kid: this.kid, hold: !P.ground || P.landT < 0.35 || P.low > 0 });
       this._logSteps(R, stepped);
     }
 
@@ -232,6 +283,7 @@ export const jungleRun = {
         this.phase = 'run';
         this.goT = this.time;
         sfx.go();
+        this.photos.snap('go', this.time, 0.8);
         say('Go!', { force: true });
         this.engine.ui.prompt(null);
       }
@@ -255,7 +307,7 @@ export const jungleRun = {
       const o = R.obs.find((q) => !q.passed && !q.hit);
       if (o && o.type !== 'mud') {
         const d = o.x - (P.x + 16);
-        if (P.ground && P.stumble <= 0 && d > 0 && d < R.speed * 0.3) {
+        if (P.ground && P.low <= 0 && P.stumble <= 0 && d > 0 && d < R.speed * 0.3) {
           target = d < R.speed * 0.2 ? 0 : 0.05;
           this.helpOn = true;
           this.helpO = o;
@@ -270,7 +322,8 @@ export const jungleRun = {
       P.pace = Math.min(1, P.pace + sdt * 0.9); // recovery after a bump or mud
       P.run += (this.runner.drive - P.run) * Math.min(1, dt * 3); // smooths out the single steps
       // In the air you keep the speed you took off with, and a jump always carries you over.
-      v = P.ground ? R.speed * P.pace * Math.min(MAX_RUN, P.run) : P.airV;
+      // Ducking carries you along the same way.
+      v = !P.ground ? P.airV : P.low > 0 ? P.lowV : R.speed * P.pace * Math.min(MAX_RUN, P.run);
       this._runCues(dt);
     } else if (this.phase === 'finish') {
       R.fin += dt;
@@ -279,10 +332,14 @@ export const jungleRun = {
     P.x += v * sdt;
     if (P.ground) P.phase += (v * sdt) / 34;
     P.buf -= dt;
+    if (P.low > 0) P.low -= sdt;
+    P.duckK += ((P.low > 0 ? 1 : 0) - P.duckK) * Math.min(1, dt * 12);
     if (P.stumble > 0) P.stumble -= sdt;
     if (P.mud > 0) P.mud -= sdt;
     if (P.buf > 0 && P.ground && P.stumble <= 0 && this.phase === 'run') {
+      P.low = 0;
       P.vy = JV; P.ground = false; P.buf = 0; sfx.jump(); this._dust(6);
+      this.photos.snap('jump', this.time, 0.25); // the body's jump is near its top by now
       P.airV = Math.max(R.speed * P.pace * Math.min(MAX_RUN, P.run), R.speed * 0.85);
       // If the helper had stopped time, restart it now so the jump takes off (and doesn't land at once).
       if (this.timeScale < 0.3) this.timeScale = 0.3;
@@ -300,7 +357,7 @@ export const jungleRun = {
         o.passed = true;
         if (R.lv === 1 && R.helped < 3) R.helped++;
         R.streak++;
-        if (o.type !== 'mud') { sfx.nice(); if (R.streak % 4 === 0) this._say(pick(GREAT), 4); }
+        if (o.type !== 'mud') { sfx.nice(); if (R.streak % 4 === 0 && o.type !== 'branch') this._say(pick(GREAT), 4); }
       }
       const overlapX = P.x + 16 > o.x + 8 && P.x - 16 < o.x + o.w - 8;
       if (!overlapX || o.passed) continue;
@@ -310,14 +367,15 @@ export const jungleRun = {
           this._mudSplash();
           this._say('Splish splash! Muddy feet!', 3);
         }
-      } else if (P.y < o.h - 10) {
+      } else if (o.type === 'branch' ? P.low <= 0 : P.y < o.h - 10) {
         o.hit = true; R.streak = 0; R.trips++; P.pace = 0.2; P.stumble = 0.45; sfx.bonk(); this._dust(10);
+        this.photos.snap('bump', this.time, 0.2);
         this._say(pick(OOPS), 3);
       }
     }
     for (const b of R.bananas) {
       if (b.got) continue;
-      if (Math.abs(b.x - P.x) < 36 && Math.abs(b.y - (P.y + 38)) < 50) {
+      if (Math.abs(b.x - P.x) < 36 && Math.abs(b.y - (P.y + 38 - P.duckK * 30)) < 50) {
         b.got = true; R.got++; sfx.banana(); this._grabBanana(b);
       }
     }
@@ -344,6 +402,8 @@ export const jungleRun = {
         R.fin = 0;
         R.finV = v;
         if (R.winner === 'you') { sfx.yay(); this._burstConfetti(); } else sfx.nice();
+        // Winners are cheering by now; the photo comes a moment into the celebration.
+        this.photos.snap(R.winner === 'you' ? 'win' : 'finish', this.time, R.winner === 'you' ? 1.2 : 0.4);
       }
     }
     if (this.phase === 'finish' && R.fin > 2.6) this._showResults();
@@ -442,10 +502,11 @@ export const jungleRun = {
   // ---------- touch input ----------
   _buildUI() {
     const layer = this.engine.ui.gameLayer;
-    // Mouse / touch: tap anywhere to jump (in ?sim=1 the mouse is a hand, so use J or Space there).
+    // Mouse / touch: tap anywhere to jump, or duck when a branch is next (in ?sim=1 the mouse is a
+    // hand, so use J or Space, and C or the down arrow, there).
     this.tapEl = document.createElement('div');
     this.tapEl.className = 'jr-tap';
-    if (!this.engine.sim) this.tapEl.addEventListener('pointerdown', (e) => { e.preventDefault(); this._press(); });
+    if (!this.engine.sim) this.tapEl.addEventListener('pointerdown', (e) => { e.preventDefault(); this._tapAction(); });
     layer.appendChild(this.tapEl);
 
   },
@@ -468,9 +529,13 @@ export const jungleRun = {
       <div class="jr-bn"><img src="${BANANA_URL}" alt=""><span>${n}</span></div>`;
     this.tapEl.classList.add('ma-hidden');
     const got = n === 1 ? 'You got one banana!' : `You got ${words(n)} bananas!`;
+    const body = document.createElement('div');
+    body.appendChild(prize);
+    const gallery = this.photos.buildGallery();
+    if (gallery) body.appendChild(gallery);
     const card = this.engine.finish({
       title: won ? 'You won the race!' : 'Great running!',
-      body: prize,
+      body,
       say: `${won ? 'You won the race!' : 'The frog won this time. Great running!'} ${got}`,
       again: { label: won ? 'Next race' : 'Race again', onClick: () => this._continue() },
     });
@@ -506,7 +571,7 @@ export const jungleRun = {
       // Looking a little down while high in the air keeps the obstacle under you in view.
       hy: H * (0.38 - air * 0.07),
       x: LANE + (running && P.ground ? Math.sin(P.phase * 0.5) * 5 : 0),
-      y: EYE + P.y + bob - dip,
+      y: EYE + P.y + bob * (1 - P.duckK) - dip - P.duckK * 62,
       z: P.x - BACK,
       roll,
     };

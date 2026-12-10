@@ -12,6 +12,7 @@ export const DEFAULTS = {
   announceButtons: true, // a hand moving onto a button says its name
   voiceName: 'f', // f (af_heart) | m (am_puck): who speaks the prompts
   music: true, // main-menu background music
+  photos: true, // Jungle Run: snapshots of the runner on the results card (kept in memory only)
   debug: false,
   fistSelect: true, // hand tracker: open hand vs fist (fist picks buttons, paints, grabs, smashes)
   deviceId: '',

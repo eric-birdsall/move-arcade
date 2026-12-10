@@ -1,4 +1,5 @@
-// Webcam access. All processing stays on this device; nothing is recorded or sent.
+// Webcam access. All processing stays on this device; nothing is sent anywhere (Jungle Run keeps
+// a few race photos in memory to show, and saves them only when a grown-up asks).
 
 export async function listCameras() {
   const devices = await navigator.mediaDevices.enumerateDevices();
