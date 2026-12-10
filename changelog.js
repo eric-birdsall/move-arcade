@@ -3,6 +3,16 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-10T16:30:00-07:00',
+    title: 'New game: Backyard Derby 3D',
+    items: [
+      'Backyard Derby in a full 3D backyard. Bear winds up on the mound and the ball flies right at you.',
+      'Hit a home run and the camera chases the ball over the fence: into the pool, off the hot-air balloon, onto the scoreboard or into a fan\'s glove on the roof, with fireworks.',
+      'Same rules as Backyard Derby: ten swings, a tip after a miss, and the easier little-kids pitches.',
+      'Hidden until a grown-up ticks it in the gear panel.',
+    ],
+  },
+  {
     time: '2026-12-10T15:15:00-07:00',
     title: 'New game: Backyard Derby',
     items: [

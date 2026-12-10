@@ -185,6 +185,14 @@ export const GAMES = [
     load: () => import('./backyard-derby/backyard-derby.js').then((m) => m.backyardDerby),
   },
   {
+    id: 'backyard-derby-3d', close: true,
+    title: 'Backyard Derby 3D',
+    thumb: 'games/backyard-derby-3d/thumb.jpg',
+    say: 'Backyard Derby 3D',
+    howTo: 'Hold your hands together like a bat, or use a soft foam bat. Swing when the ball gets to the ring. Hit a home run!',
+    load: () => import('./backyard-derby-3d/backyard-derby-3d.js').then((m) => m.backyardDerby3d),
+  },
+  {
     id: 'tidy-up',
     title: 'Toy Tidy-Up',
     thumb: 'games/tidy-up/thumb.jpg',
