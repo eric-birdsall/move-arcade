@@ -3,6 +3,17 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-10T16:52:00-07:00',
+    title: 'Backyard Derby 3D: timing is everything',
+    items: [
+      'Right on time is a home run. A bit early or late is a fly ball that one of Bear\'s friends catches, or a ground ball they scoop up, with a tip for next time.',
+      'The ball can go anywhere in the park: early hits are pulled the way you swing, late ones go the other way. The camera chases every hit.',
+      'Six fielders join Bear: a fox, a raccoon, a honey bear, a polar bear, a beaver and a badger.',
+      'Home runs land wherever you hit them, and can still splash into the pool, bounce off the balloon, ring the scoreboard or land in the fan\'s glove.',
+      'The flat Backyard Derby is gone; Backyard Derby 3D takes its place, scores and all.',
+    ],
+  },
+  {
     time: '2026-12-10T16:30:00-07:00',
     title: 'Backyard Derby and Backyard Derby 3D are on the kids\' menu',
     items: [

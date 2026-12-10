@@ -1,23 +1,27 @@
-// Backyard Derby 3D: the home run derby again, in a three.js world (world.js). Bear pitches from the
-// mound; you swing your hands (or a soft foam bat) across your body. Hit the ball as it reaches the
-// ring for a home run: the camera chases it over the fence in 3D to a random landing spot (the
-// neighbour's pool, the hot-air balloon, the scoreboard or a fan's glove on a roof).
+// Backyard Derby 3D: a home run derby in a three.js backyard (world.js). Bear pitches from the mound;
+// you swing your hands (or a soft foam bat) across your body when the ball reaches the ring.
+// Timing decides the hit (sense.js, tested by tools/test-backyard-derby-3d.mjs): right on time is a
+// home run, a bit off is a fly ball that a fielder catches or a ground ball they scoop up. Early hits
+// are pulled the way you swing, late ones go the other way, so the ball can go anywhere in the park.
+// The camera chases every hit; home runs can splash into the pool, bounce off the hot-air balloon,
+// ring the scoreboard or land in a fan's glove on a roof.
 //
-// The rules, pitches and swing judging are Backyard Derby's own (../backyard-derby/sense.js, tested
-// by tools/test-backyard-derby.mjs). The ring, the bat and the player stay flat on the 1000 × 650
-// playfield; the ball flies in 3D to the point just in front of the camera behind the ring.
+// The ring, the bat and the player stay flat on the 1000 × 650 playfield (hud.js); the ball flies
+// in 3D to the point just in front of the camera behind the ring.
 
 import { say } from '../../engine/voice.js';
 import { settings } from '../../engine/settings.js';
 import { saveResult, topScores } from '../../engine/storage.js';
 import { VirtualSword, drawSword } from '../../engine/sword.js';
 import { numberWord } from '../../engine/voice-key.js';
-import { MODES, SWINGS, SwingJudge, planPitch, ringSpot, clamp } from '../backyard-derby/sense.js';
-import { drawRing, drawSwingRow, drawPoseSilhouette, text, burst, stepParticles, drawParticles } from '../backyard-derby/draw.js';
-import { getWorld, SPOT_SIDE } from './world.js';
+import { MODES, SWINGS, SwingJudge, planPitch, ringSpot, outcome, clamp } from './sense.js';
+import { drawRing, drawSwingRow, drawPoseSilhouette, text, burst, stepParticles, drawParticles } from './hud.js';
+import { getWorld } from './world.js';
 
 const ID = 'backyard-derby-3d';
-const FLY = 2.6, LAND = 1.9, BACK = 1.0; // home run: flight, landing show, camera back (s)
+// A hit, in seconds: the flight, the landing (or catch) and the camera coming back.
+const TIMES = { homer: { fly: 2.6, land: 1.9 }, fly: { fly: 2.3, land: 1.3 }, ground: { fly: 1.6, land: 1.3 } };
+const BACK = 1.0;
 const INTRO_S = 4.2;
 const AWAY_FIRST = 1, AWAY_EVERY = 8;
 const HINTS = {
@@ -25,8 +29,12 @@ const HINTS = {
   late: 'Swing a little sooner!',
   spot: 'Swing right through the ring!',
 };
+// After a hit that's caught or fielded: well hit, and how to make it a home run.
+const OUTS = {
+  fly: { early: 'Nice hit! They caught it. Swing a tiny bit later!', late: 'Nice hit! They caught it. Swing a tiny bit sooner!' },
+  ground: { early: 'Nice hit! A ground ball. Swing a tiny bit later!', late: 'Nice hit! A ground ball. Swing a tiny bit sooner!' },
+};
 const BAT = 1.6; // bat length in body units (≈ shoulder widths): a kid's foam bat
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 // ---------- sound, made in the browser ----------
 let AC = null;
@@ -63,6 +71,7 @@ const sfx = {
   pop: (at = 0) => { noise(0.25, { type: 'lowpass', freq: 900, vol: 0.2, at }); tone(300, 0.2, { vol: 0.05, slide: 120, at }); },
   splash: () => noise(0.7, { type: 'lowpass', freq: 3000, sweep: 400, vol: 0.2, attack: 0.02 }),
   boing: () => tone(260, 0.35, { vol: 0.12, slide: 520 }),
+  mitt: () => { noise(0.08, { type: 'lowpass', freq: 700, vol: 0.35 }); tone(180, 0.1, { vol: 0.12, slide: 90 }); },
   ding: () => [880, 1320].forEach((f, i) => tone(f, 0.25, { type: 'square', vol: 0.04, at: i * 0.12 })),
 };
 
@@ -93,7 +102,7 @@ export const backyardDerby3d = {
 
   stop() {
     removeEventListener('keydown', this._onKey);
-    this.world?.endHomer();
+    this.world?.endHit();
     this.world?.setPitch(null);
     this.engine?.ui.prompt(null);
   },
@@ -102,14 +111,14 @@ export const backyardDerby3d = {
     this.kid = !!this.engine.input?.kidMode;
     this.m = this.kid ? MODES.kid : MODES.normal;
     this.judge = new SwingJudge(this.m);
-    this.results = []; // 'hit' | 'miss' per swing
+    this.results = []; // 'hit' (home run) | 'out' | 'miss' per swing
     this.homers = 0; this.takes = 0;
     this.time = 0; this.phase = 'intro'; this.clock = INTRO_S;
     this.pitch = null; this.ring = null; this.ball = null; this.hr = null;
     this.particles = [];
     this.wave = 0; this.follow = 0; this.away = 0; this.boardFlash = 0;
-    this.fanCheer = 0; this.fanHolds = false; this.autoSwing = false; this.lastSpot = null;
-    this.world.endHomer(); this.world.setPitch(null);
+    this.fanCheer = 0; this.fanHolds = false; this.autoSwing = false;
+    this.world.endHit(); this.world.setPitch(null);
     this.message = 'Swing when the ball gets to the ring!';
     this.engine.finish(null);
     say('Hit a home run! Swing your bat when the ball gets to the ring.', { force: true });
@@ -178,34 +187,41 @@ export const backyardDerby3d = {
     sfx.whoosh();
   },
 
-  _homer(contact) {
-    this.results.push('hit');
-    this.homers++;
+  _hit(contact) {
+    const o = outcome(this.m, contact, this.ring, this.m.ring);
     this.takes = 0;
     sfx.crack();
-    // Pick where it lands on that side of the field, never the same spot twice in a row.
-    const side = contact.dir < 0 ? -1 : 1;
-    const spots = Object.keys(SPOT_SIDE).filter((k) => SPOT_SIDE[k] === side && k !== this.lastSpot);
-    const spot = pick(spots);
-    this.lastSpot = spot;
-    this.hr = { spot, stage: 'fly', u: 0 };
     this.world.setPitch(null);
-    this.world.startHomer(contact.x, contact.y, spot);
-    this.phase = 'homer';
+    this.hr = { o, kind: o.kind, stage: 'fly', u: 0 };
+    this.hr.spot = this.world.startHit(contact.x, contact.y, o);
+    this.phase = 'inplay';
     this.ball = null;
     burst(this.particles, contact.x, contact.y, { n: 18, speed: 380, colors: ['#fff36b', '#ffffff'], life: 0.5, gravity: 0, size: 5 });
-    this.message = 'HOME RUN!';
-    say(this.homers === 1 ? 'Home run!' : `Home run! That's ${numberWord(this.homers)}!`, { force: true });
+    if (o.kind === 'homer') {
+      this.results.push('hit');
+      this.homers++;
+      this.message = 'HOME RUN!';
+      say(this.homers === 1 ? 'Home run!' : `Home run! That's ${numberWord(this.homers)}!`, { force: true });
+    } else {
+      this.results.push('out');
+      this.message = ''; // said when it's caught
+    }
   },
 
   _land() {
-    const { spot } = this.hr;
+    const { kind, spot } = this.hr;
+    this.world.land();
+    if (kind !== 'homer') {
+      sfx.mitt();
+      this.message = OUTS[kind][this.hr.o.when];
+      say(this.message, { force: true });
+      return;
+    }
     sfx.cheer();
-    this.world.land(spot);
     if (spot === 'pool') sfx.splash();
     if (spot === 'balloon') sfx.boing();
-    if (spot === 'scoreboard') { sfx.ding(); this.boardFlash = LAND + BACK; }
-    if (spot === 'fan') { this.fanCheer = LAND + BACK; this.fanHolds = true; }
+    if (spot === 'scoreboard') { sfx.ding(); this.boardFlash = TIMES.homer.land + BACK; }
+    if (spot === 'fan') { this.fanCheer = TIMES.homer.land + BACK; this.fanHolds = true; }
   },
 
   _missed(res) {
@@ -244,6 +260,7 @@ export const backyardDerby3d = {
       const dot = document.createElement('span');
       dot.style.cssText = r === 'hit'
         ? 'width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#efe6cf);box-shadow:0 0 12px 3px #ffd24a'
+        : r === 'out' ? 'width:28px;height:28px;margin:3px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#efe6cf);opacity:.8'
         : 'width:26px;height:26px;margin:4px;border-radius:50%;background:#efe6cf;opacity:.35';
       row.appendChild(dot);
     }
@@ -271,12 +288,12 @@ export const backyardDerby3d = {
     const hr = this.hr;
     const windup = this.phase === 'windup' ? 1 - Math.max(0, this.clock) / this.m.windup : -1;
     const view = this.phase === 'intro' ? { intro: 1 - this.clock / INTRO_S } : hr ? { stage: hr.stage, u: hr.u } : null;
-    if (hr) this.world.homerFrame(hr.stage, hr.u, dt, this.time);
+    if (hr) this.world.hitFrame(hr.stage, hr.u, dt, this.time);
     if (this.phase === 'pitch' && this.ball) this.world.setPitch(this.ball.p, this.from3, this.to3, this.r3, this.pitch.loopy);
-    else if (this.phase !== 'homer') this.world.setPitch(null);
+    else if (this.phase !== 'inplay') this.world.setPitch(null);
     this.world.setScore(this.homers, this.boardFlash);
     this.world.update(dt, this.time, {
-      windup, follow: this.follow, dance: hr ? 1 : 0, wave: this.wave, fanCheer: this.fanCheer, fanHolds: this.fanHolds,
+      windup, follow: this.follow, dance: hr?.kind === 'homer' ? 1 : 0, wave: this.wave, fanCheer: this.fanCheer, fanHolds: this.fanHolds,
     }, view);
   },
 
@@ -314,21 +331,21 @@ export const backyardDerby3d = {
         contact = { t: this.time, dir: Math.random() < 0.5 ? -1 : 1, x: this.ring.x, y: this.ring.y };
         this.judge.contact = contact;
       }
-      if (contact) { this.autoSwing = false; this._homer(contact); return; }
+      if (contact) { this.autoSwing = false; this._hit(contact); return; }
       const res = this.judge.result(this.time);
       if (res?.kind === 'miss') this._missed(res);
       else if (res?.kind === 'take') this._taken();
       return;
     }
 
-    if (this.phase === 'homer') {
-      const hr = this.hr;
-      hr.u += dt / (hr.stage === 'fly' ? FLY : hr.stage === 'land' ? LAND : BACK);
+    if (this.phase === 'inplay') {
+      const hr = this.hr, T = TIMES[hr.kind];
+      hr.u += dt / (hr.stage === 'fly' ? T.fly : hr.stage === 'land' ? T.land : BACK);
       if (hr.stage === 'fly' && hr.u >= 1) { hr.stage = 'land'; hr.u = 0; this._land(); }
       else if (hr.stage === 'land' && hr.u >= 1) { hr.stage = 'back'; hr.u = 0; }
       else if (hr.stage === 'back' && hr.u >= 1) {
         this.hr = null; this.fanHolds = false;
-        this.world.endHomer();
+        this.world.endHit();
         this.message = 'Swing when the ball gets to the ring!';
         this._next(input);
       }

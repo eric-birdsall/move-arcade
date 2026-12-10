@@ -3,7 +3,7 @@
 // scoreboard and a house with a fan on the roof. Everything is built in code (no model files).
 //
 // World units are metres: x = right on screen, y = up, z = toward the camera (the mound is at -z).
-// The game keeps judging swings on its flat 1000 × 650 playfield (../backyard-derby/sense.js); this
+// The game keeps judging swings on its flat 1000 × 650 playfield (sense.js); this
 // module turns playfield points into 3D points a fixed distance in front of the camera, so the ball
 // flies through the ring drawn on the player's body.
 //
@@ -30,12 +30,24 @@ const BERM = 1.0; // the ground beyond the fence sits a little higher, so the po
 const LOW_A = [-50, -24]; // the low stretch of fence in left field, in front of the pool
 const polar = (deg, r, y = 0) => V(Math.sin((deg * Math.PI) / 180) * r, y, -Math.cos((deg * Math.PI) / 180) * r);
 
-// Where home runs land, by field: screen-left swings go left, screen-right go right.
-export const SPOT_SIDE = { pool: -1, balloon: -1, scoreboard: 1, fan: 1 };
+// Landmarks a home run can hit on its way out of the park.
 const POOL = polar(-36, 40, BERM);
 const BALLOON = polar(-14, 50, 15);
 const HOUSE = polar(13, 45, BERM);
 const BOARD = polar(36, 37, BERM);
+const BALLOON_A = -14; // the balloon's direction from home plate, in degrees
+
+// Bear's friends in the field: three in the infield, three in the outfield, each a bear-shaped animal
+// in its own colours. They run to catch fly balls and field ground balls.
+const FIELDERS = [
+  { at: polar(-24, 14.5), fur: 0xd9772f, light: 0xf6e3c8, cap: 0x3b6fd6 }, // fox
+  { at: polar(4, 16.5), fur: 0x8c8c8c, light: 0xdedede, cap: 0x2f9e5a }, // raccoon
+  { at: polar(28, 14.5), fur: 0xe0a940, light: 0xfbe7b5, cap: 0x8a4fd6 }, // honey bear
+  { at: polar(-28, 25.5), fur: 0xefeee6, light: 0xffffff, cap: 0xd9463a }, // polar bear
+  { at: polar(0, 28), fur: 0x6b4226, light: 0xc9a27a, cap: 0xf08a24 }, // beaver
+  { at: polar(28, 25.5), fur: 0x4a4a52, light: 0xbfc0c8, cap: 0x23a3c9 }, // badger
+];
+const faceDir = (obj, dx, dz) => { if (dx || dz) obj.rotation.y = Math.atan2(dx, dz); };
 
 // ---------- small builders ----------
 const matCache = new Map();
@@ -75,9 +87,9 @@ function ballTexture() {
   });
 }
 
-// ---------- Bear, the pitcher ----------
-function makeBear() {
-  const fur = mat(0x9a6438), light = mat(0xe2bf93), dark = mat(0x24160f), cap = mat(0xd9463a), white = mat(0xffffff);
+// ---------- Bear, the pitcher (and the fielders, in other colours) ----------
+function makeBear({ furC = 0x9a6438, lightC = 0xe2bf93, capC = 0xd9463a, pitcher = true } = {}) {
+  const fur = mat(furC), light = mat(lightC), dark = mat(0x24160f), cap = mat(capC), white = mat(0xffffff);
   const root = new THREE.Group();
   const torso = new THREE.Group(); root.add(torso);
   const part = (parent, geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => {
@@ -116,6 +128,7 @@ function makeBear() {
     return pivot;
   };
   const legs = [leg(-1), leg(1)];
+  if (!pitcher) return { root, torso, head, throwArm, gloveArm, legs };
   // The ball in Bear's paw during the windup.
   const held = mesh(sphere(0.085), new THREE.MeshLambertMaterial({ map: ballTexture() }), { cast: true });
   held.position.set(0, -0.12, 0.08); throwArm.paw.add(held);
@@ -149,6 +162,23 @@ function poseBear(b, { windup = -1, follow = 0, dance = 0, wave = 0 }, t) {
     b.torso.rotation.z = Math.sin(t * 7) * 0.12;
   }
   if (wave > 0) { G.set(0, 0, 2.5 + Math.sin(t * 14) * 0.4); b.head.rotation.z = Math.sin(t * 5) * 0.1; }
+}
+
+// A fielder: ready stance, running, or the catch (glove up for a fly, down for a ground ball).
+function poseFielder(f, { run = 0, catchUp = 0, scoop = 0, cheer = 0 }, t, phase) {
+  const T = f.throwArm.pivot.rotation, G = f.gloveArm.pivot.rotation;
+  f.torso.rotation.set(0.15, 0, 0); f.legs[0].rotation.set(0, 0, 0); f.legs[1].rotation.set(0, 0, 0);
+  T.set(-0.5, 0, -0.2); G.set(-0.6, 0, 0.2); // hands ready
+  f.root.position.y = 0;
+  if (run > 0) {
+    const s = Math.sin(t * 15 + phase);
+    f.legs[0].rotation.x = s * 0.9; f.legs[1].rotation.x = -s * 0.9;
+    T.x = -s * 0.9; G.x = s * 0.9; f.torso.rotation.x = 0.3;
+    f.root.position.y = Math.abs(Math.cos(t * 15 + phase)) * 0.12;
+  }
+  if (catchUp > 0) { G.set(0, 0, 2.8); f.torso.rotation.x = -0.1; }
+  if (scoop > 0) { G.set(-1.1, 0, 0.1); f.torso.rotation.x = 0.7; f.legs[0].rotation.x = -0.5; f.legs[1].rotation.x = -0.5; }
+  if (cheer > 0) f.root.position.y = Math.abs(Math.sin(t * 8 + phase)) * 0.3;
 }
 
 // ---------- the fan on the roof ----------
@@ -207,6 +237,14 @@ export class World {
     this.fan.root.position.copy(this.fanBase);
     this.fan.root.rotation.y = Math.atan2(-this.fanBase.x, CAM_POS.z - this.fanBase.z);
     this.scene.add(this.fan.root);
+    this.fielders = FIELDERS.map((d, i) => {
+      const f = makeBear({ furC: d.fur, lightC: d.light, capC: d.cap, pitcher: false });
+      f.home = d.at.clone(); f.phase = i * 1.7; f.state = {};
+      f.root.scale.setScalar(0.8); f.root.position.copy(f.home);
+      faceDir(f.root, -f.home.x, -f.home.z);
+      this.scene.add(f.root);
+      return f;
+    });
 
     // Balls: the pitch (front pass) and the home run (world pass), each with a soft shadow.
     const ballMat = new THREE.MeshLambertMaterial({ map: ballTexture(), transparent: true });
@@ -564,62 +602,122 @@ export class World {
     this.shadow.scale.setScalar(radius * 3);
   }
 
-  // ---------- home runs ----------
-  spotTarget(spot) {
-    if (spot === 'pool') return POOL.clone().add(V(-0.8, 1.38, 0.6));
-    if (spot === 'balloon') { const c = this.balloon.position; return c.clone().add(CAM_POS.clone().sub(c).normalize().multiplyScalar(3.3)); }
-    if (spot === 'scoreboard') return this.boardFace.clone();
-    this.fan.root.updateMatrixWorld(true);
-    return this.fan.gloveArm.hand.getWorldPosition(V());
-  }
-
-  startHomer(fromPx, fromPy, spot) {
+  // ---------- hits ----------
+  // o = outcome() from sense.js: { kind: 'homer' | 'fly' | 'ground', angle, dist }. Works out where the
+  // ball goes: for a home run, maybe into a landmark on the way (the balloon, the pool, the house where
+  // the fan catches it, the scoreboard), else the grass past the fence; for a fly ball, the glove of the
+  // fielder who runs under it; for a ground ball, where it stops and a fielder scoops it up.
+  startHit(fromPx, fromPy, o) {
     const from = this.strikePoint(fromPx, fromPy);
-    this.hr = { spot, from, to: this.spotTarget(spot), ball: from.clone(), v: V(), held: false };
+    const hr = this.hr = { kind: o.kind, from, v: V(), spot: 'grass', fielder: null };
+    const ground = polar(o.angle, o.dist, 0);
+    if (o.kind === 'homer') {
+      const land = polar(o.angle, o.dist, BERM + 0.1);
+      const near = (p, r) => Math.hypot(land.x - p.x, land.z - p.z) < r;
+      if (Math.abs(o.angle - BALLOON_A) < 6) hr.spot = 'balloon';
+      else if (near(POOL, 8)) hr.spot = 'pool';
+      else if (near(HOUSE, 7)) hr.spot = 'fan';
+      else if (near(BOARD, 6)) hr.spot = 'scoreboard';
+      if (hr.spot === 'balloon') { const c = this.balloon.position; hr.to = c.clone().add(CAM_POS.clone().sub(c).normalize().multiplyScalar(3.3)); }
+      else if (hr.spot === 'pool') {
+        const off = V(land.x - POOL.x, 0, land.z - POOL.z); if (off.length() > 2.8) off.setLength(2.8);
+        hr.to = POOL.clone().add(off).setY(POOL.y + 1.38);
+      } else if (hr.spot === 'scoreboard') hr.to = this.boardFace.clone();
+      else if (hr.spot === 'fan') hr.to = this._fanGlove();
+      else hr.to = land;
+      hr.apex = Math.max(hr.to.y, 6) + 12;
+    } else {
+      // A fly ball: the fielder nearest where it lands runs under it. A ground ball: the fielder
+      // nearest its path cuts across to meet it, and it stops in their glove.
+      const dirv = V(Math.sin((o.angle * Math.PI) / 180), 0, -Math.cos((o.angle * Math.PI) / 180));
+      const meet = (f) => (o.kind === 'fly' ? ground : dirv.clone().multiplyScalar(clamp(f.home.dot(dirv), 5, o.dist)));
+      const gap = (f) => { const p = meet(f); return Math.hypot(f.home.x - p.x, f.home.z - p.z); };
+      const f = hr.fielder = this.fielders.reduce((a, b) => (gap(b) < gap(a) ? b : a));
+      ground.copy(meet(f));
+      f.state = { from: f.root.position.clone(), to: ground.clone() };
+      hr.to = o.kind === 'fly' ? ground.clone().setY(1.7) : ground.clone().setY(0.1);
+      hr.apex = 10 + o.dist * 0.3;
+    }
     this.hrBall.visible = true; this.hrBall.position.copy(from); this.hrBall.scale.setScalar(0.09);
     this.burst(from, { n: 26, speed: 2.2, colors: ['#fff36b', '#ffffff'], life: 0.45, gravity: 0, drag: 3 });
+    return hr.spot;
   }
 
+  _fanGlove() { this.fan.root.updateMatrixWorld(true); return this.fan.gloveArm.hand.getWorldPosition(V()); }
+  _glove(f) { f.root.updateMatrixWorld(true); return f.gloveArm.paw.getWorldPosition(V()); }
+
   // stage 'fly' | 'land' | 'back', u 0…1 through the stage.
-  homerFrame(stage, u, dt, t) {
+  hitFrame(stage, u, dt, t) {
     const hr = this.hr; if (!hr) return;
-    const b = this.hrBall;
+    const b = this.hrBall, f = hr.fielder;
     if (stage === 'fly') {
-      if (hr.spot === 'fan') hr.to.copy(this.spotTarget('fan')); // the glove moves
-      const e = u * (2 - u);
-      const apex = Math.max(hr.to.y, 6) + 12;
-      b.position.lerpVectors(hr.from, hr.to, e);
-      b.position.y += Math.sin(Math.PI * e) * (apex - (hr.from.y + (hr.to.y - hr.from.y) * 0.5));
-      b.rotation.x += dt * 20;
-      if (Math.random() < 0.9) this._spark(b.position, V(0, 0, 0), '#fff6c8', 0.5, 0);
-      hr.last = b.position.clone();
+      if (hr.spot === 'fan') hr.to.copy(this._fanGlove()); // the glove moves
+      if (hr.kind === 'ground') {
+        // Down onto the grass, then bouncing and rolling, slowing to a stop.
+        const s = 1 - (1 - u) ** 2;
+        b.position.lerpVectors(hr.from, hr.to, s);
+        const bounce = 0.1 + Math.abs(Math.sin(Math.PI * 3.5 * s)) * 1.1 * (1 - s) ** 1.5;
+        b.position.y = u < 0.12 ? hr.from.y + (bounce - hr.from.y) * (u / 0.12) : bounce;
+        b.rotation.x += dt * 25 * (1 - s);
+      } else {
+        const e = hr.kind === 'homer' ? u * (2 - u) : u;
+        b.position.lerpVectors(hr.from, hr.to, e);
+        b.position.y += Math.sin(Math.PI * e) * (hr.apex - (hr.from.y + (hr.to.y - hr.from.y) * 0.5));
+        b.rotation.x += dt * 20;
+        if (Math.random() < 0.9) this._spark(b.position, V(0, 0, 0), '#fff6c8', 0.5, 0);
+      }
+      if (f) { // run under it, arriving a little early
+        const k = clamp(u / 0.85, 0, 1);
+        f.root.position.lerpVectors(f.state.from, f.state.to, k);
+        if (k < 1) faceDir(f.root, f.state.to.x - f.state.from.x, f.state.to.z - f.state.from.z);
+        else faceDir(f.root, -f.root.position.x, -f.root.position.z);
+        f.state.pose = k < 1 ? { run: 1 } : hr.kind === 'fly' ? { catchUp: 1 } : { scoop: 1 };
+      }
     } else if (stage === 'land') {
-      if (hr.spot === 'pool') {
+      if (f) {
+        f.state.pose = hr.kind === 'fly' ? { catchUp: 1, cheer: 1 } : { scoop: u < 0.4 ? 1 : 0, catchUp: u >= 0.4 ? 1 : 0, cheer: u >= 0.4 ? 1 : 0 };
+        poseFielder(f, f.state.pose, t, f.phase);
+        b.position.copy(this._glove(f)).add(V(0, 0.05, 0.1));
+      } else if (hr.spot === 'pool') {
         b.position.copy(hr.to).setY(POOL.y + 1.42 + Math.sin(t * 3) * 0.04);
       } else if (hr.spot === 'fan') {
-        b.position.copy(this.spotTarget('fan')).add(V(0, 0.08, 0.12));
-      } else { // bounces off the balloon or the scoreboard and drops
+        b.position.copy(this._fanGlove()).add(V(0, 0.08, 0.12));
+      } else { // bounces off the balloon or the scoreboard, or on the grass, and rolls
         hr.v.y -= 9.8 * dt;
         b.position.addScaledVector(hr.v, dt);
         b.rotation.z += dt * 8;
-        if (b.position.y < BERM + 0.1) { b.position.y = BERM + 0.1; hr.v.y = Math.abs(hr.v.y) * 0.35; hr.v.x *= 0.6; hr.v.z *= 0.6; }
+        if (b.position.y < BERM + 0.1) { b.position.y = BERM + 0.1; hr.v.y = Math.abs(hr.v.y) * 0.4; hr.v.x *= 0.7; hr.v.z *= 0.7; }
       }
+    } else if (f) { // back: the fielder trots home
+      f.root.position.lerpVectors(f.state.to, f.home, ease(u));
+      faceDir(f.root, -f.home.x, -f.home.z);
+      f.state.pose = { run: u < 1 ? 1 : 0 };
+      b.visible = u < 0.3;
+      b.position.copy(this._glove(f));
     }
-    b.scale.setScalar(stage === 'fly' ? 0.09 + u * 0.05 : 0.14);
-    this.shadow.visible = stage !== 'back';
-    this.shadow.position.set(b.position.x, (b.position.distanceTo(CAM_POS) > FENCE_R + 2 ? BERM : 0) + 0.04, b.position.z);
+    const out = b.position.distanceTo(CAM_POS) > FENCE_R + 2;
+    b.scale.setScalar(hr.kind !== 'homer' ? 0.11 : stage === 'fly' ? 0.09 + u * 0.05 : 0.14);
+    this.shadow.visible = stage !== 'back' && b.visible;
+    this.shadow.position.set(b.position.x, (out ? BERM : 0) + 0.04, b.position.z);
     this.shadow.scale.setScalar(0.5);
   }
 
-  land(spot) {
+  // The ball arrives: splash, bounce, ding, or the catch. Fireworks for home runs.
+  land() {
     const hr = this.hr, to = hr.to;
-    if (spot === 'pool') {
+    const away = to.clone().sub(CAM_POS).setY(0).normalize();
+    if (hr.kind !== 'homer') {
+      this.burst(this.hrBall.position, { n: 18, speed: 2, colors: ['#ffffff', '#fff36b'], life: 0.5, gravity: 1 });
+      return;
+    }
+    if (hr.spot === 'pool') {
       this.burst(to, { n: 80, speed: 4.5, colors: ['#bfeeff', '#ffffff', '#6cc9f2'], life: 1.1, gravity: 9.8, up: 4, drag: 0.4 });
       for (let i = 0; i < 3; i++) this._ripple(to, i * 0.25);
     }
-    if (spot === 'balloon') { this.wobble = 1; hr.v.copy(CAM_POS.clone().sub(to).setY(0).normalize().multiplyScalar(3)).setY(3); }
-    if (spot === 'scoreboard') { hr.v.set(0, 0, 0); hr.v.copy(CAM_POS.clone().sub(to).setY(0).normalize().multiplyScalar(1.5)); this.burst(to, { n: 40, speed: 3, colors: ['#ffd24a', '#ffffff'], life: 0.8, gravity: 2 }); }
-    if (spot === 'fan') this.burst(to, { n: 30, speed: 2.5, colors: ['#ffd24a', '#ff5a6e', '#4aa7ef'], life: 1, gravity: 2 });
+    if (hr.spot === 'balloon') { this.wobble = 1; hr.v.copy(away).multiplyScalar(-3).setY(3); }
+    if (hr.spot === 'scoreboard') { hr.v.copy(away).multiplyScalar(-1.5); this.burst(to, { n: 40, speed: 3, colors: ['#ffd24a', '#ffffff'], life: 0.8, gravity: 2 }); }
+    if (hr.spot === 'fan') this.burst(to, { n: 30, speed: 2.5, colors: ['#ffd24a', '#ff5a6e', '#4aa7ef'], life: 1, gravity: 2 });
+    if (hr.spot === 'grass') { hr.v.copy(away).multiplyScalar(7).setY(4); this.burst(to, { n: 20, speed: 2, colors: ['#9be07a', '#ffffff'], life: 0.6, gravity: 4 }); }
     this.fireworks();
   }
 
@@ -629,13 +727,25 @@ export class World {
     this.scene.add(m); this.ripples.push({ m, t: -delay });
   }
 
-  endHomer() { this.hr = null; this.hrBall.visible = false; this.shadow.visible = false; }
+  endHit() {
+    if (this.hr?.fielder) { const f = this.hr.fielder; f.root.position.copy(f.home); faceDir(f.root, -f.home.x, -f.home.z); f.state = {}; }
+    this.hr = null; this.hrBall.visible = false; this.shadow.visible = false;
+  }
 
   // Where the camera wants to be: home, or chasing the home run.
   _camTarget(stage, u) {
     const hr = this.hr;
     if (!hr || stage === 'back') return null;
-    const focus = stage === 'fly' ? this.hrBall.position : hr.to;
+    const focus = this.hrBall.position;
+    if (hr.kind !== 'homer') {
+      // Outs: watch from behind the catch, so the ball drops in and the fielder runs under it.
+      const spot = hr.to.clone().setY(0);
+      const low = hr.kind === 'ground';
+      return {
+        pos: CAM_POS.clone().lerp(spot, low ? 0.5 : 0.42).setY(low ? 2.4 : 3.6),
+        look: spot.clone().setY(low ? 0.6 : 1.4).lerp(focus, stage === 'fly' ? (low ? 0.35 : 0.2) : 0),
+      };
+    }
     const away = CAM_POS.clone().sub(focus).setY(0).normalize();
     const dist = stage === 'fly' ? 7 + 3 * u : 10;
     return { pos: focus.clone().addScaledVector(away, dist).add(V(0, stage === 'fly' ? 1.5 : 2.5, 0)), look: focus.clone() };
@@ -644,8 +754,10 @@ export class World {
   // ---------- every frame ----------
   // view: { stage, u } for a home run, or { intro: 0…1 } while the camera flies in, or null.
   update(dt, t, pose, view) {
+    dt = Math.max(0, dt || 0);
     poseBear(this.bear, pose, t);
     poseFan(this.fan, pose.fanCheer || 0, !!pose.fanHolds, t, this.fanBase);
+    for (const f of this.fielders) poseFielder(f, f.state.pose || {}, t, f.phase);
     this.wobble = Math.max(0, (this.wobble || 0) - dt * 0.6);
     this.balloon.position.y = BALLOON.y + Math.sin(t * 0.6) * 0.4;
     this.balloon.rotation.z = Math.sin(t * 9) * 0.25 * this.wobble;
@@ -685,6 +797,8 @@ export class World {
       this._backFrom = null;
       this.camPos.copy(CAM_POS); this.camLook.copy(CAM_LOOK); this.shift = 1;
     }
+    // A fielder the camera passes right by would fill the screen: hide them for now.
+    for (const f of this.fielders) f.root.visible = f === this.hr?.fielder || Math.hypot(f.root.position.x - this.camPos.x, f.root.position.z - this.camPos.z) > 4.5;
     this._applyCamera();
   }
 

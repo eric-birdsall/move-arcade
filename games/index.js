@@ -176,14 +176,7 @@ export const GAMES = [
     howTo: 'Run in place to race the frog. Jump over the logs, and duck under the branches!',
     load: () => import('./jungle-run/jungle-run.js').then((m) => m.jungleRun),
   },
-  {
-    id: 'backyard-derby', close: true,
-    title: 'Backyard Derby',
-    thumb: 'games/backyard-derby/thumb.jpg',
-    say: 'Backyard Derby',
-    howTo: 'Hold your hands together like a bat, or use a soft foam bat. Swing when the ball gets to the ring. Hit a home run!',
-    load: () => import('./backyard-derby/backyard-derby.js').then((m) => m.backyardDerby),
-  },
+
   {
     id: 'backyard-derby-3d', close: true,
     title: 'Backyard Derby 3D',
