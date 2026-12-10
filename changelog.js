@@ -3,6 +3,14 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-10T10:20:00-07:00',
+    title: 'Jungle Run: quieter jumps, longer runs',
+    items: [
+      'The voice no longer says "Jump!" before every log. The monkey still stops and waits, so you can see when to jump.',
+      'More running between jumps: about a second more on every level.',
+    ],
+  },
+  {
     time: '2026-12-10T07:41:00-07:00',
     title: 'Jungle Run: running in place counts more steps',
     items: [

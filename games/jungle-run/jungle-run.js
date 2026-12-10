@@ -146,8 +146,9 @@ export const jungleRun = {
         const c = x + T.w / 2;
         for (const dx of [-95, 0, 95]) R.bananas.push({ x: c + dx, y: arcY(dx), got: false });
       }
-      // Body jumps need recovery time, so gaps are roomier than in a tap game.
-      const gap = speed * (1.6 + Math.random() * (lv === 1 ? 1.3 : lv < 4 ? 1.0 : 0.8));
+      // Body jumps need recovery time, and kids like a good run between jumps, so gaps are
+      // roomy: about 2.6–3.9 s of running at level 1.
+      const gap = speed * (2.6 + Math.random() * (lv === 1 ? 1.3 : lv < 4 ? 1.0 : 0.8));
       if (Math.random() < 0.55) {
         const gx = x + T.w + gap * 0.42;
         for (let k = 0; k < 3; k++) R.bananas.push({ x: gx + k * 46, y: 34, got: false });
@@ -256,7 +257,6 @@ export const jungleRun = {
           target = d < R.speed * 0.2 ? 0 : 0.05;
           this.helpOn = true;
           this.helpO = o;
-          if (!o.helpSaid) { o.helpSaid = true; this.lastSay = this.time; say('Jump!', { force: true }); }
         }
       }
     }
