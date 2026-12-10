@@ -104,7 +104,7 @@ const SENTENCES = {
 // Literals that look like sentences but are never spoken.
 const NOT_SPEECH = [
   /^(Arrow|Page)[A-Z]/, /^[A-Z][a-z]+[A-Z]\w*$/, /^Keyboard/, /^Tip: tilt/, /Error$/, /•|·|–\d|\//,
-  /^(Loading|Starting) /, /^(Photo: |Save all )/, /^\u0001:/, /\u0001[a-z]/, /^(Could not|Couldn't|Body tracker failed|Open this through)/,
+  /^(Loading|Starting) /, /^(Photo: |Save all |Save (race )?video|Making video)/, /^\u0001:/, /\u0001[a-z]/, /^(Could not|Couldn't|Body tracker failed|Open this through)/,
 ];
 
 // ---- scanning ----

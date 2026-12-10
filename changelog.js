@@ -3,6 +3,14 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-10T14:26:00-07:00',
+    title: 'Jungle Run: race photos are now little moving clips',
+    items: [
+      'Each fun moment is a short looping clip with the run-up, so jumps look like jumps instead of a blurry photo.',
+      'Tap a clip to see it big, then Save video. Save race video makes one video of all the clips.',
+    ],
+  },
+  {
     time: '2026-12-10T14:19:00-07:00',
     title: 'Jungle Run: duck under branches, easier-to-see obstacles, race photos',
     items: [
