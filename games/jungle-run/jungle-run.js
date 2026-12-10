@@ -135,7 +135,9 @@ export const jungleRun = {
     let x = 1000, last = null;
     // Bananas sit on the path of a well-timed jump.
     const arcY = (dx) => 208 + 36 - (G / 2) * (dx / speed) ** 2;
-    const n = Math.min(5 + 2 * lv, 22);
+    // About two-thirds as many obstacles as gaps were made roomier, so a race lasts about as
+    // long as before: 5 at level 1, up to 15.
+    const n = Math.min(Math.round(3.4 + 1.35 * lv), 15);
     for (let i = 0; i < n; i++) {
       let type = i === 0 ? 'log' : i === 1 ? 'hurdle' : pick(ts);
       if (type === last) type = pick(ts);

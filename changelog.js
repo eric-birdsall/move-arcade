@@ -7,7 +7,7 @@ export const CHANGELOG = [
     title: 'Jungle Run: quieter jumps, longer runs',
     items: [
       'The voice no longer says "Jump!" before every log. The monkey still stops and waits, so you can see when to jump.',
-      'More running between jumps: about a second more on every level.',
+      'More running between jumps: about a second more on every level, with fewer logs and hurdles, so a race takes about as long as before.',
     ],
   },
   {
