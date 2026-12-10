@@ -126,6 +126,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
       <input type="range" min="0.7" max="1.4" step="0.05" data-key="reach"></label>
     <label class="ma-check"><input type="checkbox" data-key="kidMode"> Little-kid mode</label>
     <label class="ma-check"><input type="checkbox" data-key="voice"> Spoken prompts</label>
+    <label class="ma-check"><input type="checkbox" data-key="announceButtons"> Announce buttons</label>
     <label>Voice
       <select data-key="voiceName">
         <option value="f">Female</option>

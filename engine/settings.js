@@ -9,6 +9,7 @@ export const DEFAULTS = {
   feed: 'silhouette', // silhouette | dim | full | off
   model: 'full', // full | lite
   voice: true,
+  announceButtons: true, // a hand moving onto a button says its name
   voiceName: 'f', // f (af_heart) | m (am_puck): who speaks the prompts
   music: true, // main-menu background music
   debug: false,

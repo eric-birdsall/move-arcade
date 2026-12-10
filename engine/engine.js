@@ -49,6 +49,7 @@ const PLAY_FAR = 0.7, PLAY_FAR_OK = 0.83; // show "Move forward" below this, cle
 // Lost the player: if they were this much bigger than at the spot check (or their shoulders filled
 // this share of the picture) just before, they walked up to the camera, so ask them to step back.
 const LOST_CLOSE = 1.25, LOST_CLOSE_W = 0.45;
+const NAME_REPEAT_S = 10; // hovering a button says its name, then not again for this long
 const HAND_COLORS = { left: '#ff5ad1', right: '#3ee6ff' };
 
 function ensureStyles() {
@@ -93,9 +94,20 @@ export class Engine {
     this.signals = new Signals();
     this.grip = new GripTracker();
     this._grip = { left: { prev: null, openAt: -9 }, right: { prev: null, openAt: -9 } };
+    this._namesSaid = new Map(); // button name -> when it was last spoken (s)
     this.hover = new HoverSelect(this.ui.root, {
       // A hand drifting onto a button mustn't cut off the How to play card's instructions.
-      onEnter: (el) => { if (!(this.state === 'howto' && el.classList.contains('ma-primary'))) say(el.dataset.say || el.textContent.trim()); },
+      onEnter: (el) => {
+        if (!settings.announceButtons) return;
+        if (this.state === 'howto' && el.classList.contains('ma-primary')) return;
+        // Each button name is spoken at most once every NAME_REPEAT_S, so a hand hovering back and
+        // forth over the buttons doesn't keep talking.
+        const text = el.dataset.say || el.textContent.trim();
+        const now = performance.now() / 1000, last = this._namesSaid.get(text);
+        if (last != null && now - last < NAME_REPEAT_S) return;
+        this._namesSaid.set(text, now);
+        say(text);
+      },
       fistOnly: () => this.gripOn,
     });
 

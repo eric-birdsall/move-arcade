@@ -8,6 +8,7 @@ import { say, setVoiceName } from './voice.js';
 const CHOICES = [
   { key: 'kidMode', label: 'Little kids', values: [false, true], names: ['Off', 'On'] },
   { key: 'voice', label: 'Talking', values: [true, false], names: ['On', 'Off'] },
+  { key: 'announceButtons', label: 'Announce buttons', values: [true, false], names: ['On', 'Off'] },
   { key: 'voiceName', label: 'Voice', values: ['f', 'm'], names: ['Female', 'Male'] },
   { key: 'music', label: 'Menu music', values: [true, false], names: ['On', 'Off'] },
   { key: 'distance', label: 'Distance', values: ['near', 'far'], names: ['Close', 'Far'] },
