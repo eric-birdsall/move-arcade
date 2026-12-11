@@ -577,6 +577,14 @@ export class World {
     const dir = V(px / 500 - 1, 1 - py / 325, 0.5).unproject(cam).sub(CAM_POS).normalize();
     return CAM_POS.clone().addScaledVector(dir, d);
   }
+  // A 3D point → the playfield, seen from home (the camera while a pitch is coming).
+  toPlayfield(p) {
+    this.strikePoint(500, 325); // sets up homeCam
+    const v = p.clone().project(this.homeCam);
+    return { x: (v.x + 1) * 500, y: (1 - v.y) * 325 };
+  }
+  // How far in front of the home camera a point is, in metres.
+  depthOf(p) { return p.clone().sub(CAM_POS).dot(CAM_LOOK.clone().sub(CAM_POS).normalize()); }
   // World radius that looks `r` playfield units big at point p, seen from home.
   sizeAt(p, r) {
     const fwd = CAM_LOOK.clone().sub(CAM_POS).normalize();
@@ -590,7 +598,10 @@ export class World {
 
   // ---------- the pitch ----------
   // p: 0 at release … 1 at the ring, past 1 dropping toward the catcher behind you.
-  setPitch(p, from, to, radius, loopy) {
+  // side: which way a pitch you don't hit goes past you (−1 screen left, +1 right), into the
+  // catcher's mitt off the bottom of the screen. The game draws the ball's shadow (on the ground in
+  // front of you), so this one has none.
+  setPitch(p, from, to, radius, loopy, side = 1) {
     const b = this.pitch;
     if (p == null || p < 0) { b.visible = false; this.shadow.visible = false; for (const t of this.trail) t.visible = false; return; }
     const at = (q, out) => {
@@ -598,8 +609,9 @@ export class World {
       if (q <= 1) out.lerpVectors(from, to, q);
       else {
         const k = q - 1;
-        out.copy(to).addScaledVector(to.clone().sub(from), k * 0.25);
-        out.y -= k * k * 30;
+        out.copy(to).addScaledVector(to.clone().sub(from), k * 0.12);
+        out.x += side * k * 5.5;
+        out.y -= k * 3 + k * k * 8;
       }
       out.y += arc;
       return out;
@@ -618,9 +630,7 @@ export class World {
       t.scale.setScalar(radius * (0.85 - i * 0.11));
       t.material.opacity = b.material.opacity * 0.4 * (1 - i / this.trail.length);
     });
-    this.shadow.visible = b.visible && p < 0.92;
-    this.shadow.position.set(b.position.x, 0.04, b.position.z);
-    this.shadow.scale.setScalar(radius * 3);
+    this.shadow.visible = false;
   }
 
   // ---------- hits ----------

@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-11T10:20:00-07:00',
+    title: 'Backyard Derby 3D: the ball comes to a spot in front of you',
+    items: [
+      'The ring is now a hoop floating over home plate, out to the side your bat is on, like a real batter\'s plate. The ball flies through the hoop instead of into your tummy.',
+      'The ball\'s shadow runs along the ground to the plate, so you can see it coming in front of you.',
+      'A pitch you don\'t hit flies on past you into the catcher\'s mitt in the corner.',
+    ],
+  },
+  {
     time: '2026-12-11T10:05:00-07:00',
     title: 'Backyard Derby 3D: easier to see the ball',
     items: [

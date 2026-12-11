@@ -12,6 +12,11 @@
 // Keeping the ball easy to follow: you're drawn a little left of where you stand (LEFT), so the
 // pitch comes in over open field; while a pitch is on its way you turn into a darker see-through
 // ghost (this.ghost); and the ball has a dark outline and a bright trail (world.js).
+//
+// The ball comes to a spot in front of you, not into your body: the ring is a hoop floating over a
+// home plate drawn on the ground in front of you, a little toward the side your bat is cocked on
+// (this.side, SIDE_OFF); the ball's shadow runs along the ground to the plate; and a pitch you don't
+// hit flies on past your hip into a catcher's mitt at the bottom corner.
 
 import { say } from '../../engine/voice.js';
 import { settings } from '../../engine/settings.js';
@@ -19,7 +24,7 @@ import { saveResult, topScores } from '../../engine/storage.js';
 import { VirtualSword, drawSword } from '../../engine/sword.js';
 import { numberWord } from '../../engine/voice-key.js';
 import { MODES, SWINGS, SwingJudge, planPitch, ringSpot, outcome, clamp } from './sense.js';
-import { drawRing, drawSwingRow, drawPoseSilhouette, text, burst, stepParticles, drawParticles } from './hud.js';
+import { drawRing, drawPlate, drawBallShadow, drawMitt, drawSwingRow, drawPoseSilhouette, text, burst, stepParticles, drawParticles } from './hud.js';
 import { getWorld } from './world.js';
 
 const ID = 'backyard-derby-3d';
@@ -41,6 +46,8 @@ const OUTS = {
 const BAT = 1.6; // bat length in body units (≈ shoulder widths): a kid's foam bat
 const LEFT = 90; // playfield units: you, the ring and the bat are drawn this far left of where you stand
 const GHOST_TAU = 0.25; // s: how quickly you fade to a ghost when Bear winds up, and back after
+const SIDE_OFF = 0.6; // body units (≈ shoulder widths): the ring sits this far toward your bat side
+const MITT_S = 1.3; // s: the catcher's mitt shows this long after a pitch goes by
 
 // ---------- sound, made in the browser ----------
 let AC = null;
@@ -72,7 +79,6 @@ function noise(len, { type = 'bandpass', freq = 1200, q = 0.7, vol = 0.15, attac
 const sfx = {
   whoosh: () => noise(0.35, { freq: 700, sweep: 2400, vol: 0.05, attack: 0.15 }),
   crack: () => { noise(0.12, { type: 'highpass', freq: 1800, vol: 0.5 }); tone(1100, 0.08, { type: 'triangle', vol: 0.18, slide: 700 }); },
-  thud: () => { tone(120, 0.18, { type: 'sine', vol: 0.25, slide: 55 }); noise(0.1, { type: 'lowpass', freq: 500, vol: 0.12 }); },
   cheer: () => { noise(2.4, { freq: 1300, vol: 0.16, attack: 0.3, wobble: 0.35 }); [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, { type: 'triangle', vol: 0.07, at: 0.1 + i * 0.1 })); },
   pop: (at = 0) => { noise(0.25, { type: 'lowpass', freq: 900, vol: 0.2, at }); tone(300, 0.2, { vol: 0.05, slide: 120, at }); },
   splash: () => noise(0.7, { type: 'lowpass', freq: 3000, sweep: 400, vol: 0.2, attack: 0.02 }),
@@ -123,6 +129,7 @@ export const backyardDerby3d = {
     this.pitch = null; this.ring = null; this.ball = null; this.hr = null;
     this.particles = [];
     this.wave = 0; this.follow = 0; this.away = 0; this.boardFlash = 0; this.ghost = 0;
+    this.side = this.side || 1; this.sideLocked = false; this.mitt = null;
     this.fanCheer = 0; this.fanHolds = false; this.autoSwing = false;
     this.world.endHit(); this.world.setPitch(null);
     this.message = 'Swing when the ball gets to the ring!';
@@ -147,7 +154,25 @@ export const backyardDerby3d = {
     const x = (s.x / input.W) * 1000, shoulderY = (s.y / input.H) * 650;
     const unit = (m.scale / input.view.box.h) * 650;
     const hipY = m.hipMid ? (input.view.toScreen(m.hipMid).y / input.H) * 650 : shoulderY + unit * 1.3;
-    return { x, shoulderY, hipY };
+    // Feet (for the plate in front of them), when the ankles are in view.
+    const ank = [27, 28].map((i) => input.player.lm[i]).filter((q) => q && q.v >= 0.5);
+    const feetY = ank.length ? Math.max(...ank.map((q) => (input.view.toScreen(q).y / input.H) * 650)) : null;
+    return { x, shoulderY, hipY, unit, feetY };
+  },
+
+  // Which side your bat is cocked on (−1 screen left, +1 right): the ring goes that way. Kept
+  // unless the bat is clearly over the other side.
+  _sideFrom(body) {
+    const b = this.bat;
+    if (!this.sideLocked && b?.visible) {
+      const d = (b.hx + b.tx) / 2 - body.x;
+      if (Math.abs(d) > body.unit * 0.3) this.side = Math.sign(d);
+    }
+    return this.side;
+  },
+  // Where the ring goes for this pitch: on the torso (sense.js), moved toward your bat side.
+  _ringFor(body) {
+    return ringSpot(this.pitch.height, { ...body, x: body.x + this.pitch.dx + this._sideFrom(body) * SIDE_OFF * body.unit });
   },
 
   // Both forearms make a bat; the lead one is the two-handed grip, else the one swinging hardest.
@@ -177,7 +202,8 @@ export const backyardDerby3d = {
     const body = this._body(input);
     if (!body) { this.phase = 'wait'; this.away = 0; return; }
     this.pitch = planPitch(this.m, this.results.length);
-    this.ring = ringSpot(this.pitch.height, { ...body, x: body.x + this.pitch.dx });
+    this.sideLocked = false;
+    this.ring = this._ringFor(body);
     this.phase = 'windup'; this.clock = this.m.windup; this.ball = null;
     if (this.pitch.loopy) say('Here comes a slow one!');
   },
@@ -188,6 +214,9 @@ export const backyardDerby3d = {
     this.from3 = this.world.releasePoint();
     this.to3 = this.world.strikePoint(this.ring.x - LEFT, this.ring.y);
     this.r3 = this.world.sizeAt(this.to3, this.m.ballR);
+    // The ball's shadow: from the ground under Bear's hand to the plate, closing in as fast as the
+    // ball does (evenly in 1 / depth).
+    this.shade = { from: this.world.toPlayfield(this.from3.clone().setY(0)), d0: this.world.depthOf(this.from3), d1: this.world.depthOf(this.to3) };
     this.follow = 1;
     this.ball = { p: 0 };
     sfx.whoosh();
@@ -233,14 +262,16 @@ export const backyardDerby3d = {
   _missed(res) {
     this.results.push('miss');
     this.takes = 0;
-    sfx.thud();
+    sfx.mitt();
+    this.mitt = { side: this.side, t: 0 };
     this.phase = 'miss'; this.clock = 1.7; this.wave = 1.2;
     this.message = HINTS[res.why] || HINTS.late;
     say(this.message, { force: true });
   },
 
   _taken() {
-    sfx.thud();
+    sfx.mitt();
+    this.mitt = { side: this.side, t: 0 };
     this.takes++;
     this.phase = 'take'; this.clock = 1.2;
     if (this.takes >= 2) {
@@ -291,13 +322,14 @@ export const backyardDerby3d = {
     this._step(dt, input, bat);
     const pitching = this.phase === 'windup' || this.phase === 'pitch';
     this.ghost += ((pitching ? 1 : 0) - this.ghost) * (1 - Math.exp(-dt / GHOST_TAU));
+    if (this.mitt && (this.mitt.t += dt) > MITT_S) this.mitt = null;
 
     // The 3D world follows along.
     const hr = this.hr;
     const windup = this.phase === 'windup' ? 1 - Math.max(0, this.clock) / this.m.windup : -1;
     const view = this.phase === 'intro' ? { intro: 1 - this.clock / INTRO_S } : hr ? { stage: hr.stage, u: hr.u } : null;
     if (hr) this.world.hitFrame(hr.stage, hr.u, dt, this.time);
-    if (this.phase === 'pitch' && this.ball) this.world.setPitch(this.ball.p, this.from3, this.to3, this.r3, this.pitch.loopy);
+    if (this.phase === 'pitch' && this.ball) this.world.setPitch(this.ball.p, this.from3, this.to3, this.r3, this.pitch.loopy, this.side);
     else if (this.phase !== 'inplay') this.world.setPitch(null);
     this.world.setScore(this.homers, this.boardFlash);
     this.world.update(dt, this.time, {
@@ -322,8 +354,9 @@ export const backyardDerby3d = {
     if (this.phase === 'windup') {
       const body = this._body(input);
       if (!body) { this.phase = 'wait'; this.away = 0; return; }
-      // The ring follows you until the ball is thrown.
-      const to = ringSpot(this.pitch.height, { ...body, x: body.x + this.pitch.dx });
+      // The ring follows you until the ball is thrown (and can still swap sides early in the windup).
+      this.sideLocked = this.clock < this.m.windup * 0.5;
+      const to = this._ringFor(body);
       const k = 1 - Math.exp(-dt / 0.15);
       this.ring = { x: this.ring.x + (to.x - this.ring.x) * k, y: this.ring.y + (to.y - this.ring.y) * k };
       if ((this.clock -= dt) <= 0) this._release();
@@ -408,14 +441,45 @@ export const backyardDerby3d = {
     const fade = hr ? (hr.stage === 'back' ? hr.u : 0) : 1 - away;
     c.save(); c.scale(W / 1000, H / 650); c.translate(-LEFT, 0);
     this._drawPlayer(c, input, fade);
-    if (this.ring && (this.phase === 'windup' || this.phase === 'pitch')) {
-      const glow = this.phase === 'pitch' ? clamp(1 - Math.abs(this.time - this.judge.sweet) / this.m.window, 0, 1) : 0;
-      drawRing(c, this.ring, this.m.ring, { p: this.phase === 'pitch' ? this.ball?.p ?? -1 : -1, glow, t: this.time });
+    // In front of you: the plate on the ground, the ball's shadow running to it, and the far half
+    // of the hoop.
+    const showRing = this.ring && (this.phase === 'windup' || this.phase === 'pitch');
+    const ringOpts = showRing && {
+      p: this.phase === 'pitch' ? this.ball?.p ?? -1 : -1, t: this.time,
+      glow: this.phase === 'pitch' ? clamp(1 - Math.abs(this.time - this.judge.sweet) / this.m.window, 0, 1) : 0,
+    };
+    if (showRing) {
+      const body = this._body(input);
+      const r = this.m.ring;
+      const plateY = clamp(body?.feetY != null ? body.feetY + 18 : 615, this.ring.y + r * 0.8 + 25, 625);
+      drawPlate(c, this.ring.x, plateY, r);
+      if (this.phase === 'pitch' && this.ball && this.shade) {
+        const { p } = this.ball, s = this.shade;
+        const q = clamp(p, 0, 1), d = s.d0 + (s.d1 - s.d0) * q;
+        const w = (1 / d - 1 / s.d0) / (1 / s.d1 - 1 / s.d0); // how far along the screen it's come
+        const past = Math.max(0, p - 1);
+        const x = s.from.x + LEFT + (this.ring.x - s.from.x - LEFT) * w + this.side * past * 900;
+        const y = s.from.y + (plateY - s.from.y) * w + past * 250;
+        drawBallShadow(c, x, y, this.m.ballR * 1.1 * (s.d1 / d), clamp(0.3 + 0.7 * q - past * 4, 0, 1));
+      }
+      drawRing(c, this.ring, r, { ...ringOpts, part: 'back' });
     }
     c.restore();
 
-    // The pitched ball flies in front of you.
+    // The pitched ball flies in front of you, through the hoop.
     if (this.phase === 'pitch') this.world.renderFront(c, W, H);
+    if (showRing) {
+      c.save(); c.scale(W / 1000, H / 650); c.translate(-LEFT, 0);
+      drawRing(c, this.ring, this.m.ring, { ...ringOpts, part: 'front' });
+      c.restore();
+    }
+    // A pitch that went by: in the catcher's mitt at the bottom corner.
+    if (this.mitt) {
+      c.save(); c.scale(W / 1000, H / 650);
+      c.globalAlpha = clamp((MITT_S - this.mitt.t) / 0.3, 0, 1);
+      drawMitt(c, this.mitt.side > 0 ? 905 : 95, 640, this.mitt.t);
+      c.restore();
+    }
 
     c.save(); c.scale(W / 1000, H / 650);
     drawParticles(c, this.particles);

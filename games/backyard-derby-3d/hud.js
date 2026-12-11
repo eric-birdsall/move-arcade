@@ -12,21 +12,68 @@ export function text(c, s, x, y, size, color = '#fffbe8', { align = 'center', st
   c.fillStyle = color; c.fillText(s, x, y);
 }
 
-export function drawRing(c, ring, r, { p = -1, glow = 0, t = 0 } = {}) {
+// The ring: a hoop floating in the air in front of you, over the plate. Drawn in two parts so the
+// ball flies through it: 'back' (the glow, the far half of the hoop and the closing circle) before
+// the ball, 'front' (the near half, thicker and brighter) after it.
+const TILT = 0.86; // the hoop's height / width: tipped back a little, so it reads as a hoop
+export function drawRing(c, ring, r, { p = -1, glow = 0, t = 0, part = 'back' } = {}) {
   c.save();
-  c.lineWidth = 5;
-  c.strokeStyle = glow > 0 ? '#fff36b' : 'rgba(255,255,255,0.85)';
-  c.setLineDash([14, 10]); c.lineDashOffset = -t * 30;
-  c.beginPath(); c.arc(ring.x, ring.y, r, 0, Math.PI * 2); c.stroke();
-  c.setLineDash([]);
-  c.globalAlpha = glow > 0 ? 0.35 + 0.25 * glow : 0.12 + 0.05 * Math.sin(t * 5);
-  c.fillStyle = glow > 0 ? '#fff36b' : '#ffffff'; c.fill();
-  c.globalAlpha = 1;
-  // The closing circle: shrinks onto the ring as the ball comes in.
-  if (p >= 0 && p < 1) {
-    c.strokeStyle = `rgba(255,236,120,${0.35 + 0.6 * p})`; c.lineWidth = 4;
-    c.beginPath(); c.arc(ring.x, ring.y, r * (1 + 2.2 * (1 - p)), 0, Math.PI * 2); c.stroke();
+  const col = glow > 0 ? '#fff36b' : 'rgba(255,255,255,0.9)';
+  c.setLineDash([14, 10]); c.lineDashOffset = -t * 30; c.lineCap = 'round';
+  if (part === 'back') {
+    c.globalAlpha = glow > 0 ? 0.35 + 0.25 * glow : 0.12 + 0.05 * Math.sin(t * 5);
+    c.fillStyle = glow > 0 ? '#fff36b' : '#ffffff';
+    c.beginPath(); c.ellipse(ring.x, ring.y, r, r * TILT, 0, 0, Math.PI * 2); c.fill();
+    c.globalAlpha = 0.75; c.lineWidth = 3.5; c.strokeStyle = col;
+    c.beginPath(); c.ellipse(ring.x, ring.y, r, r * TILT, 0, Math.PI, Math.PI * 2); c.stroke();
+    c.setLineDash([]); c.globalAlpha = 1;
+    // The closing circle: shrinks onto the ring as the ball comes in.
+    if (p >= 0 && p < 1) {
+      c.strokeStyle = `rgba(255,236,120,${0.35 + 0.6 * p})`; c.lineWidth = 4;
+      const k = 1 + 2.2 * (1 - p);
+      c.beginPath(); c.ellipse(ring.x, ring.y, r * k, r * TILT * k, 0, 0, Math.PI * 2); c.stroke();
+    }
+  } else {
+    c.lineWidth = 7; c.strokeStyle = 'rgba(20,40,30,0.35)';
+    c.beginPath(); c.ellipse(ring.x, ring.y + 2, r, r * TILT, 0, 0, Math.PI); c.stroke();
+    c.lineWidth = 5.5; c.strokeStyle = col;
+    c.beginPath(); c.ellipse(ring.x, ring.y, r, r * TILT, 0, 0, Math.PI); c.stroke();
   }
+  c.restore();
+}
+
+// Home plate on the ground in front of you, under the ring, with the ring's shadow on it.
+export function drawPlate(c, x, y, r) {
+  c.save();
+  const w = r * 0.95, h = r * 0.26;
+  oval(c, x, y + h * 0.15, r * 1.25, r * 0.3, 'rgba(20,40,20,0.22)'); // the ring's shadow
+  c.fillStyle = 'rgba(120,110,95,0.6)';
+  const plate = (dy) => {
+    c.beginPath(); c.moveTo(x - w, y - h + dy); c.lineTo(x + w, y - h + dy); c.lineTo(x + w * 0.8, y + dy);
+    c.lineTo(x, y + h * 0.9 + dy); c.lineTo(x - w * 0.8, y + dy); c.closePath();
+  };
+  plate(4); c.fill();
+  c.fillStyle = '#fbfaf4'; plate(0); c.fill();
+  c.restore();
+}
+
+// The ball's shadow on the ground, getting darker and sharper as the ball gets near.
+export function drawBallShadow(c, x, y, r, alpha) {
+  if (alpha <= 0.01) return;
+  oval(c, x, y, r, r * 0.32, `rgba(15,30,15,${0.45 * alpha})`);
+}
+
+// The catcher's mitt peeking up at the bottom corner, with the ball in it. u: 0…1 pops it up.
+export function drawMitt(c, x, y, u) {
+  const k = Math.min(1, u * 3), s = 1 - (1 - k) ** 3;
+  c.save(); c.translate(x, y + (1 - s) * 120); c.rotate(x > 500 ? -0.35 : 0.35);
+  oval(c, 0, 8, 62, 56, '#7a3f1c');
+  oval(c, 0, 0, 56, 50, '#a85a2a');
+  oval(c, 0, 4, 34, 30, '#7a3f1c');
+  c.fillStyle = '#a85a2a';
+  for (let i = -2; i <= 1; i++) { c.beginPath(); c.roundRect(i * 24 + 2, -78, 20, 50, 10); c.fill(); }
+  c.beginPath(); c.roundRect(x > 500 ? -76 : 52, -30, 24, 44, 12); c.fill(); // thumb
+  drawBall(c, 0, 2, 24, 0.5);
   c.restore();
 }
 
