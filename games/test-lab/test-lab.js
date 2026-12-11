@@ -7,9 +7,10 @@
 //   { id, title, start(engine, layer), update(dt, input), render(ctx, input), stop() }
 // and add it to TESTS. `layer` is a div in the game layer for the test's own controls.
 
+import { toyCloset } from './toy-closet.js';
 import { flashlightTest } from './flashlight-test.js';
 
-const TESTS = [flashlightTest];
+const TESTS = [flashlightTest, toyCloset];
 
 const BTN = 'display:block;width:100%;margin:8px 0;padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,.3);'
   + 'background:#1d2740;color:#fff;font:600 20px system-ui,sans-serif;cursor:pointer';
@@ -57,6 +58,13 @@ export const testLab = {
     back.onclick = () => this._list();
     this.layer.appendChild(back);
     test.start(this.engine, this.layer);
+    if (test === flashlightTest) {
+      const play = document.createElement('button');
+      play.textContent = 'Play: dark toy closet →';
+      play.style.cssText = BTN + 'background:#356b53;font-size:16px';
+      play.onclick = () => this._open(toyCloset);
+      test.panel.insertBefore(play, test.panel.children[1]);
+    }
   },
 
   _close() {

@@ -54,6 +54,8 @@ export const flashlightTest = {
     this.run = null; // accuracy test in progress
     this.result = null;
     this.prev = { left: false, right: false, loose: false, on: false };
+    this.guide = { step: 0, held: 0 };
+    this._guideLast = null;
     this._buildPanel(layer);
     this._onKey = (e) => {
       if (engine.sim && (e.key === 'q' || e.key === 'Q') && !e.repeat) { this.fake = !this.fake; this.fakeBox.checked = this.fake; }
@@ -77,7 +79,15 @@ export const flashlightTest = {
     const btn = 'display:block;width:100%;margin:4px 0;padding:7px;border-radius:8px;border:1px solid rgba(255,255,255,.3);'
       + 'background:#1d2740;color:#fff;font:inherit;cursor:pointer';
     el.innerHTML = `
-      <b style="font-size:15px">Flashlight test</b>
+      <b style="font-size:15px">Flashlight test · hand-local v2</b>
+      <section style="margin:10px 0;padding:10px;background:#101c32;border-radius:8px" aria-label="Flashlight calibration">
+        <b data-guide-title></b>
+        <p data-guide-text style="margin:8px 0"></p>
+        <div data-guide-status role="status" style="color:#a7f3d0;min-height:36px"></div>
+        <button data-act="guide" style="${btn}">Begin calibration</button>
+        <button data-act="retry" style="${btn}" hidden>Repeat 10-prompt check</button>
+      </section>
+      <details><summary style="cursor:pointer;padding:8px 0">Advanced detector controls</summary>
       <button data-act="run" style="${btn};background:#2563eb">Run accuracy test</button>
       <button data-act="exposure" style="${btn}">Camera exposure: auto</button>
       <button data-act="relearn" style="${btn}">Forget background lights</button>
@@ -85,7 +95,7 @@ export const flashlightTest = {
       <label data-sim style="display:none;margin:4px 0"><input type="checkbox" data-fake> Fake flashlight (Q)</label>
       <div data-sliders></div>
       <button data-act="defaults" style="${btn}">Reset sliders</button>
-      <div data-cam style="color:#8b97ad;margin-top:6px"></div>`;
+      <div data-cam style="color:#8b97ad;margin-top:6px"></div></details>`;
     const box = el.querySelector('[data-sliders]');
     for (const [key, name, min, max, step, fmt = (v) => v] of SLIDERS) {
       const row = document.createElement('label');
@@ -112,10 +122,88 @@ export const flashlightTest = {
     this.fakeBox = el.querySelector('[data-fake]');
     this.fakeBox.onchange = () => { this.fake = this.fakeBox.checked; };
     if (this.engine.sim) el.querySelector('[data-sim]').style.display = 'block';
+    this.guideTitle = el.querySelector('[data-guide-title]');
+    this.guideText = el.querySelector('[data-guide-text]');
+    this.guideStatus = el.querySelector('[data-guide-status]');
+    this.guideBtn = el.querySelector('[data-act=guide]');
+    this.retryBtn = el.querySelector('[data-act=retry]');
+    this.retryBtn.onclick = () => this._startRun();
+    this.guideBtn.onclick = () => {
+      if (this.guide.step === 0 || this.guide.step === 5) {
+        this.run = null;
+        this.result = null;
+        const params = this.det.p;
+        this.det = new FlashlightDetector(params);
+        this.det.p = params;
+        this.res = null;
+        this.guide = { step: 1, held: 0 };
+      } else if (this.guide.step === 4) {
+        this.guide = { step: 5, held: 0 };
+        this._startRun();
+      }
+      this._guideStep(0);
+    };
+    this._guideStep(0);
     this.camInfo = el.querySelector('[data-cam]');
     this._describeCamera();
     layer.appendChild(el);
     this.panel = el;
+  },
+
+  // Advance only on analysed frames; a stalled camera cannot complete a step.
+  _guideStep(dt) {
+    const g = this.guide, r = this.res;
+    const steps = [
+      ['Calibrate your flashlight', 'Keep your face, shoulders and flashlight hand in the picture. Use a dim room, with enough light for the camera to see your body. Start with the flashlight OFF.'],
+      ['1 / 3 · Flashlight OFF', 'Keep the flashlight off and your hand visible for 2 seconds. Move away from windows or other bright lights if LIGHT ON appears.'],
+      ['2 / 3 · Flashlight ON', 'Turn it on and aim the light roughly toward the camera, beside your visible hand. Hold for 2 seconds. Keep it away from your eyes.'],
+      ['3 / 3 · Flashlight OFF again', 'Turn it off. Keep your hand in view for 2 seconds so we can check that detection switches off cleanly.'],
+      ['Ready to test', 'The camera followed OFF → ON → OFF. Now try 10 on/off prompts to check reliability while you move the light.'],
+      ['Calibration checked', 'Follow the large ON/OFF prompts. A high beep means ON; a low beep means OFF. Your score appears when the test ends. Restart calibration if you change the room or camera position.'],
+    ];
+    const tracked = this.hs?.some((h) => h.visible);
+    if (g.step >= 1 && g.step <= 3) {
+      const match = tracked && r && (g.step === 2
+        ? (r.state.left || r.state.right)
+        : !r.on);
+      g.held = match ? g.held + Math.min(dt, 0.2) : 0;
+      if (g.held >= 2) { g.step++; g.held = 0; }
+    }
+    let [title, text] = steps[g.step];
+    if (this.result && !this.run) {
+      const x = this.result;
+      title = x.hits === x.n && !x.flips ? 'Check complete · flashlight detected' : 'Check complete · needs adjustment';
+      text = `${x.hits}/${x.n} prompts detected; ${x.flips} flicker${x.flips === 1 ? '' : 's'}. `
+        + (x.hits === x.n && !x.flips
+          ? 'Next: turn the light on and slowly move your hand left, right, up and down. LIGHT ON should stay green. Turn it off: the status should switch off.'
+          : 'Next: keep your flashlight hand visible and turn the light on. Slowly move left, right, up and down; LIGHT ON should stay green. If it flickers, adjust the angle toward the camera and avoid overlapping room lights. Then repeat the check.')
+        + ' You can keep testing here. Calibration does not add flashlight controls to the other games.';
+    } else if (this.run) {
+      title = '10-prompt check in progress';
+      text = this.run.phase === 'prep' ? 'Turn the flashlight OFF and hold steady to begin.'
+        : `Prompt ${this.run.i + 1} / ${TRIALS}: turn the flashlight ${this.run.want ? 'ON' : 'OFF'}. Keep your hand visible and follow the large prompt below.`;
+    }
+    if (this.retryBtn) this.retryBtn.hidden = !this.result || !!this.run;
+    this.guideTitle.textContent = title;
+    this.guideText.textContent = text;
+    this.guideBtn.hidden = g.step >= 1 && g.step <= 3;
+    this.guideBtn.textContent = g.step === 0 ? 'Begin calibration' : g.step === 4 ? 'Run 10-prompt check' : 'Restart calibration';
+    let status = '';
+    if (g.step >= 1 && g.step <= 3) {
+      if (!r) status = 'Waiting for camera frames…';
+      else if (!tracked) status = 'No hand tracked. Step into view and show your hand.';
+      else if (g.held) status = `Good — hold steady: ${g.held.toFixed(1)} / 2 seconds`;
+      else if (g.step === 2) {
+        const reasons = new Set(r.blobs.map((b) => b.why));
+        status = reasons.has('big') ? 'Light patch too large: angle it slightly away or move farther back.'
+          : reasons.has('static') ? 'Move the light beside your hand; it overlaps a learned background light.'
+          : r.lamps.length ? 'Bring the light inside the dashed circle around your hand.'
+          : 'No light detected. Adjust the angle toward the lens. If needed, lower Hot luma slightly in Advanced controls.';
+      } else status = 'Still seeing a light. Turn the flashlight off; move away from bright background lights.';
+    }
+    if (this.result && !this.run) status = '';
+    if (this.engine.sim) status = 'Simulator only: use Q or Fake flashlight. This does not calibrate your real camera. ' + status;
+    this.guideStatus.textContent = status;
   },
 
   _save() {
@@ -246,6 +334,8 @@ export const flashlightTest = {
     const area = (side) => this.det.hands[side].lamp?.area || 0;
     this.history.push({ t, l: area('left'), r: area('right'), x: area('loose'), on: this.res.on });
     while (this.history.length && this.history[0].t < t - HISTORY) this.history.shift();
+    this._guideStep(this._guideLast == null ? 0 : t - this._guideLast);
+    this._guideLast = t;
     this._runStep(t);
   },
 
@@ -281,6 +371,7 @@ export const flashlightTest = {
     this.result = null;
     this.run = { phase: 'prep', i: -1, want: false, since: this.engine.t, trials: [], flips: 0 };
     this._note('Accuracy test: turn the flashlight off to begin');
+    this._guideStep(0);
   },
 
   _prompt(t) {
@@ -292,6 +383,7 @@ export const flashlightTest = {
     r.since = t;
     r.flips = 0;
     this._beep(r.want);
+    this._guideStep(0);
   },
 
   _runStep(t) {
@@ -332,6 +424,7 @@ export const flashlightTest = {
       flips: tr.reduce((s, x) => s + x.flips, 0),
     };
     this.run = null;
+    this._guideStep(0);
     const f = (v) => (v == null ? '–' : `${v.toFixed(2)} s`);
     this._note(`Result: ${this.result.hits}/${this.result.n} followed, median ON ${f(this.result.onMed)}, OFF ${f(this.result.offMed)}, flicker ${this.result.flips}`);
     console.log('Flashlight accuracy test', { params: { ...this.det.p }, trials: tr, result: this.result });
@@ -372,13 +465,13 @@ export const flashlightTest = {
       ctx.lineWidth = on ? 4 : 2;
       ctx.setLineDash(on ? [] : [8, 8]);
       ctx.beginPath();
-      ctx.arc(h.x * s, h.y * s, this.det.p.reach * this.scale * s, 0, Math.PI * 2);
+      ctx.arc(h.x * s, h.y * s, this.det.reachPx * s, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = on ? '#4ade80' : '#fff';
       ctx.font = 'bold 18px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`${h.side.toUpperCase()} ${on ? 'ON' : 'off'}`, h.x * s, h.y * s - this.det.p.reach * this.scale * s - 8);
+      ctx.fillText(`${h.side.toUpperCase()} ${on ? 'ON' : 'off'}`, h.x * s, h.y * s - this.det.reachPx * s - 8);
       ctx.textAlign = 'left';
       ctx.font = '13px system-ui, sans-serif';
     }
@@ -401,7 +494,7 @@ export const flashlightTest = {
     const which = [st.left && 'left hand', st.right && 'right hand', st.loose && 'no hand tracked'].filter(Boolean).join(', ');
     ctx.font = '13px ui-monospace, monospace';
     const lines = [
-      which ? `in: ${which}` : '',
+      which ? `in: ${which}` : !this.hs?.some((h) => h.visible) ? 'Show your flashlight hand: no hand tracked' : '',
       `analysis ${this.canvas.width}×${this.canvas.height} @ ${this.fps.toFixed(0)} fps, ${this.ms.toFixed(1)} ms`,
       `hot px ${res.hot}   blobs ${res.blobs.length}   lamps ${res.lamps.length}`,
       '',

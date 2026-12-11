@@ -207,6 +207,10 @@ export class Engine {
   async selectGame(id) {
     const entry = this.games?.find((g) => g.id === id);
     if (!entry || this._loadingGame) return;
+    if (this.badges && !entry.dev && !this.badges.canPlay(id)) {
+      const message = 'Earn a star to play a bonus game!';
+      this.ui.toast(message); say(message, { force: true }); return;
+    }
     if (this.state === 'boot') { this._autoGame = id; return this._begin(); }
     this._loadingGame = true;
     try {
@@ -241,6 +245,8 @@ export class Engine {
   _playFromHowTo() {
     if (!this.game) return;
     this.ui.howTo(null);
+    const dev = this.games?.find((g) => g.id === this.gameId)?.dev;
+    if (this.badges && !dev && !this.badges.start(this.gameId)) { this.toMenu(); return; }
     if (!this.cal) this._quietCalNow();
     this._go(this.cal ? 'countdown' : 'calibrating');
   }

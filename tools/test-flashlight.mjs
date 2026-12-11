@@ -81,9 +81,34 @@ const run = (det, make, n, hs = hands) => { let r; for (let i = 0; i < n; i++) r
   const det = new FlashlightDetector();
   const nobody = [{ ...LEFT, visible: false }, { ...RIGHT, visible: false }];
   let r = run(det, lit, 3, nobody);
-  ok(r.state.loose && r.on, 'no hands tracked: a lamp anywhere counts');
+  ok(!r.state.loose && !r.on, 'no hands tracked: unrelated room light cannot trigger ON');
   r = run(det, lit, 90, nobody);
-  ok(r.state.loose, 'and is never learned as background while no hand is tracked');
+  ok(!r.on, 'untracked lights remain OFF after repeated frames');
+}
+{
+  const det = new FlashlightDetector();
+  const room = () => disc(frame(), 20, 20, 5);
+  const nobody = hands.map((h) => ({ ...h, visible: false }));
+  let r = run(det, lit, 3);
+  ok(r.on, 'regression: flashlight initially ON');
+  r = run(det, frame, 5);
+  ok(!r.on, 'regression: flashlight switches OFF');
+  r = run(det, room, 90, nobody);
+  ok(!r.on, 'regression: room light cannot turn it back ON when hands leave view');
+  r = run(det, lit, 3);
+  ok(r.state.right, 'regression: flashlight works again when hand returns');
+}
+{
+  const det = new FlashlightDetector({ reach: 3 }); // even old saved wide-reach settings
+  const closeScale = 250;
+  const ceiling = () => disc(frame(), RIGHT.x - 75, RIGHT.y - 30, 4);
+  let r;
+  for (let i = 0; i < 5; i++) r = det.analyze(ceiling(), W, H, hands, closeScale);
+  ok(!r.on && r.lamps.every((b) => !b.hand), 'close-up: ceiling light outside local hand area cannot turn ON');
+  for (let i = 0; i < 3; i++) r = det.analyze(lit(), W, H, hands, closeScale);
+  ok(r.state.right, 'close-up: flashlight beside hand still turns ON');
+  for (let i = 0; i < 10; i++) r = det.analyze(ceiling(), W, H, hands, closeScale);
+  ok(!r.on, 'close-up: switching flashlight off stays OFF with ceiling light present');
 }
 {
   const det = new FlashlightDetector({ onFrames: 1, offFrames: 1 });

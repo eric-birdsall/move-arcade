@@ -12,7 +12,7 @@
 //     pixels are mostly static (a ceiling light, a window glint) is ignored even if a hand passes by.
 //  5. A lamp within `reach` body units of a hand belongs to that hand. Each hand's on/off has
 //     hysteresis: on after onFrames frames in a row with a lamp, off after offFrames without.
-//     With no hand tracked, any non-static lamp counts ("loose").
+//     With no hand tracked, lights do not count: room lights must not trigger ON.
 //
 // Pure: works on an RGBA byte array, so tools/test-flashlight.mjs can feed it made-up frames.
 
@@ -125,7 +125,8 @@ export class FlashlightDetector {
     }
 
     // Nearest hand within reach.
-    const reachPx = p.reach * scale;
+    // Close-up body scale can be enormous. Never let a hand claim lights across the room.
+    const reachPx = this.reachPx = Math.min(p.reach * scale, Math.min(w, h) * 0.16);
     const seen = hands.filter((q) => q.visible);
     for (const b of blobs) {
       if (!b.lamp) continue;
@@ -154,8 +155,8 @@ export class FlashlightDetector {
     const best = (side) => lamps.filter((b) => b.hand === side).sort((a, c) => c.area - a.area)[0] || null;
     this._step('left', best('left'));
     this._step('right', best('right'));
-    // No hand tracked at all: the biggest lamp, wherever it is.
-    this._step('loose', seen.length ? null : lamps.slice().sort((a, c) => c.area - a.area)[0] || null);
+    // Losing a hand must not promote a ceiling light or reflection to a flashlight.
+    this._step('loose', null);
 
     const s = this.hands;
     return {
