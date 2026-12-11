@@ -42,13 +42,14 @@ export function devShowAll(search = location.search) {
   return ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 }
 
-// Games that can be released: all but those marked `inactive` in games/index.js.
-export const activeIds = (games) => games.filter((g) => !g.inactive).map((g) => g.id);
+// Games that can be released: all but those marked `inactive` (or `dev`) in games/index.js.
+export const activeIds = (games) => games.filter((g) => !g.inactive && !g.dev).map((g) => g.id);
 
 // Which games the main menu shows right now, in menu order. Inactive games show only with
-// Show all or the developer bypass, never as released.
+// Show all or the developer bypass, never as released; `dev` tools only with the developer bypass.
 export function menuGames(games) {
-  if (devShowAll() || sessionShowAll()) return games;
+  if (devShowAll()) return games;
+  if (sessionShowAll()) return games.filter((g) => !g.dev); // developer tools (Test Lab) stay off
   const released = releasedGames(activeIds(games));
   return games.filter((g) => released.includes(g.id));
 }

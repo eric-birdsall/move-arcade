@@ -185,7 +185,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
         ${devShowAll() ? '<div class="ma-hint">Every game shows here anyway (this computer, or ?all). Add ?kids to the address to see the kids\' menu.</div>' : ''}
         <label class="ma-check"><input type="checkbox" data-show-all> Show all games for now</label>
         <div class="ma-hint">Ticked games show on the main menu, on this device. Show all lasts until this tab closes.</div>
-        ${games.filter((g) => !g.inactive).map((g) => `<label class="ma-check"><input type="checkbox" data-release="${g.id}"> ${g.title}</label>`).join('')}
+        ${games.filter((g) => !g.inactive && !g.dev).map((g) => `<label class="ma-check"><input type="checkbox" data-release="${g.id}"> ${g.title}</label>`).join('')}
         ${games.some((g) => g.inactive) ? `<div class="ma-hint">Inactive (too like another game; can't be released):</div>
         ${games.filter((g) => g.inactive).map((g) => `<label class="ma-check ma-inactive"><input type="checkbox" disabled> ${g.title} <span class="ma-tag">Inactive</span></label>`).join('')}` : ''}
       </div>

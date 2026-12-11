@@ -4,6 +4,8 @@
 // `inactive: true` keeps a game off the kids' menu: it can't be released in the gear panel.
 // `close: true` means the game plays with only the head, shoulders, arms and hands in view (at Close it
 // has a hands-only way to play, or never needed legs). At the Close view the menu shows only these.
+// `dev: true` is a developer tool, not a game: on the menu only on localhost or with ?all, never
+// with "Show all games for now", and never in the release list.
 // `thumb` is a 16:9 screenshot (path from the site root). No emoji: use real screenshots or drawn art.
 
 export const GAMES = [
@@ -224,5 +226,11 @@ export const GAMES = [
     say: 'Bubble playground',
     howTo: 'Pop the bubbles with your hands!',
     load: () => import('./playground/playground.js').then((m) => m.playground),
+  },
+  {
+    id: 'test-lab', close: true, dev: true,
+    title: 'Test Lab',
+    say: 'Test lab',
+    load: () => import('./test-lab/test-lab.js').then((m) => m.testLab),
   },
 ];

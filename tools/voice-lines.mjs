@@ -115,7 +115,7 @@ function sourceFiles() {
   const walk = (d) => {
     for (const f of fs.readdirSync(d)) {
       const p = path.join(d, f);
-      if (fs.statSync(p).isDirectory()) walk(p);
+      if (fs.statSync(p).isDirectory()) { if (f !== 'test-lab') walk(p); } // Test Lab speaks nothing
       else if (p.endsWith('.js') && !/voice(-key)?\.js$/.test(p)) out.push(p); // not the voice code itself
     }
   };

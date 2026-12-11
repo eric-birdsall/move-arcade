@@ -375,3 +375,9 @@ The game keeps its `mole-stomp` internal ID. Artwork now uses the mini-games squ
 - **Score:** steps + 2 × on-beat steps + time bonus (1.8 s per step par). Stars by seconds per step (≤1.4 / ≤2.4).
 - **Input:** keys 1 / 2 / Space, touch halves (left = blue). Simulator: R right hand up, Z / X left / right knee (Shift = high).
 - Detection checks: `node tools/test-robot-walker.mjs`.
+
+## Test Lab (developer tool)
+
+`games/test-lab/`: a menu entry marked `dev: true` (localhost / `?all` only; `engine/released.js` keeps it out of the release list and "Show all"; no voice sprite, and `tools/voice-lines.mjs` skips the folder). `test-lab.js` lists the tests (`?test=<id>` opens one); a test is `{ id, title, start(engine, layer), update, render, stop }`.
+
+- **Flashlight** (`flashlight.js` detector, `flashlight-test.js` screen). Each camera frame (one per `tracker.frameSerial`) is drawn as the screen shows it (mirrored, cropped to the play box) into a 320 px-wide canvas and read back. Hot pixels: luma ≥ 235 and every channel ≥ 195 (white, so a bright red shirt isn't). 4-connected blobs. A lamp: ≥ 6 px, ≤ 4% of the frame (windows, white walls), fill ≥ 0.35 and aspect ≤ 4 (strip lights), and 30 brighter than the ring around it (a hot spot inside a bright area isn't). While a hand is tracked, lamps more than 1.5× reach from every hand are learned as background (per-pixel, ~1 s to learn, ~7 s to forget). A lamp within 1.1 body units of a hand's palm point belongs to that hand; with no hand tracked any lamp counts. Hysteresis: on after 2 frames, off after 5. Limit: the lens has to face the camera roughly; a beam pointed away isn't seen. 0.25 ms per frame in node. Checks: `node tools/test-flashlight.mjs`.

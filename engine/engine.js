@@ -210,7 +210,7 @@ export class Engine {
     if (this.state === 'boot') { this._autoGame = id; return this._begin(); }
     this._loadingGame = true;
     try {
-      const voiceReady = setVoiceGame(id); // the game's voice clips, loaded alongside its code
+      const voiceReady = setVoiceGame(entry.dev ? null : id); // the game's voice clips, loaded alongside its code (dev tools have none)
       const game = await entry.load();
       await Promise.race([voiceReady, new Promise((r) => setTimeout(r, 1500))]);
       this._clearGame();
