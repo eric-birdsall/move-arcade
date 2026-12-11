@@ -57,7 +57,7 @@ export class SimBody {
   // The mouse in mirrored frame px, or null when it isn't over the view.
   _mouseFrame() {
     if (!this.mouse || !this.engine.view.box) return null;
-    // A game that draws the player somewhere else (a split screen) maps the mouse itself.
+    // A game that draws the player somewhere else (moved aside) maps the mouse itself.
     return this.engine.game?.mouseToFrame?.(this.mouse) ?? this.engine.view.toFrame(this.mouse);
   }
 

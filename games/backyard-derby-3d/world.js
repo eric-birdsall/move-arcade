@@ -1,14 +1,14 @@
-// Backyard Derby 3D: the three.js world. A backyard ballpark seen from beside home
-// plate, like a dugout camera: Bear on the mound, a wooden fence, and beyond it the neighbour's pool, a hot-air balloon, a
+// Backyard Derby 3D: the three.js world. A backyard ballpark seen from home plate at the batter's
+// eyes: Bear on the mound, a wooden fence, and beyond it the neighbour's pool, a hot-air balloon, a
 // scoreboard and a house with a fan on the roof. Everything is built in code (no model files).
 //
 // World units are metres: x = right on screen, y = up, z = toward the camera (the mound is at -z).
-// The screen is split: the player bats in a flat panel on the left (the game draws it), and this
-// world fills the field panel on the right. The pitch flies out through the field panel's left edge
-// (edgePoint), where the game hands it over to a flat ball that crosses into the player's ring; a hit
-// starts back at the batter's spot, just off the left of the picture, and flies out into the park.
+// The game keeps judging swings on its flat 1000 × 650 playfield (sense.js); this
+// module turns playfield points into 3D points a fixed distance in front of the camera, so the ball
+// flies through the ring drawn on the player's body.
 //
-// The world is drawn into a WebGL canvas and copied onto the engine's 2D canvas.
+// The world is drawn into a WebGL canvas and copied onto the engine's 2D canvas. The pitched ball has
+// its own pass (renderFront), drawn after the player's cut-out so it flies in front of them.
 
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 
@@ -16,15 +16,13 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const ease = (u) => u * u * (3 - 2 * u);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-// Home: where the batter stands, for aiming the landmarks and the hits. The camera stands beside the
-// plate, looking out past Bear, so the pitch heads off the left of the picture toward the batter.
-const HOME = V(0, 1.45, 2.8);
-const HIT_FROM = V(-0.35, 1.0, 0.2); // the bat meets the ball here, just off the left of the picture
-const CAM_POS = V(3.6, 1.7, 3.5);
-const CAM_LOOK = V(-1.0, 1.0, -9);
-const SHIFT_X = 0, SHIFT_Y = -0.08; // in normalised screen units (−1 … 1)
+// The camera at home plate, and the shift that puts the mound right of centre on screen (the player
+// stands in the middle of the picture, so Bear and the pitch stay visible beside them).
+const CAM_POS = V(0, 1.45, 2.8);
+const CAM_LOOK = V(0, 1.25, -9);
+const SHIFT_X = 0.3, SHIFT_Y = -0.08; // in normalised screen units (−1 … 1)
 const FOV = 46;
-const EDGE_D = 3.2; // how far from the camera the pitch leaves the picture, in metres
+const STRIKE_D = 2.3; // how far in front of the camera the ring sits, in metres
 
 export const MOUND = V(0, 0, -8.5);
 const FENCE_R = 32.5, FENCE_A = 58; // fence radius (m) and half-angle (degrees)
@@ -227,15 +225,17 @@ export class World {
     this.homeCam = this.camera.clone();
     this.camPos = CAM_POS.clone(); this.camLook = CAM_LOOK.clone(); this.shift = 1;
     this.scene = new THREE.Scene();
+    this.front = new THREE.Scene(); // the pitched ball, drawn over the player
     this.scene.fog = new THREE.Fog(0xd6eef6, 70, 300);
-    this._lights(this.scene);
+    this._lights(this.scene, true);
+    this._lights(this.front, false);
     this._sky(); this._field(); this._fence(); this._beyond();
 
     this.bear = makeBear(); this.scene.add(this.bear.root);
     this.fan = makeFan();
     this.fanBase = this.fanSeat.clone();
     this.fan.root.position.copy(this.fanBase);
-    this.fan.root.rotation.y = Math.atan2(-this.fanBase.x, HOME.z - this.fanBase.z);
+    this.fan.root.rotation.y = Math.atan2(-this.fanBase.x, CAM_POS.z - this.fanBase.z);
     this.scene.add(this.fan.root);
     this.fielders = FIELDERS.map((d, i) => {
       const f = makeBear({ furC: d.fur, lightC: d.light, capC: d.cap, pitcher: false });
@@ -246,9 +246,17 @@ export class World {
       return f;
     });
 
-    // Balls: the pitch and the hit, with a soft shadow.
+    // Balls: the pitch (front pass) and the home run (world pass), each with a soft shadow.
     const ballMat = new THREE.MeshLambertMaterial({ map: ballTexture(), transparent: true });
-    this.pitch = mesh(sphere(1, 24, 16), ballMat); this.pitch.visible = false; this.scene.add(this.pitch);
+    this.pitch = mesh(sphere(1, 24, 16), ballMat); this.pitch.visible = false; this.front.add(this.pitch);
+    // The pitch shows against anything: a dark outline (a slightly bigger inside-out shell) and a
+    // bright trail of fading balls behind it.
+    this.pitchRim = mesh(sphere(1.16, 24, 16), new THREE.MeshBasicMaterial({ color: 0x14213a, side: THREE.BackSide, transparent: true }));
+    this.pitch.add(this.pitchRim);
+    this.trail = Array.from({ length: 6 }, () => {
+      const t = mesh(sphere(1, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, depthWrite: false }));
+      t.visible = false; this.front.add(t); return t;
+    });
     this.hrBall = mesh(sphere(1, 24, 16), new THREE.MeshLambertMaterial({ map: ballTexture() }), { cast: true });
     this.hrBall.visible = false; this.scene.add(this.hrBall);
     const blob = canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
@@ -262,11 +270,11 @@ export class World {
     this.setScore(0, 0);
   }
 
-  _lights(scene) {
-    scene.add(new THREE.HemisphereLight(0xcfeaff, 0x5e8f3e, 1.25));
-    const sun = new THREE.DirectionalLight(0xfff1d6, 2.1);
+  _lights(scene, main) {
+    scene.add(new THREE.HemisphereLight(0xcfeaff, 0x5e8f3e, main ? 1.25 : 1.6));
+    const sun = new THREE.DirectionalLight(0xfff1d6, main ? 2.1 : 1.8);
     sun.position.set(-30, 50, 25);
-    {
+    if (main) {
       sun.castShadow = true;
       const s = sun.shadow; s.mapSize.set(2048, 2048);
       Object.assign(s.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 160 });
@@ -412,7 +420,7 @@ export class World {
 
     // The house the fan sits on.
     const house = new THREE.Group(); house.position.copy(HOUSE);
-    house.rotation.y = Math.atan2(-HOUSE.x, HOME.z - HOUSE.z); S.add(house);
+    house.rotation.y = Math.atan2(-HOUSE.x, CAM_POS.z - HOUSE.z); S.add(house);
     const walls = mesh(box(8, 3.6, 6), mat(0xf4d7a8), { cast: true, receive: true }); walls.position.y = 1.8; house.add(walls);
     // A triangular roof: ridge along the house, sloping toward you and away.
     const tri = new THREE.Shape([new THREE.Vector2(-3.5, 0), new THREE.Vector2(3.5, 0), new THREE.Vector2(0, 2.2)]);
@@ -426,7 +434,7 @@ export class World {
 
     // The scoreboard on posts.
     const board = this.boardGroup = new THREE.Group(); board.position.copy(BOARD);
-    board.rotation.y = Math.atan2(-BOARD.x, HOME.z - BOARD.z); S.add(board);
+    board.rotation.y = Math.atan2(-BOARD.x, CAM_POS.z - BOARD.z); S.add(board);
     for (const x of [-2.6, 2.6]) { const p = mesh(box(0.3, 4.4, 0.3), mat(0x5c4632), { cast: true }); p.position.set(x, 2.2, 0); board.add(p); }
     const frame = mesh(box(7.4, 3.8, 0.35), mat(0x1f4d33), { cast: true }); frame.position.y = 5.8; board.add(frame);
     this.boardCanvas = document.createElement('canvas'); this.boardCanvas.width = 512; this.boardCanvas.height = 256;
@@ -540,40 +548,40 @@ export class World {
   }
 
   // ---------- camera and screen points ----------
-  resize(w, h) {
+  resize(W, H) {
     const pr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const pw = Math.max(2, Math.round(w * pr)), ph = Math.max(2, Math.round(h * pr));
-    if (this.renderer.domElement.width !== pw || this.renderer.domElement.height !== ph) this.renderer.setSize(pw, ph, false);
-    this.camera.aspect = w / h;
-  }
-
-  _shiftProjection(cam, k) {
-    cam.updateProjectionMatrix();
-    const e = cam.projectionMatrix.elements;
-    e[8] = -SHIFT_X * k; e[9] = -SHIFT_Y * k;
-    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-    cam.updateMatrixWorld(true);
+    const w = Math.max(2, Math.round(W * pr)), h = Math.max(2, Math.round(H * pr));
+    if (this.renderer.domElement.width !== w || this.renderer.domElement.height !== h) this.renderer.setSize(w, h, false);
+    this.camera.aspect = W / H;
   }
 
   _applyCamera() {
     const cam = this.camera;
     cam.position.copy(this.camPos); cam.lookAt(this.camLook);
-    this._shiftProjection(cam, this.shift);
+    cam.updateProjectionMatrix();
+    // Shift the picture: the mound sits right of centre while you're at the plate.
+    const e = cam.projectionMatrix.elements;
+    e[8] = -SHIFT_X * this.shift; e[9] = -SHIFT_Y * this.shift;
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    cam.updateMatrixWorld(true);
   }
 
-  // Where the pitch leaves the field panel: a point just past its left edge, `ndcY` up the picture
-  // (−1 bottom … 1 top), EDGE_D metres from the home camera, and the ball radius that looks `pxR`
-  // pixels big there in a panel `viewH` pixels tall.
-  edgePoint(ndcY, pxR, viewH) {
+  // A playfield point (1000 × 650) → the 3D point STRIKE_D metres in front of the home camera.
+  strikePoint(px, py, d = STRIKE_D) {
     const cam = this.homeCam;
-    cam.fov = FOV; cam.aspect = this.camera.aspect;
-    cam.position.copy(CAM_POS); cam.lookAt(CAM_LOOK);
-    this._shiftProjection(cam, 1);
-    const tanH = Math.tan((FOV * Math.PI) / 360);
-    const r = (pxR / (viewH / 2)) * EDGE_D * tanH; // depth ≈ distance near the edge, close enough
-    const ndcX = -1 - (1.15 * pxR) / (viewH / 2) / cam.aspect;
-    const dir = V(ndcX, clamp(ndcY, -0.9, 0.9), 0.5).unproject(cam).sub(CAM_POS).normalize();
-    return { p: CAM_POS.clone().addScaledVector(dir, EDGE_D), r };
+    cam.aspect = this.camera.aspect;
+    cam.position.copy(CAM_POS); cam.lookAt(CAM_LOOK); cam.updateProjectionMatrix();
+    const e = cam.projectionMatrix.elements; e[8] = -SHIFT_X; e[9] = -SHIFT_Y;
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    cam.updateMatrixWorld(true);
+    const dir = V(px / 500 - 1, 1 - py / 325, 0.5).unproject(cam).sub(CAM_POS).normalize();
+    return CAM_POS.clone().addScaledVector(dir, d);
+  }
+  // World radius that looks `r` playfield units big at point p, seen from home.
+  sizeAt(p, r) {
+    const fwd = CAM_LOOK.clone().sub(CAM_POS).normalize();
+    const depth = p.clone().sub(CAM_POS).dot(fwd);
+    return (r / 650) * 2 * depth * Math.tan((FOV * Math.PI) / 360);
   }
   releasePoint() {
     this.bear.root.updateMatrixWorld(true);
@@ -581,19 +589,36 @@ export class World {
   }
 
   // ---------- the pitch ----------
-  // p: 0 at release … 1 just past the field panel's left edge (to = edgePoint().p), where the game's
-  // flat ball takes over. The ball grows from a real ball's size to `radius` on the way.
+  // p: 0 at release … 1 at the ring, past 1 dropping toward the catcher behind you.
   setPitch(p, from, to, radius, loopy) {
     const b = this.pitch;
-    if (p == null || p < 0 || p > 1.1) { b.visible = false; this.shadow.visible = false; return; }
-    const arc = Math.sin(Math.PI * clamp(p, 0, 1)) * (loopy ? 2.4 : 0.3);
-    b.position.lerpVectors(from, to, p);
-    b.position.y += arc;
-    b.scale.setScalar(0.1 + (Math.max(radius, 0.1) - 0.1) * p * p);
+    if (p == null || p < 0) { b.visible = false; this.shadow.visible = false; for (const t of this.trail) t.visible = false; return; }
+    const at = (q, out) => {
+      const arc = Math.sin(Math.PI * clamp(q, 0, 1)) * (loopy ? 2.4 : 0.3);
+      if (q <= 1) out.lerpVectors(from, to, q);
+      else {
+        const k = q - 1;
+        out.copy(to).addScaledVector(to.clone().sub(from), k * 0.25);
+        out.y -= k * k * 30;
+      }
+      out.y += arc;
+      return out;
+    };
+    at(p, b.position);
+    b.scale.setScalar(radius);
     b.rotation.x = p * 25;
-    b.material.opacity = 1;
-    b.visible = true;
-    this.shadow.visible = p < 0.92;
+    b.material.opacity = p > 1.12 ? clamp(1 - (p - 1.12) / 0.2, 0, 1) : 1;
+    this.pitchRim.material.opacity = b.material.opacity * 0.85;
+    b.visible = b.material.opacity > 0.01;
+    this.trail.forEach((t, i) => {
+      const q = p - (i + 1) * 0.035;
+      t.visible = b.visible && q > 0.05;
+      if (!t.visible) return;
+      at(q, t.position);
+      t.scale.setScalar(radius * (0.85 - i * 0.11));
+      t.material.opacity = b.material.opacity * 0.4 * (1 - i / this.trail.length);
+    });
+    this.shadow.visible = b.visible && p < 0.92;
     this.shadow.position.set(b.position.x, 0.04, b.position.z);
     this.shadow.scale.setScalar(radius * 3);
   }
@@ -603,8 +628,8 @@ export class World {
   // ball goes: for a home run, maybe into a landmark on the way (the balloon, the pool, the house where
   // the fan catches it, the scoreboard), else the grass past the fence; for a fly ball, the glove of the
   // fielder who runs under it; for a ground ball, where it stops and a fielder scoops it up.
-  startHit(o) {
-    const from = HIT_FROM.clone();
+  startHit(fromPx, fromPy, o) {
+    const from = this.strikePoint(fromPx, fromPy);
     const hr = this.hr = { kind: o.kind, from, v: V(), spot: 'grass', fielder: null };
     const ground = polar(o.angle, o.dist, 0);
     if (o.kind === 'homer') {
@@ -614,7 +639,7 @@ export class World {
       else if (near(POOL, 8)) hr.spot = 'pool';
       else if (near(HOUSE, 7)) hr.spot = 'fan';
       else if (near(BOARD, 6)) hr.spot = 'scoreboard';
-      if (hr.spot === 'balloon') { const c = this.balloon.position; hr.to = c.clone().add(HOME.clone().sub(c).normalize().multiplyScalar(3.3)); }
+      if (hr.spot === 'balloon') { const c = this.balloon.position; hr.to = c.clone().add(CAM_POS.clone().sub(c).normalize().multiplyScalar(3.3)); }
       else if (hr.spot === 'pool') {
         const off = V(land.x - POOL.x, 0, land.z - POOL.z); if (off.length() > 2.8) off.setLength(2.8);
         hr.to = POOL.clone().add(off).setY(POOL.y + 1.38);
@@ -691,7 +716,7 @@ export class World {
       b.visible = u < 0.3;
       b.position.copy(this._glove(f));
     }
-    const out = b.position.distanceTo(HOME) > FENCE_R + 2;
+    const out = b.position.distanceTo(CAM_POS) > FENCE_R + 2;
     b.scale.setScalar(hr.kind !== 'homer' ? 0.11 : stage === 'fly' ? 0.09 + u * 0.05 : 0.14);
     this.shadow.visible = stage !== 'back' && b.visible;
     this.shadow.position.set(b.position.x, (out ? BERM : 0) + 0.04, b.position.z);
@@ -701,7 +726,7 @@ export class World {
   // The ball arrives: splash, bounce, ding, or the catch. Fireworks for home runs.
   land() {
     const hr = this.hr, to = hr.to;
-    const away = to.clone().sub(HOME).setY(0).normalize();
+    const away = to.clone().sub(CAM_POS).setY(0).normalize();
     if (hr.kind !== 'homer') {
       this.burst(this.hrBall.position, { n: 18, speed: 2, colors: ['#ffffff', '#fff36b'], life: 0.5, gravity: 1 });
       return;
@@ -742,7 +767,7 @@ export class World {
         look: spot.clone().setY(low ? 0.6 : 1.4).lerp(focus, stage === 'fly' ? (low ? 0.35 : 0.2) : 0),
       };
     }
-    const away = HOME.clone().sub(focus).setY(0).normalize();
+    const away = CAM_POS.clone().sub(focus).setY(0).normalize();
     const dist = stage === 'fly' ? 7 + 3 * u : 10;
     return { pos: focus.clone().addScaledVector(away, dist).add(V(0, stage === 'fly' ? 1.5 : 2.5, 0)), look: focus.clone() };
   }
@@ -798,13 +823,21 @@ export class World {
     this._applyCamera();
   }
 
-  // Draw the world into the engine's 2D context, filling the rectangle x, y, w × h.
-  render(c, x, y, w, h) {
-    this.resize(w, h); this._applyCamera();
+  // Draw the world into the engine's 2D context (W × H in its own units).
+  render(c, W, H) {
+    this.resize(W, H); this._applyCamera();
     const r = this.renderer;
     r.setClearColor(0x9fd3f2, 1);
     r.render(this.scene, this.camera);
-    c.drawImage(r.domElement, x, y, w, h);
+    c.drawImage(r.domElement, 0, 0, W, H);
+  }
+  // The pitched ball alone, over the player.
+  renderFront(c, W, H) {
+    if (!this.pitch.visible) return;
+    const r = this.renderer;
+    r.setClearColor(0x000000, 0);
+    r.render(this.front, this.camera);
+    c.drawImage(r.domElement, 0, 0, W, H);
   }
 }
 

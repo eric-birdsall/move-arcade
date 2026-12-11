@@ -3,12 +3,12 @@
 
 export const CHANGELOG = [
   {
-    time: '2026-12-11T09:25:00-07:00',
-    title: 'Backyard Derby 3D: a split screen',
+    time: '2026-12-11T10:05:00-07:00',
+    title: 'Backyard Derby 3D: easier to see the ball',
     items: [
-      'You bat on the left, head to toe on a batter\'s box with home plate at your feet. The backyard, Bear and the pitch fill the rest of the screen, with a fence post in between.',
-      'Bear throws across the field, the ball flies over the post into the ring on you, and a hit flies back over it into the park.',
-      'You stay on screen while the camera chases your hits, so you can cheer when it lands.',
+      'While Bear winds up and throws, you turn into a dark see-through shadow, so the white ball stands out as it comes to the ring.',
+      'The ball has a dark outline and a bright trail, so it shows against the grass, the sky and you.',
+      'You\'re drawn a little to the left, so the pitch comes in over the open field. (The split-screen version from this morning is gone.)',
     ],
   },
   {

@@ -6,14 +6,12 @@
 // The camera chases every hit; home runs can splash into the pool, bounce off the hot-air balloon,
 // ring the scoreboard or land in a fan's glove on a roof.
 //
-// The screen is split. The left panel (at least a third of the width) shows you, head to toe, on a
-// painted batter's box; the field panel on the right is the 3D backyard, seen from beside the plate.
-// A wooden fence post divides them. The pitch flies in 3D out of the field panel's left edge, then a
-// flat ball carries on over the post into the ring on your body; a hit flies back over the post.
+// The ring, the bat and the player stay flat on the 1000 × 650 playfield (hud.js); the ball flies
+// in 3D to the point just in front of the camera behind the ring.
 //
-// Swings are judged on the 1000 × 650 playfield as before: the engine's play box mapped onto it, so
-// speeds and sizes in sense.js mean what they always did. Only the drawing maps that playfield into
-// the left panel (_panels), with a taller crop of the camera picture so the whole swing fits.
+// Keeping the ball easy to follow: you're drawn a little left of where you stand (LEFT), so the
+// pitch comes in over open field; while a pitch is on its way you turn into a darker see-through
+// ghost (this.ghost); and the ball has a dark outline and a bright trail (world.js).
 
 import { say } from '../../engine/voice.js';
 import { settings } from '../../engine/settings.js';
@@ -21,7 +19,7 @@ import { saveResult, topScores } from '../../engine/storage.js';
 import { VirtualSword, drawSword } from '../../engine/sword.js';
 import { numberWord } from '../../engine/voice-key.js';
 import { MODES, SWINGS, SwingJudge, planPitch, ringSpot, outcome, clamp } from './sense.js';
-import { drawRing, drawSwingRow, drawPoseSilhouette, drawBatterBox, drawPost, drawBall, text, burst, stepParticles, drawParticles } from './hud.js';
+import { drawRing, drawSwingRow, drawPoseSilhouette, text, burst, stepParticles, drawParticles } from './hud.js';
 import { getWorld } from './world.js';
 
 const ID = 'backyard-derby-3d';
@@ -41,15 +39,8 @@ const OUTS = {
   ground: { early: 'Nice hit! A ground ball. Swing a tiny bit later!', late: 'Nice hit! A ground ball. Swing a tiny bit sooner!' },
 };
 const BAT = 1.6; // bat length in body units (≈ shoulder widths): a kid's foam bat
-// The split screen: the left panel's share of the width (never narrower than LEFT_MIN × the height),
-// and its crop of the camera picture in body units (≈ shoulder widths): tall enough for the whole
-// swing, with the shoulders CROP_TOP of the way down.
-const LEFT_SHARE = 1 / 3, LEFT_MIN = 0.55;
-const CROP_H = 7, CROP_TOP = 0.26;
-// The pitch: the share of its flight spent in 3D, before the flat ball crosses into your panel.
-const IN_3D = 0.72;
-const BACK_S = 0.22; // a hit's flat ball flying back over the post
-const BALL_K = 1.25; // the flat ball, a bit bigger than its playfield size: you're drawn smaller now
+const LEFT = 90; // playfield units: you, the ring and the bat are drawn this far left of where you stand
+const GHOST_TAU = 0.25; // s: how quickly you fade to a ghost when Bear winds up, and back after
 
 // ---------- sound, made in the browser ----------
 let AC = null;
@@ -129,9 +120,9 @@ export const backyardDerby3d = {
     this.results = []; // 'hit' (home run) | 'out' | 'miss' per swing
     this.homers = 0; this.takes = 0;
     this.time = 0; this.phase = 'intro'; this.clock = INTRO_S;
-    this.pitch = null; this.ring = null; this.ball = null; this.hr = null; this.back = null;
+    this.pitch = null; this.ring = null; this.ball = null; this.hr = null;
     this.particles = [];
-    this.wave = 0; this.follow = 0; this.away = 0; this.boardFlash = 0;
+    this.wave = 0; this.follow = 0; this.away = 0; this.boardFlash = 0; this.ghost = 0;
     this.fanCheer = 0; this.fanHolds = false; this.autoSwing = false;
     this.world.endHit(); this.world.setPitch(null);
     this.message = 'Swing when the ball gets to the ring!';
@@ -194,15 +185,9 @@ export const backyardDerby3d = {
   _release() {
     this.phase = 'pitch';
     this.judge.start(this.time, this.pitch.flight, this.ring);
-    // Where the 3D ball leaves the field panel: level with the ring, as big as the flat ball there.
-    const P = this.panels;
-    const ring = this._toLeft(this.ring.x, this.ring.y);
-    this.handR = this.m.ballR * BALL_K * P.ay * 0.85;
-    const edge = this.world.edgePoint(1 - (2 * (ring.y - P.F.y)) / P.F.h, this.handR, P.F.h);
-    this.hand = { x: P.F.x - this.handR * 1.15, y: ring.y };
     this.from3 = this.world.releasePoint();
-    this.to3 = edge.p;
-    this.r3 = edge.r;
+    this.to3 = this.world.strikePoint(this.ring.x - LEFT, this.ring.y);
+    this.r3 = this.world.sizeAt(this.to3, this.m.ballR);
     this.follow = 1;
     this.ball = { p: 0 };
     sfx.whoosh();
@@ -214,11 +199,10 @@ export const backyardDerby3d = {
     sfx.crack();
     this.world.setPitch(null);
     this.hr = { o, kind: o.kind, stage: 'fly', u: 0 };
-    this.hr.spot = this.world.startHit(o);
+    this.hr.spot = this.world.startHit(contact.x - LEFT, contact.y, o);
     this.phase = 'inplay';
     this.ball = null;
-    this.back = { x: contact.x, y: contact.y, t: 0 }; // the flat ball flies back over the post
-    burst(this.particles, contact.x, contact.y, { n: 18, speed: 380, colors: ['#fff36b', '#ffffff'], life: 0.5, gravity: 0, size: 5 });
+    burst(this.particles, contact.x - LEFT, contact.y, { n: 18, speed: 380, colors: ['#fff36b', '#ffffff'], life: 0.5, gravity: 0, size: 5 });
     if (o.kind === 'homer') {
       this.results.push('hit');
       this.homers++;
@@ -297,7 +281,6 @@ export const backyardDerby3d = {
 
   update(dt, input) {
     this.time += dt;
-    this._panels(input);
     const bat = this._bat(input);
     this.bat = bat;
     this.particles = stepParticles(this.particles, dt);
@@ -306,14 +289,15 @@ export const backyardDerby3d = {
     this.boardFlash = Math.max(0, this.boardFlash - dt);
     this.fanCheer = Math.max(0, this.fanCheer - dt);
     this._step(dt, input, bat);
+    const pitching = this.phase === 'windup' || this.phase === 'pitch';
+    this.ghost += ((pitching ? 1 : 0) - this.ghost) * (1 - Math.exp(-dt / GHOST_TAU));
 
     // The 3D world follows along.
-    if (this.back && (this.back.t += dt) > BACK_S) this.back = null;
     const hr = this.hr;
     const windup = this.phase === 'windup' ? 1 - Math.max(0, this.clock) / this.m.windup : -1;
     const view = this.phase === 'intro' ? { intro: 1 - this.clock / INTRO_S } : hr ? { stage: hr.stage, u: hr.u } : null;
     if (hr) this.world.hitFrame(hr.stage, hr.u, dt, this.time);
-    if (this.phase === 'pitch' && this.ball) this.world.setPitch(this.ball.p / IN_3D, this.from3, this.to3, this.r3, this.pitch.loopy);
+    if (this.phase === 'pitch' && this.ball) this.world.setPitch(this.ball.p, this.from3, this.to3, this.r3, this.pitch.loopy);
     else if (this.phase !== 'inplay') this.world.setPitch(null);
     this.world.setScore(this.homers, this.boardFlash);
     this.world.update(dt, this.time, {
@@ -381,131 +365,70 @@ export const backyardDerby3d = {
     }
   },
 
-  // ---------- the split screen ----------
-  // The left panel L and field panel F (screen px), the camera-frame crop B shown in L, and the map
-  // from the playfield to L: x → ax·x + bx, y → ay·y + by.
-  _panels(input) {
-    const { W, H, view } = input;
-    const lw = Math.round(Math.min(W * 0.5, Math.max(W * LEFT_SHARE, H * LEFT_MIN)));
-    const L = { x: 0, y: 0, w: lw, h: H }, F = { x: lw, y: 0, w: W - lw, h: H };
-    const P = { L, F, B: null, ax: lw / 1000, bx: 0, ay: H / 650, by: 0 };
-    const b = view?.box;
-    if (!b) return (this.panels = P);
-    const scale = view.scale || b.h / 2.4;
-    const anchor = view.anchor || { x: b.x + b.w / 2, y: b.y + b.h * 0.6 };
-    const vw = view.vw, vh = view.vh, aspect = lw / H;
-    let h = Math.min(CROP_H * scale, vh), w = h * aspect;
-    if (w > vw) { w = vw; h = w / aspect; }
-    const x = clamp(anchor.x - w / 2, 0, vw - w), y = clamp(anchor.y - h * CROP_TOP, 0, vh - h);
-    const B = P.B = { x, y, w, h };
-    // playfield → engine screen → camera frame → left panel
-    P.ax = (b.w / 1000) * (lw / B.w); P.bx = ((b.x - B.x) / B.w) * lw;
-    P.ay = (b.h / 650) * (H / B.h); P.by = ((b.y - B.y) / B.h) * H;
-    // The batter's box: feet and plate under the shoulders.
-    P.feet = { x: ((anchor.x - B.x) / B.w) * lw, y: Math.min(H * 0.95, ((anchor.y + 3.7 * scale - B.y) / B.h) * H) };
-    return (this.panels = P);
-  },
-  _toLeft(x, y) { const P = this.panels; return { x: P.ax * x + P.bx, y: P.ay * y + P.by }; },
-  // Simulator: the mouse over the left panel, in mirrored camera-frame px (engine/sim.js asks).
+  // Simulator: the mouse lands on the hand drawn LEFT of where you stand (engine/sim.js asks).
   mouseToFrame(m) {
-    const P = this.panels;
-    if (!P?.B || this.phase === 'results') return null;
-    return { x: P.B.x + ((m.x - P.L.x) / P.L.w) * P.B.w, y: P.B.y + ((m.y - P.L.y) / P.L.h) * P.B.h };
+    const { view, W } = this.engine;
+    return view.toFrame({ x: m.x + (LEFT * W) / 1000, y: m.y });
   },
 
   // ---------- drawing ----------
-  _drawPlayer(c, input) {
-    const P = this.panels;
-    if (settings.feed === 'off' || !input.player?.present || !input.view?.box || !P.B) return;
-    const { W, H } = input, { L } = P;
-    // Dimmed / Bright: the player cut out of the camera picture, cropped to the panel.
+  _drawPlayer(c, input, alpha) {
+    if (settings.feed === 'off' || !input.player?.present || !input.view?.box) return;
+    const { W, H } = input;
+    // Dimmed / Bright: the player cut out of the camera picture.
     const video = this.engine.video, mask = this.engine.tracker?.mask;
     if (!this.engine.sim && (settings.feed === 'dim' || settings.feed === 'bright') && video?.readyState >= 2 && mask) {
       if (!this._cut) this._cut = document.createElement('canvas');
-      if (this._cut.width !== L.w || this._cut.height !== L.h) { this._cut.width = L.w; this._cut.height = L.h; }
+      if (this._cut.width !== W || this._cut.height !== H) { this._cut.width = W; this._cut.height = H; }
       const g = this._cut.getContext('2d');
-      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, L.w, L.h);
-      g.setTransform(L.w / W, 0, 0, L.h / H, 0, 0); // drawCrop fills W × H
-      input.view.drawFeed(g, video, P.B);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+      input.view.drawFeed(g, video);
       g.globalCompositeOperation = 'destination-in';
-      input.view.drawCrop(g, mask.canvas, mask.w, mask.h, P.B);
+      input.view.drawCrop(g, mask.canvas, mask.w, mask.h);
+      // While a pitch is coming: darker and more see-through, so the white ball shows against you.
+      const k = this.ghost;
+      if (k > 0.01) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(14,26,58,${0.55 * k})`; g.fillRect(0, 0, W, H); }
       g.globalCompositeOperation = 'source-over';
-      c.save(); c.globalAlpha = settings.feed === 'dim' ? 0.75 : 1;
-      c.drawImage(this._cut, L.x, L.y, L.w, L.h); c.restore();
+      c.save(); c.globalAlpha = alpha * (settings.feed === 'dim' ? 0.6 - 0.2 * k : 0.85 - 0.3 * k);
+      c.drawImage(this._cut, 0, 0, 1000, 650); c.restore();
       return;
     }
-    const pts = input.player.lm.map((q) => ({ x: L.x + ((q.x - P.B.x) / P.B.w) * L.w, y: L.y + ((q.y - P.B.y) / P.B.h) * L.h, v: q.v }));
-    drawPoseSilhouette(c, pts, 0.55);
-  },
-
-  // The pitch's flat ball, from the field panel's edge to the ring (and on past it after a miss);
-  // a hit's flat ball, from the bat back over the post.
-  _drawFlatBall(c) {
-    const P = this.panels;
-    const end = this.m.ballR * BALL_K * P.ay;
-    if (this.phase === 'pitch' && this.ball && this.ball.p > IN_3D && this.hand) {
-      const u = (this.ball.p - IN_3D) / (1 - IN_3D); // 0 at the edge, 1 at the ring
-      const ring = this._toLeft(this.ring.x, this.ring.y);
-      let x = this.hand.x + (ring.x - this.hand.x) * u, y = this.hand.y + (ring.y - this.hand.y) * u;
-      y -= Math.sin(Math.PI * Math.min(1, u)) * end * (this.pitch.loopy ? 1.6 : 0.4);
-      let alpha = 1;
-      if (u > 1) { // missed: on past you, dropping into the catcher's mitt off screen
-        const k = u - 1;
-        y += k * k * P.L.h * 1.5;
-        alpha = clamp(1 - (k - 0.25) / 0.3, 0, 1);
-      }
-      const r = this.handR + (end - this.handR) * Math.min(1, u);
-      if (alpha > 0.01) drawBall(c, x, y, r, this.time * 14, alpha);
-    }
-    if (this.back) {
-      const u = this.back.t / BACK_S, from = this._toLeft(this.back.x, this.back.y);
-      const x = from.x + (P.F.x + end * 2 - from.x) * u, y = from.y - Math.sin(Math.PI * u * 0.5) * end * 3;
-      drawBall(c, x, y, end * (1 - 0.4 * u), this.time * 20, 1);
-    }
+    const pts = input.player.lm.map((q) => { const s = input.view.toScreen(q); return { x: (s.x / W) * 1000, y: (s.y / H) * 650, v: q.v }; });
+    drawPoseSilhouette(c, pts, alpha * (0.3 + 0.12 * this.ghost), this.ghost);
   },
 
   render(c, input) {
     const { W, H } = input;
-    if (this.phase === 'results') { this.world.render(c, 0, 0, W, H); return; }
-    const P = this._panels(input), { L, F } = P;
+    // The 3D backyard fills the screen.
+    this.world.render(c, W, H);
 
-    // Right: the 3D backyard.
-    this.world.render(c, F.x, F.y, F.w, F.h);
-
-    // Left: you at the plate, and the ring.
-    c.save();
-    c.beginPath(); c.rect(L.x, L.y, L.w, L.h); c.clip();
-    drawBatterBox(c, L, P.feet || { x: L.w / 2, y: L.h * 0.92 }, P.ay * 650 / H);
-    this._drawPlayer(c, input);
+    // You at home plate (faded while the camera chases a home run), then the ring.
+    const hr = this.hr;
+    const away = this.phase === 'intro' ? clamp(this.clock / INTRO_S * 1.4, 0, 1) : 0;
+    const fade = hr ? (hr.stage === 'back' ? hr.u : 0) : 1 - away;
+    c.save(); c.scale(W / 1000, H / 650); c.translate(-LEFT, 0);
+    this._drawPlayer(c, input, fade);
     if (this.ring && (this.phase === 'windup' || this.phase === 'pitch')) {
-      c.save(); c.transform(P.ax, 0, 0, P.ay, P.bx, P.by);
       const glow = this.phase === 'pitch' ? clamp(1 - Math.abs(this.time - this.judge.sweet) / this.m.window, 0, 1) : 0;
       drawRing(c, this.ring, this.m.ring, { p: this.phase === 'pitch' ? this.ball?.p ?? -1 : -1, glow, t: this.time });
-      c.restore();
     }
     c.restore();
 
-    // The post between them; the flat ball and the bat may cross it.
-    drawPost(c, F.x, H);
-    this._drawFlatBall(c);
-    c.save(); c.transform(P.ax, 0, 0, P.ay, P.bx, P.by);
+    // The pitched ball flies in front of you.
+    if (this.phase === 'pitch') this.world.renderFront(c, W, H);
+
+    c.save(); c.scale(W / 1000, H / 650);
     drawParticles(c, this.particles);
     c.restore();
-    c.save(); c.transform((P.ax * 1000) / W, 0, 0, (P.ay * 650) / H, P.bx, P.by);
-    drawSword(c, this.swords[this.lead], { color: '#ffcf6b', H });
+    c.save(); c.globalAlpha = fade; c.translate((-LEFT * W) / 1000, 0);
+    if (this.phase !== 'results') drawSword(c, this.swords[this.lead], { color: '#ffcf6b', H });
     c.restore();
 
-    // Over the field: the ten swings, and what to do.
-    const k = H / 650, fw = F.w / k;
-    c.save(); c.translate(F.x, F.y); c.scale(k, k); c.translate((fw - 1000) / 2, 0);
-    // The row of swings shrinks on a narrow field panel, clear of the settings button.
-    const row = Math.min(1, (fw - 130) / 480);
-    c.save(); c.translate(500, 36); c.scale(row, row); c.translate(-500, -36);
+    // The ten swings, and what to do.
+    c.save(); c.scale(W / 1000, H / 650);
     drawSwingRow(c, this.results, SWINGS, this.time);
-    c.restore();
-    const big = this.message === 'HOME RUN!';
-    text(c, this.message, 500, 96, big ? 44 : 26, big ? '#fff36b' : '#fffbe8', { maxW: fw - 40 });
-    if (this.engine.sim) text(c, 'Mouse swings · B both hands · Space = perfect swing', 500, 632, 15, '#ffffffcc', { maxW: fw - 40 });
+    if (this.phase !== 'results') text(c, this.message, 500, 96, this.message === 'HOME RUN!' ? 44 : 26, this.message === 'HOME RUN!' ? '#fff36b' : '#fffbe8');
+    if (this.engine.sim && this.phase !== 'results') text(c, 'Mouse swings · B both hands · Space = perfect swing', 500, 632, 15, '#ffffffcc');
     c.restore();
   },
 };
