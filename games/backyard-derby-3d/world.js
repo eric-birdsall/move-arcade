@@ -598,8 +598,8 @@ export class World {
 
   // ---------- the pitch ----------
   // p: 0 at release … 1 at the ring, past 1 dropping toward the catcher behind you.
-  // side: which way a pitch you don't hit goes past you (−1 screen left, +1 right), into the
-  // catcher's mitt off the bottom of the screen. The game draws the ball's shadow (on the ground in
+  // side: which way a pitch you don't hit goes on past (−1 screen left, 0 straight down into the
+  // catcher's mitt behind the plate, +1 right). The game draws the ball's shadow (on the ground in
   // front of you), so this one has none.
   setPitch(p, from, to, radius, loopy, side = 1) {
     const b = this.pitch;

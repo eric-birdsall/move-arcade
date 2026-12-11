@@ -42,11 +42,12 @@ export function drawRing(c, ring, r, { p = -1, glow = 0, t = 0, part = 'back' } 
   c.restore();
 }
 
-// Home plate on the ground in front of you, under the ring, with the ring's shadow on it.
-export function drawPlate(c, x, y, r) {
+// Home plate on the ground in front of you, under the strike zone (centre x, half-width w), with
+// the ring's shadow (at ringX, radius r) on the ground.
+export function drawPlate(c, x, y, w, ringX, r) {
   c.save();
-  const w = r * 0.95, h = r * 0.26;
-  oval(c, x, y + h * 0.15, r * 1.25, r * 0.3, 'rgba(20,40,20,0.22)'); // the ring's shadow
+  const h = w * 0.27;
+  oval(c, ringX, y + h * 0.15, r * 1.25, r * 0.3, 'rgba(20,40,20,0.22)'); // the ring's shadow
   c.fillStyle = 'rgba(120,110,95,0.6)';
   const plate = (dy) => {
     c.beginPath(); c.moveTo(x - w, y - h + dy); c.lineTo(x + w, y - h + dy); c.lineTo(x + w * 0.8, y + dy);
@@ -57,16 +58,33 @@ export function drawPlate(c, x, y, r) {
   c.restore();
 }
 
+// The strike zone: a see-through box in the air over the plate, with a faint 3 × 3 grid.
+export function drawStrikeZone(c, z) {
+  const w = z.x1 - z.x0, h = z.y1 - z.y0;
+  c.save();
+  c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(z.x0, z.y0, w, h);
+  c.strokeStyle = 'rgba(255,255,255,0.2)'; c.lineWidth = 1.5;
+  c.beginPath();
+  for (const k of [1 / 3, 2 / 3]) {
+    c.moveTo(z.x0 + w * k, z.y0); c.lineTo(z.x0 + w * k, z.y1);
+    c.moveTo(z.x0, z.y0 + h * k); c.lineTo(z.x1, z.y0 + h * k);
+  }
+  c.stroke();
+  c.strokeStyle = 'rgba(20,40,30,0.35)'; c.lineWidth = 5; c.strokeRect(z.x0, z.y0 + 1.5, w, h);
+  c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 3; c.strokeRect(z.x0, z.y0, w, h);
+  c.restore();
+}
+
 // The ball's shadow on the ground, getting darker and sharper as the ball gets near.
 export function drawBallShadow(c, x, y, r, alpha) {
   if (alpha <= 0.01) return;
   oval(c, x, y, r, r * 0.32, `rgba(15,30,15,${0.45 * alpha})`);
 }
 
-// The catcher's mitt peeking up at the bottom corner, with the ball in it. u: 0…1 pops it up.
+// The catcher's mitt peeking up at the bottom of the screen, with the ball in it. u: 0…1 pops it up.
 export function drawMitt(c, x, y, u) {
   const k = Math.min(1, u * 3), s = 1 - (1 - k) ** 3;
-  c.save(); c.translate(x, y + (1 - s) * 120); c.rotate(x > 500 ? -0.35 : 0.35);
+  c.save(); c.translate(x, y + (1 - s) * 120); c.rotate(x > 520 ? -0.35 : x < 480 ? 0.35 : 0);
   oval(c, 0, 8, 62, 56, '#7a3f1c');
   oval(c, 0, 0, 56, 50, '#a85a2a');
   oval(c, 0, 4, 34, 30, '#7a3f1c');

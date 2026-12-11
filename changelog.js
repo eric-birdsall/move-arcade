@@ -3,6 +3,16 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-11T10:23:00-07:00',
+    title: 'Backyard Derby 3D: a strike zone',
+    items: [
+      'A strike zone box stands still in the middle of the screen over home plate, and the ring is always inside it.',
+      'Little kids mode: the ring is always right in the middle of the strike zone.',
+      'Stand on either side of the strike zone: that\'s how you choose to bat right-handed or left-handed.',
+      'A pitch you don\'t hit drops into the catcher\'s mitt behind the plate.',
+    ],
+  },
+  {
     time: '2026-12-11T10:20:00-07:00',
     title: 'Backyard Derby 3D: the ball comes to a spot in front of you',
     items: [
