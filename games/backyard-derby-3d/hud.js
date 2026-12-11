@@ -1,12 +1,14 @@
-// Backyard Derby 3D: the flat drawing on top of the 3D world, on the game's 1000 × 650 playfield
-// (the context is already scaled to it): the ring, the player's silhouette, the row of ten swings,
-// sparkles and text.
+// Backyard Derby 3D: the flat drawing. The left panel's batter's box and the fence post are in screen
+// px; the rest is on the game's 1000 × 650 playfield (the context is already scaled to it): the ring,
+// the player's silhouette, the row of ten swings, sparkles and text.
 
 import { clamp } from './sense.js';
 
 const oval = (c, x, y, rx, ry, color) => { c.fillStyle = color; c.beginPath(); c.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, Math.PI * 2); c.fill(); };
-export function text(c, s, x, y, size, color = '#fffbe8', { align = 'center', stroke = true } = {}) {
+export function text(c, s, x, y, size, color = '#fffbe8', { align = 'center', stroke = true, maxW = Infinity } = {}) {
   c.font = `800 ${size}px ui-rounded, system-ui, sans-serif`;
+  const w = c.measureText(s).width;
+  if (w > maxW) { size *= maxW / w; c.font = `800 ${size}px ui-rounded, system-ui, sans-serif`; }
   c.textAlign = align; c.textBaseline = 'middle';
   if (stroke) { c.lineWidth = size * 0.18; c.strokeStyle = 'rgba(20,40,30,0.7)'; c.lineJoin = 'round'; c.strokeText(s, x, y); }
   c.fillStyle = color; c.fillText(s, x, y);
@@ -103,5 +105,60 @@ export function drawSwingRow(c, results, total, t) {
       c.lineWidth = now ? 4 : 3; c.beginPath(); c.arc(x, y, 14, 0, Math.PI * 2); c.stroke();
     }
   }
+  c.restore();
+}
+
+// The left panel's backdrop: sky, a backstop fence, grass, and a dirt circle with home plate at the
+// player's feet. L = the panel (screen px); feet = where the player's feet are; k = how big a
+// playfield unit looks here compared with the old full-screen view (for sizing the plate).
+export function drawBatterBox(c, L, feet, k) {
+  const { x, y, w, h } = L, horizon = y + h * 0.5;
+  c.save();
+  let g = c.createLinearGradient(0, y, 0, horizon);
+  g.addColorStop(0, '#56aee8'); g.addColorStop(1, '#d4eef8');
+  c.fillStyle = g; c.fillRect(x, y, w, horizon - y);
+  // The backstop: green posts and a chain-link fence.
+  const top = y + h * 0.26;
+  c.fillStyle = 'rgba(120,140,150,0.18)'; c.fillRect(x, top, w, horizon - top);
+  c.strokeStyle = 'rgba(90,105,115,0.45)'; c.lineWidth = 1.5;
+  const step = Math.max(10, h * 0.022);
+  c.beginPath();
+  for (let i = -h; i < w + h; i += step) {
+    c.moveTo(x + i, top); c.lineTo(x + i + (horizon - top), horizon);
+    c.moveTo(x + i, horizon); c.lineTo(x + i + (horizon - top), top);
+  }
+  c.save(); c.beginPath(); c.rect(x, top, w, horizon - top); c.clip();
+  c.stroke(); c.restore();
+  c.fillStyle = '#2f6b45';
+  c.fillRect(x, top - h * 0.012, w, h * 0.016);
+  for (const f of [0.08, 0.5, 0.92]) c.fillRect(x + w * f - h * 0.008, top - h * 0.012, h * 0.016, horizon - top + h * 0.012);
+  // Grass, mown in stripes.
+  g = c.createLinearGradient(0, horizon, 0, y + h);
+  g.addColorStop(0, '#6fb24e'); g.addColorStop(1, '#4f9a3c');
+  c.fillStyle = g; c.fillRect(x, horizon, w, y + h - horizon);
+  c.fillStyle = 'rgba(255,255,255,0.06)';
+  for (let i = 0; i < 6; i += 2) c.fillRect(x, horizon + ((y + h - horizon) * i) / 6, w, (y + h - horizon) / 6);
+  // Dirt around the plate, then the plate.
+  const fy = Math.max(horizon + h * 0.08, feet.y);
+  oval(c, feet.x, fy, w * 0.55, h * 0.08, '#c99560');
+  oval(c, feet.x, fy, w * 0.47, h * 0.062, '#d2a06a');
+  const p = clamp(26 * k, 10, w * 0.1);
+  c.fillStyle = '#ffffff';
+  c.beginPath(); c.moveTo(feet.x - p, fy - p * 0.25); c.lineTo(feet.x + p, fy - p * 0.25);
+  c.lineTo(feet.x + p, fy + p * 0.05); c.lineTo(feet.x, fy + p * 0.35); c.lineTo(feet.x - p, fy + p * 0.05);
+  c.closePath(); c.fill();
+  c.restore();
+}
+
+// The wooden fence post between the panels, centred on x, full height H.
+export function drawPost(c, x, H) {
+  const w = Math.max(8, H * 0.012);
+  c.save();
+  const g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+  g.addColorStop(0, '#7a4b25'); g.addColorStop(0.35, '#b8804a'); g.addColorStop(1, '#6a3f1e');
+  c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(x + w / 2, 0, w * 0.5, H);
+  c.fillStyle = g; c.fillRect(x - w / 2, 0, w, H);
+  c.strokeStyle = 'rgba(70,40,15,0.35)'; c.lineWidth = 1;
+  for (let y = H * 0.13; y < H; y += H * 0.21) { c.beginPath(); c.moveTo(x - w / 2, y); c.lineTo(x + w / 2, y + w * 0.4); c.stroke(); }
   c.restore();
 }

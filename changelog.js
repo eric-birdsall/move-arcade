@@ -3,13 +3,12 @@
 
 export const CHANGELOG = [
   {
-    time: '2026-12-10T18:00:00-07:00',
-    title: 'New game: Backyard Derby Sideways',
+    time: '2026-12-11T09:25:00-07:00',
+    title: 'Backyard Derby 3D: a split screen',
     items: [
-      'Backyard Derby 3D for a real batter\'s stance: stand sideways to the screen, hands together on the bat, and swing out over the plate.',
-      'The game watches your elbows and hands: a swing counts when the bat whips round toward the plate, your hands drive forward and your front elbow straightens. Getting ready, wiggling the bat and the follow-through don\'t use up a swing.',
-      'Face the screen and Bear waits, and asks you to stand sideways like a batter.',
-      'Hidden until a grown-up ticks it in the gear panel.',
+      'You bat on the left, head to toe on a batter\'s box with home plate at your feet. The backyard, Bear and the pitch fill the rest of the screen, with a fence post in between.',
+      'Bear throws across the field, the ball flies over the post into the ring on you, and a hit flies back over it into the park.',
+      'You stay on screen while the camera chases your hits, so you can cheer when it lands.',
     ],
   },
   {

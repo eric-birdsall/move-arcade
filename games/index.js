@@ -186,14 +186,6 @@ export const GAMES = [
     load: () => import('./backyard-derby-3d/backyard-derby-3d.js').then((m) => m.backyardDerby3d),
   },
   {
-    id: 'backyard-derby-sideways', close: true,
-    title: 'Backyard Derby Sideways',
-    thumb: 'games/backyard-derby-sideways/thumb.jpg',
-    say: 'Backyard Derby Sideways',
-    howTo: 'Stand sideways like a batter, with your hands together on the bat. Swing out through the ring when the ball gets there. Hit a home run!',
-    load: () => import('./backyard-derby-sideways/backyard-derby-sideways.js').then((m) => m.backyardDerbySideways),
-  },
-  {
     id: 'tidy-up',
     title: 'Toy Tidy-Up',
     thumb: 'games/tidy-up/thumb.jpg',

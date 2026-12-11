@@ -442,7 +442,7 @@ export class Engine {
         if (!present) {
           this._go('grace');
           this.ui.prompt(this._seenClose ? 'Step back a little!' : 'Come back!');
-        } else if (this.signals.armsCrossed >= PAUSE_HOLD_S && !this.game?.blocksPauseX) { // a game can turn the sign off while it looks like play
+        } else if (this.signals.armsCrossed >= PAUSE_HOLD_S) {
           this.pause('menu');
         }
         break;
