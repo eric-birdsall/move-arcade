@@ -232,6 +232,20 @@ Tuning lives in `MODES` at the top of `fruit-swipe.js`. Scores: `engine/storage.
 - Released to the kids' menu by default (`DEFAULT_RELEASED`), with Jungle Run.
 - Checks: `node tools/test-backyard-derby-3d.mjs`.
 
+## Backyard Derby Sideways
+
+`games/backyard-derby-sideways/` — `backyard-derby-sideways.js` (a copy of the 3D game's rules with a new bat), `side-sense.js` (`SideBatter`: the pose → bat and swing state; `SideJudge`; `sideRingSpot`). Reuses Backyard Derby 3D's `world.js`, `hud.js` and `sense.js` (pitches, timing windows, `outcome`), so the two stay in step. The batter stands side-on to the screen, like a real batter facing the pitcher.
+- **Sideways:** the shoulder span across the screen against the torso (× 0.8): below 0.55 is sideways, above 0.75 is facing the screen again. One shoulder hidden counts as sideways. Facing the screen, Bear holds the ball in the windup and the voice says "Stand sideways, like a batter!" (after 0.8 s, again every 8 s).
+- **Facing:** which way the chest (and the plate) faces, voted between swings: toes ahead of heels (weight 2), nose ahead of the ears (1), hands held back by the rear shoulder (0.5), smoothed over 0.8 s. The lead arm is the one nearer the camera: the left arm when the chest faces screen right (the screen is a mirror).
+- **Bat:** from the grip (between the wrists when they're within 0.6 body units, else the lead wrist) along the forearms (both, when holding together), 1.6 body units, shortened as the forearm points at or away from the screen. The body unit is the largest engine body scale seen lately (it shrinks when turned side-on without hips in view).
+- **Swing** (`SideBatter`): starts when the bat turns toward the plate at `omega` rad/s (normal 3.2, kids 2.2), the hands move at `hands` body units/s (2.4 / 1.6) and the tip at `minSpeed`, within `loadS` of a load (normal 1.5 s; kids: anywhere but already out front). Loaded = hands not forward of the shoulders, lead elbow bent, hands above the hips. It counts (is committed) once the bat has turned `rot` (0.85 / 0.6 rad), the lead elbow has opened `elbow` (0.35 / 0.2 rad) or got nearly straight, and the hands have travelled `fwd` (0.25 / 0.12 units) toward the plate. It ends when the turn slows for 0.1 s (or after 0.9 s); then a 0.35 s follow-through rests before the next swing. Forearm angles are skipped while the forearm looks short (pointing at the camera, where its angle jumps), and the turn is measured across the gap.
+- **Contact** (`SideJudge`): like `SwingJudge`, but only while a swing is on, and only for a committed swing (it waits up to 0.2 s after the bat passes the ball for the swing to commit). Misses and takes as in the 3D game; only committed swings use up a swing. A pulled ball goes toward the batter's back.
+- **Ring:** 1.05 body units out from the shoulders toward the plate, at the 3D game's heights; half the 3D game's sideways jitter.
+- **Pause:** `blocksPauseX` turns the crossed-forearms pause sign off while the player stands sideways (hands together on a bat side-on can look like it).
+- **Drawing:** the lead arm's shoulder–elbow–wrist line, faint, with the elbow lighting up as it straightens; the bat turns bright yellow once a swing commits.
+- **Simulator:** hold T to stand sideways; Space swings at the perfect moment. The sim body's arms aren't side-on, so the swing reading is tested in node instead.
+- Checks: `node tools/test-backyard-derby-sideways.mjs` (a pretend side-on batter, keyframed hands and lead elbow).
+
 ## Monster Soccer
 
 `games/monster-soccer/`: `monster-soccer.js` is the game (a picture picker, then one of two modes, with a switch button on each results card); `keeper.js` and `striker.js` are the modes; `stadium.js` draws both views (from behind your goal, and facing the other goal). Was Monster Goalkeeper: `engine/renamed.js` maps the old id in `?game=`, the released list and saved scores. Keeper scores stay under `monster-soccer`; Striker's are `monster-soccer-striker`.

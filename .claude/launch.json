@@ -54,6 +54,15 @@
         "8128"
       ],
       "port": 8128
+    },
+    {
+      "name": "move-arcade-derby3d",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "tools/serve.py",
+        "8129"
+      ],
+      "port": 8129
     }
   ]
 }
