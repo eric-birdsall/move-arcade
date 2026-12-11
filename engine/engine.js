@@ -6,7 +6,7 @@
 // (games/index.js) and loads the picked game without restarting the camera.
 // input = { t, dt, W, H, hands: {left, right}, signals, player, view, kidMode, events, state }
 
-import { listCameras, startCamera, describeCameraError } from './camera.js';
+import { listCameras, startCamera, describeCameraError, describeCameraMode } from './camera.js';
 import { PoseTracker } from './pose.js';
 import { PlayerManager } from './players.js';
 import { PlaySpace } from './view.js';
@@ -72,6 +72,7 @@ export class Engine {
     this.music = new MenuMusic(music || []); // main-menu background tracks, shuffled
     const params = new URLSearchParams(location.search);
     this.simMode = params.has('sim');
+    this._camWide = params.get('cam') === 'wide'; // ?cam=wide: 16:9 camera picture only, to compare with 4:3
     this._autoGame = params.get('game') && currentId(params.get('game')); // ?game=fruit-swipe skips the menu once
 
     this.video = document.createElement('video');
@@ -335,11 +336,11 @@ export class Engine {
 
   async _openCamera() {
     try {
-      await startCamera(this.video, { deviceId: settings.deviceId || undefined, fps: 60 });
+      await startCamera(this.video, { deviceId: settings.deviceId || undefined, fps: 60, wide: this._camWide });
     } catch (err) {
       if (!settings.deviceId) throw err;
       setSetting('deviceId', ''); // remembered camera is gone
-      await startCamera(this.video, { fps: 60 });
+      await startCamera(this.video, { fps: 60, wide: this._camWide });
     }
     this.ui.camera(true);
     const cams = await listCameras();
@@ -512,8 +513,8 @@ export class Engine {
     if (this.sim) {
       if (!this._simLast || now - this._simLast >= 33) { this._simLast = now; res = this.sim.detect(t); }
     } else {
-      // The menu shows the player cut out of the camera picture (green-screen style).
-      const menuCutout = this.state === 'menu' && settings.feed !== 'off';
+      // The menu and setup screens show the player cut out of the camera picture (green-screen style).
+      const menuCutout = (this.state === 'menu' || this.state === 'calibrating') && settings.feed !== 'off';
       this.tracker.setMask(menuCutout || (this.started && !!this.game?.wantsMask));
       res = this.tracker.detect(this.video, now);
     }
@@ -607,7 +608,8 @@ export class Engine {
     const { ctx, W, H } = this;
     ctx.fillStyle = '#05070d';
     ctx.fillRect(0, 0, W, H);
-    const onMenu = this.state === 'menu';
+    // Setup shows the player like the menu does, so they can see themselves to line up.
+    const onMenu = this.state === 'menu' || (this.state === 'calibrating' && !this.sim);
     if (onMenu) this._drawMenuBackdrop();
     else if (settings.feed !== 'off' && settings.feed !== 'silhouette' && this.view.box) {
       this.view.drawFeed(ctx, this.video);
@@ -695,7 +697,9 @@ export class Engine {
   // feathered edge and a soft glow, over the night sky. False when there's no mask yet (or sim).
   _drawMenuCutout() {
     const mask = this.tracker?.mask, video = this.video;
-    if (this.sim || !mask || !video || video.readyState < 2 || !this.view.box || !this.player?.present) return false;
+    if (this.sim || !mask || !video || video.readyState < 2 || !this.view.box) return false;
+    // Setup shows whoever the mask finds, so a player can see themselves before lock-on.
+    if (this.state !== 'calibrating' && !this.player?.present) return false;
     const c = this.ctx, cw = c.canvas.width, ch = c.canvas.height;
     if (!this._cut) this._cut = document.createElement('canvas');
     if (this._cut.width !== cw || this._cut.height !== ch) { this._cut.width = cw; this._cut.height = ch; }
@@ -959,6 +963,7 @@ export class Engine {
       `state      ${this.state}${this.pauseReason && this.state === 'paused' ? ` (${this.pauseReason})` : ''}`,
       `calibrated ${this.cal ? `${this.cal.mode}, ${this.cal.useHips ? 'full body' : 'upper body'}` : 'no'}   zoom ${this.view.zoom.toFixed(2)}x`,
       `tracking   ${s.trackFps?.toFixed(0) ?? '–'} fps  camera ${this.sim ? 'sim' : s.camFps?.toFixed(0)} fps  screen ${s.renderFps?.toFixed(0) ?? '–'} fps`,
+      `camera     ${this.sim ? 'sim' : describeCameraMode(this.video)}`,
       `inference  ${s.inferMs.toFixed(1)} ms  model ${this.sim ? 'sim' : `${this.tracker.model} ${this.tracker.delegate}`}`,
       `player     ${p ? (p.present ? 'locked' : 'missing') : 'none'}   other bodies ${this.playerManager.others}`,
       `lean       ${bar(sig.lean)} ${sig.lean >= 0 ? '+' : ''}${sig.lean.toFixed(2)}`,

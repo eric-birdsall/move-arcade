@@ -31,6 +31,14 @@ export class PlaySpace {
     return { x: (this.vw - w) / 2, y: (this.vh - h) / 2, w, h };
   }
 
+  // Before the spot check (setup and menu): the camera's full height, so a 4:3 camera's extra
+  // picture at the top and bottom is kept. A frame narrower than the screen shows dark bars at
+  // the sides.
+  setupBox() {
+    const h = this.vh, w = h * (this.W / this.H);
+    return { x: (this.vw - w) / 2, y: 0, w, h };
+  }
+
   // Fix the box around where the player stood when calibrated. Called once per spot check.
   lock(metrics) {
     this.scale = metrics.scale;
@@ -42,7 +50,7 @@ export class PlaySpace {
   update({ vw, vh, W, H, full, reach = 1, maxZoom = 3 }) {
     this.vw = vw; this.vh = vh; this.W = W; this.H = H; this.full = full;
     if (full || !this.scale || !this.anchor) {
-      this.box = this.fullBox();
+      this.box = this.setupBox();
       return;
     }
     const fb = this.fullBox();
@@ -104,11 +112,17 @@ export class PlaySpace {
     // Scale from frame px (our vw/vh) to the picture's real pixels.
     const kx = (srcW || this.vw) / this.vw;
     const ky = (srcH || this.vh) / this.vh;
-    const sx = (this.vw - b.x - b.w) * kx; // un-mirror
+    // The box can reach past the frame (setupBox): draw only the part that's in it.
+    const x0 = Math.max(0, b.x), x1 = Math.min(this.vw, b.x + b.w);
+    const y0 = Math.max(0, b.y), y1 = Math.min(this.vh, b.y + b.h);
+    if (x1 <= x0 || y1 <= y0) return;
+    const fx = this.W / b.w, fy = this.H / b.h; // frame px → screen px
     ctx.save();
     ctx.translate(this.W, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(src, sx, b.y * ky, b.w * kx, b.h * ky, 0, 0, this.W, this.H);
+    // Mirrored: frame x runs right to left on screen, so the frame's right edge (vw - x1) is drawn first.
+    ctx.drawImage(src, (this.vw - x1) * kx, y0 * ky, (x1 - x0) * kx, (y1 - y0) * ky,
+      (b.x + b.w - x1) * fx, (y0 - b.y) * fy, (x1 - x0) * fx, (y1 - y0) * fy);
     ctx.restore();
   }
 }
