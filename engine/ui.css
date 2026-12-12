@@ -212,3 +212,7 @@ html, body { margin: 0; height: 100%; background: var(--ma-bg); color: var(--ma-
 @keyframes ma-finish-fade { from { opacity: 0; } }
 @keyframes ma-finish-pop { from { transform: scale(.6); opacity: 0; } }
 @keyframes ma-finish-star { from { transform: scale(0) rotate(-90deg); opacity: 0; } }
+
+/* Screen directions match the mirrored player preview during calibration. */
+.ma-distwarn[data-kind="left"] .ma-distwarn-you { transform: translate(100px, 130px) rotate(-90deg); }
+.ma-distwarn[data-kind="right"] .ma-distwarn-you { transform: translate(100px, 130px) rotate(90deg); }

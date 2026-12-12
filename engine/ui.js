@@ -49,6 +49,8 @@ export function buildUI(root, { title, games = null, changelog = null }) {
   const DIST_WARN = {
     forward: { label: 'Move forward', say: 'Come a little closer!' },
     back: { label: 'Move back', say: 'Step back a little!' },
+    left: { label: 'Move left' },
+    right: { label: 'Move right' },
   };
   const distWarn = h('div', { class: 'ma-distwarn ma-hidden', role: 'status' }, `
     <svg class="ma-distwarn-map" viewBox="0 0 200 200" aria-hidden="true">
@@ -62,7 +64,8 @@ export function buildUI(root, { title, games = null, changelog = null }) {
     </svg>
     <div class="ma-distwarn-label"></div>`);
   let distWarnKind = null;
-  distWarn.addEventListener('click', () => distWarnKind && say(DIST_WARN[distWarnKind].say, { force: true }));
+  let distWarnSpeak = false;
+  distWarn.addEventListener('click', () => distWarnSpeak && distWarnKind && say(DIST_WARN[distWarnKind].say, { force: true }));
   // Big icons above the pause-menu labels, so non-readers can tell the buttons apart.
   const icon = (body) => `<svg class="ma-icon" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
   const ICONS = {
@@ -311,7 +314,8 @@ export function buildUI(root, { title, games = null, changelog = null }) {
   let howToEl = null;
 
   let promptText = '';
-  prompt.addEventListener('click', () => say(promptText, { force: true }));
+  let promptSpeak = true;
+  prompt.addEventListener('click', () => promptSpeak && say(promptText, { force: true }));
 
   let toastTimer = 0;
   return {
@@ -326,6 +330,7 @@ export function buildUI(root, { title, games = null, changelog = null }) {
       s.classList.toggle('bad', bad);
     },
     prompt(text, { speak = true } = {}) {
+      promptSpeak = speak;
       if (!text) { prompt.classList.add('ma-hidden'); promptText = ''; return; }
       if (text !== promptText) {
         promptText = text;
@@ -334,8 +339,9 @@ export function buildUI(root, { title, games = null, changelog = null }) {
       }
       prompt.classList.remove('ma-hidden');
     },
-    // kind: 'forward' | 'back' | null. side: 'left' (in play) or 'right' (setup, clear of the distance buttons).
+    // kind: 'forward' | 'back' | 'left' | 'right' | null. side: 'left' (in play) or 'right' (setup, clear of the distance buttons).
     distWarn(kind, { side = 'left', speak = false } = {}) {
+      distWarnSpeak = speak;
       if (kind === distWarnKind && distWarn.dataset.side === side) return;
       distWarnKind = kind;
       distWarn.classList.toggle('ma-hidden', !kind);

@@ -2,16 +2,13 @@
 // The element gets a `--dwell` CSS variable (0..1) to draw progress, and `.ma-hover` while hovered.
 // Closing an open hand into a fist over a button selects it straight away (when the hand tracker is on).
 // A hand that is already a fist doesn't dwell, so painting or swiping with a fist never picks a button by accident.
-// When fistOnly() says fist moves are working, there is no hover timer on any button: only closing a fist
-// picks (the button still lights up and says its name). The hold timer is only a fallback for when fist
-// moves are off or the hand tracker couldn't start, so hands can still pick buttons.
+// Open-hand dwell remains available alongside fist selection.
 // Mouse clicks and taps still work normally because these are ordinary buttons.
 
 const PAD = 14; // forgiving hit area around buttons (px)
 
 export class HoverSelect {
-  constructor(root, { dwell = 1.5, onEnter, fistOnly } = {}) {
-    this.fistOnly = fistOnly;
+  constructor(root, { dwell = 2.5, onEnter } = {}) {
     this.root = root;
     this.dwell = dwell;
     this.onEnter = onEnter;
@@ -60,7 +57,6 @@ export class HoverSelect {
       }
     }
     if (!el || this.cooldown > 0) return;
-    if (this.fistOnly?.()) return;
     this.progress = Math.min(1, this.progress + dt / this.dwell);
     el.style.setProperty('--dwell', this.progress.toFixed(3));
     if (this.progress >= 1) this._select(el);

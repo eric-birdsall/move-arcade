@@ -10,6 +10,12 @@
 
 export const GAMES = [
   {
+    id: 'fire-ice', close: true, dev: true,
+    title: 'Fire & Ice',
+    say: 'Fire and Ice',
+    load: () => import('./fire-ice/fire-ice.js').then((m) => m.fireIce),
+  },
+  {
     id: 'backyard-apple-catch', close: true,
     title: 'Backyard Apple Catch',
     thumb: 'games/backyard-apple-catch/thumb.jpg',

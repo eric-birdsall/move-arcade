@@ -109,7 +109,6 @@ export class Engine {
         this._namesSaid.set(text, now);
         say(text);
       },
-      fistOnly: () => this.gripOn,
     });
 
     this.state = 'boot';
@@ -207,10 +206,6 @@ export class Engine {
   async selectGame(id) {
     const entry = this.games?.find((g) => g.id === id);
     if (!entry || this._loadingGame) return;
-    if (this.badges && !entry.dev && !this.badges.canPlay(id)) {
-      const message = 'Earn a star to play a bonus game!';
-      this.ui.toast(message); say(message, { force: true }); return;
-    }
     if (this.state === 'boot') { this._autoGame = id; return this._begin(); }
     this._loadingGame = true;
     try {
@@ -245,8 +240,6 @@ export class Engine {
   _playFromHowTo() {
     if (!this.game) return;
     this.ui.howTo(null);
-    const dev = this.games?.find((g) => g.id === this.gameId)?.dev;
-    if (this.badges && !dev && !this.badges.start(this.gameId)) { this.toMenu(); return; }
     if (!this.cal) this._quietCalNow();
     this._go(this.cal ? 'countdown' : 'calibrating');
   }
@@ -366,7 +359,7 @@ export class Engine {
     this.ui.showMenu(state === 'menu');
     this.ui.showDistancePick(state === 'calibrating');
     this._syncMusic();
-    if (state === 'menu') this.ui.prompt(this.gripOn ? 'Point, then make a fist!' : 'Pick a game!');
+    if (state === 'menu') this.ui.prompt(this.gripOn ? 'Hold your hand on a game, or make a fist!' : 'Hold your hand on a game!');
     else if (this._wasMenu) this.ui.prompt(null);
     this._wasMenu = state === 'menu';
     this.hover.reset();
@@ -382,7 +375,7 @@ export class Engine {
   _updateState(t, dt, p) {
     this._stepState(t, dt, p);
     // Too close / too far card: on the setup screen it follows the outline check (right side, the
-    // prompt already speaks); in play it compares body size with the spot check and speaks once.
+    // guidance stays visual); in play it compares body size with the spot check and speaks once.
     const play = this.state === 'running';
     const raw = this.state === 'calibrating' ? this._calDistKind : play ? this._playDistKind(p) : null;
     const kind = this._debounceDistWarn(raw, dt, play ? (raw ? 1 : 0.5) : 0.35);
@@ -490,18 +483,20 @@ export class Engine {
       if (head.v < 0.5 || head.y < 0 || ratio > fitMax) { msg = 'Step back a little!'; this._calDistKind = 'back'; }
       else if (ratio < FIT_MIN) { msg = 'Come a little closer!'; this._calDistKind = 'forward'; }
       else if (g.dist !== 'near' && !m.hipsOk) { msg = 'Step back a little!'; this._calDistKind = 'back'; }
-      else if (offCentre > 1.3) msg = 'Move to the middle!';
+      else if (offCentre > 1.3) {
+        msg = 'Move to the middle!';
+        this._calDistKind = (ls.x + rs.x) / 2 < g.cx ? 'right' : 'left';
+      }
       else if (motion > 0.8) { this._calFit = true; msg = 'Now stand still!'; }
       else { this._calFit = true; ok = true; msg = 'Hold still…'; }
       this._calNear = g.dist === 'near';
     }
     this._calProgress = Math.max(0, Math.min(CAL_HOLD_S, this._calProgress + (ok ? dt : -2 * dt)));
-    this.ui.prompt(this._calProgress > 0.15 && !ok ? 'Hold still…' : msg);
+    this.ui.prompt(this._calProgress > 0.15 && !ok ? 'Hold still…' : msg, { speak: false });
 
     if (this._calProgress >= CAL_HOLD_S) {
       this._setCal(m, this._calNear);
       this.ui.prompt(null);
-      say('Great!', { force: true });
       if (this.game) this._go('countdown');
       else if (this._autoGame) { const id = this._autoGame; this._autoGame = null; this.selectGame(id); }
       else this._go('menu');

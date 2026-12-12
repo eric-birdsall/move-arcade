@@ -3,6 +3,9 @@
 // behind GROWN_UP_CODE; the list is kept in this device's localStorage as an exact list,
 // so a game added later stays hidden until it's ticked. Until one is picked, DEFAULT_RELEASED.
 
+// Temporary playtest override. Turn off to restore the saved grown-up release list.
+export const PLAYTEST_ALL_GAMES = true;
+
 export const DEFAULT_RELEASED = ['jungle-run', 'backyard-derby-3d'];
 export const RELEASED_KEY = 'moveArcade.released';
 // Not real security: just enough to keep a young child out. Same code as mini-games.
@@ -48,6 +51,7 @@ export const activeIds = (games) => games.filter((g) => !g.inactive && !g.dev).m
 // Which games the main menu shows right now, in menu order. Inactive games show only with
 // Show all or the developer bypass, never as released; `dev` tools only with the developer bypass.
 export function menuGames(games) {
+  if (PLAYTEST_ALL_GAMES) return games.filter((g) => !g.dev || g.id === 'fire-ice');
   if (devShowAll()) return games;
   if (sessionShowAll()) return games.filter((g) => !g.dev); // developer tools (Test Lab) stay off
   const released = releasedGames(activeIds(games));

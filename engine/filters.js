@@ -52,6 +52,7 @@ export class LandmarkFilter {
     return points.map((p, i) => ({
       x: this.fx[i].filter(p.x, t),
       y: this.fy[i].filter(p.y, t),
+      z: p.z, // Preserve pose depth for forward-reaching gestures.
       v: p.v,
     }));
   }

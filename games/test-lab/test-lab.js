@@ -7,10 +7,11 @@
 //   { id, title, start(engine, layer), update(dt, input), render(ctx, input), stop() }
 // and add it to TESTS. `layer` is a div in the game layer for the test's own controls.
 
+import { fireIce } from '../fire-ice/fire-ice.js';
 import { toyCloset } from './toy-closet.js';
 import { flashlightTest } from './flashlight-test.js';
 
-const TESTS = [flashlightTest, toyCloset];
+const TESTS = [flashlightTest, toyCloset, fireIce];
 
 const BTN = 'display:block;width:100%;margin:8px 0;padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,.3);'
   + 'background:#1d2740;color:#fff;font:600 20px system-ui,sans-serif;cursor:pointer';

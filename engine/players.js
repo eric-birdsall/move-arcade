@@ -31,7 +31,7 @@ export function bodyMetrics(lm) {
 
 // Convert MediaPipe normalized landmarks to mirrored frame pixels.
 export function toFramePoints(landmarks, vw, vh) {
-  return landmarks.map((p) => ({ x: (1 - p.x) * vw, y: p.y * vh, v: p.visibility ?? 1 }));
+  return landmarks.map((p) => ({ x: (1 - p.x) * vw, y: p.y * vh, z: Number.isFinite(p.z) ? p.z * vw : undefined, v: p.visibility ?? 1 }));
 }
 
 export class Player {
