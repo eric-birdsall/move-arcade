@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-14T12:39:00-07:00',
+    title: 'Robot Walker: see what the camera sees',
+    items: [
+      'A small camera picture sits above your stick figure in the corner, with your arms and legs traced in orange and blue.',
+      'Its border is green when the camera can see your knees and turns amber when it can\'t, so you know to step back.',
+      'It stays hidden when the Camera picture setting is Hidden.',
+    ],
+  },
+  {
     time: '2026-12-11T10:23:00-07:00',
     title: 'Backyard Derby 3D: a strike zone',
     items: [

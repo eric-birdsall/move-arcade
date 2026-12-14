@@ -295,3 +295,28 @@ export function mirrorFigure(c, x, y, w, h, lm, m, want, now, lifted) {
   c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); oval(c, hx, hy, U * 0.32, U * 0.36, '#e8eef5'); c.restore();
   c.globalAlpha = 1;
 }
+
+// The real camera picture, mirrored and small, so the player can see whether they're in view.
+// Arms and legs are traced on it in Bolt's colours. The border is green when the knees can be
+// seen, amber when they can't (step back). lm are mirrored frame px; view.vw/vh is the frame size.
+export function cameraPreview(c, x, y, w, video, view, lm, legs) {
+  const h = (w * view.vh) / view.vw;
+  c.save();
+  c.beginPath(); c.roundRect(x, y, w, h, 14); c.clip();
+  c.fillStyle = '#14283f'; c.fillRect(x, y, w, h);
+  c.save(); c.translate(x + w, y); c.scale(-1, 1); c.drawImage(video, 0, 0, w, h); c.restore();
+  if (lm) {
+    const k = w / view.vw, ok = (i) => lm[i]?.v >= 0.5;
+    c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = 4;
+    for (const [ids, color] of [[[12, 14, 16], ORANGE], [[23, 25, 27], ORANGE], [[11, 13, 15], BLUE], [[24, 26, 28], BLUE]]) {
+      c.strokeStyle = color; c.beginPath();
+      let on = false;
+      for (const i of ids) { if (!ok(i)) { on = false; continue; } const px = x + lm[i].x * k, py = y + lm[i].y * k; on ? c.lineTo(px, py) : c.moveTo(px, py); on = true; }
+      c.stroke();
+    }
+  }
+  c.restore();
+  c.strokeStyle = legs ? '#7ed957' : '#ffc23d'; c.lineWidth = 4;
+  c.beginPath(); c.roundRect(x, y, w, h, 14); c.stroke();
+  return h;
+}

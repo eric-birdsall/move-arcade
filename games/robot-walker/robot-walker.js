@@ -18,6 +18,7 @@ import { say } from '../../engine/voice.js';
 import { saveResult, topScores } from '../../engine/storage.js';
 import { readLimbs, limbLift, CrossCrawl, ARM, KNEE } from './sense.js';
 import * as D from './draw.js';
+import { settings } from '../../engine/settings.js';
 
 const ID = 'robot-walker';
 const STEP = 120; // picture px per step
@@ -440,6 +441,12 @@ export const robotWalker = {
     const lifted = this.L ? { arm: this.tracker.armUp, knee: this.tracker.kneeUp } : null;
     D.mirrorFigure(c, VW - fw - 20, 650 - fh - 20, fw, fh, p?.lm, p?.metrics, this.phase === 'warm' || this.phase === 'walk' || this.phase === 'intro' ? this._want : -1, now, lifted);
     if (this.armsOnly) D.label(c, 'arms only', VW - fw / 2 - 20, 650 - 38, 18, '#fff'); // lowercase, not spoken
+    // Above it, the real camera picture, so the player can see if their knees are in view.
+    const video = this.engine?.video, view = input.view;
+    if (!this.engine?.sim && settings.feed !== 'off' && video?.readyState >= 2 && view?.vw > 0) {
+      const pw = fw, ph = (pw * view.vh) / view.vw;
+      D.cameraPreview(c, VW - pw - 20, 650 - fh - 20 - ph - 12, pw, video, view, p?.lm, !this.armsOnly);
+    }
 
     // Marching band beat.
     if (this._band) {
