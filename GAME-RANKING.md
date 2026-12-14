@@ -1,6 +1,66 @@
 # Move Arcade: Game Ranking and Improvement Ideas
 
-These scores come from reviewing each game's design (README, PLAN.md) and code. Nobody play-tested them with a camera, so treat them as a design review and adjust them once kids have actually played.
+## Current ranking (Dec 13, 2026)
+
+Like the earlier review below, this comes from reading each game's design (README, PLAN.md) and code; nobody play-tested it with a camera. Only games are ranked: Air Paint, Scratch Magic, Test Lab and Bubble Playground are left out.
+
+Three criteria, each scored 1–5 and weighted equally, for a total out of 15. Ties go to the higher Quality score, then the higher Learning score.
+
+| Criterion | What earns a 5 |
+|---|---|
+| **Active** | The whole body moves, many times over (jumps, squats, marching), not standing and swinging |
+| **Learning** | Numbers, counting, order, colours, position words, crossing the body's midline, self-control |
+| **Quality** | Polish, reliable body tracking, replay value, art and voice, recent fixing and tests |
+
+| # | Game | Active | Learning | Quality | **Total** |
+|---|---|---|---|---|---|
+| 1 | **Number Hop** | 4 | 5 | 4 | **13** |
+| 2 | **Monster Soccer** (Keeper + Striker) | 4 | 3 | 5 | **12** |
+| 3 | **Tower Builder** | 4 | 4 | 4 | **12** |
+| 4 | **Robot Walker** | 4 | 4 | 4 | **12** |
+| 5 | Jungle Run | 5 | 1 | 5 | **11** |
+| 6 | Freeze Dance Party | 4 | 2 | 5 | **11** |
+| 7 | Big Step Adventure | 5 | 3 | 3 | **11** |
+| 8 | Animal Parade | 5 | 3 | 3 | **11** |
+| 9 | Shoo Squirrels | 4 | 4 | 3 | **11** |
+| 10 | Hose Heroes | 2 | 4 | 4 | **10** |
+| 11 | Backyard Apple Catch | 3 | 3 | 4 | **10** |
+| 12 | Shape Gate | 4 | 2 | 4 | **10** |
+| 13 | Rocket Pump | 5 | 1 | 4 | **10** |
+| 14 | Snowball Fight | 4 | 1 | 4 | **9** |
+| 15 | Beach Ball Dodge | 4 | 1 | 4 | **9** |
+| 16 | Toy Tidy-Up | 3 | 3 | 3 | **9** |
+| 17 | Karate Boards | 4 | 2 | 3 | **9** |
+| 18 | Firefighter Rescue | 5 | 1 | 3 | **9** |
+| 19 | Fruit Swipe | 3 | 1 | 4 | **8** |
+| 20 | Valley Wings *(inactive)* | 4 | 1 | 3 | **8** |
+| 21 | Penguin Ice Slide *(inactive)* | 4 | 1 | 3 | **8** |
+| 22 | Backyard Derby 3D | 2 | 1 | 4 | **7** |
+| 23 | Balloon Swords *(inactive)* | 3 | 1 | 3 | **7** |
+| 24 | Finger Garden | 1 | 4 | 2 | **7** |
+
+### Notes
+
+- **Number Hop** is the only game strong on all three: kids hop around the room to answer number questions that later count on and add. It also has hand-touch play at Close distance, and tests.
+- **Monster Soccer** is the most finished game: two modes and remembered best scores. Striker mode's numbered targets and "one more than…" calls carry its learning score; Goalkeeper mode teaches nothing.
+- **Tower Builder** counts every block aloud and says how many are left. **Robot Walker**'s cross-crawl marching practises crossing the midline and doing moves in order.
+- **Jungle Run** and **Freeze Dance Party** are the best-quality movement games but teach almost nothing. A counting or "freeze like a…" layer would likely move either to the top.
+- **Backyard Derby 3D** looks great, but kids mostly stand and swing, and only timing is learned. It is still changing daily, so its Quality score may move.
+- **Finger Garden** is a calm hand game rather than an exercise game. It stays in the ranking because it teaches finger counting.
+
+### Changes since the Dec 8 ranking
+
+- Monster Soccer gained Striker mode with number calls.
+- Mole Stomp became Shoo Squirrels, with number signs.
+- Jungle Run got a lot of polish: running in place drives the run, ducking, race photos.
+- Backyard Derby 3D is new.
+- Backyard Apple Catch counts each catch aloud and no longer takes apples away for pinecones.
+
+---
+
+## Earlier ranking and improvement ideas (Dec 8, 2026)
+
+The ranks and scores in this section use the older five-criterion weighting, so they don't compare directly with the totals above. The improvement ideas still apply. Mole Stomp is now Shoo Squirrels.
 
 The games are in two groups, scored against different criteria:
 
