@@ -176,7 +176,7 @@ export const tinyKnight = {
       // The detectors run every frame (so they always know the pose), but only count while it's
       // the child's turn.
       const act = this.moves.update(body, turn.s.move, { kid: this.kid, key });
-      const ev = turn.update(dt, turn.inputOpen ? act : null);
+      const ev = turn.update(dt, turn.inputOpen ? act : null, { away: !body.present && !key });
       for (const e of ev) this._event(e);
       return;
     }

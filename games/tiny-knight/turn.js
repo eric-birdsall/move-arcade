@@ -71,7 +71,10 @@ export class Turn {
   }
 
   // act: null, or { rep: true, dir } for a counted move, or { holding: true } for a hold frame.
-  update(dt, act = null) {
+  // away: the player is out of view. During input nothing moves on (no reminders over the
+  // engine's "Come back!"); playback and transitions carry on.
+  update(dt, act = null, { away = false } = {}) {
+    if (away && this.phase === 'input') return [];
     const ev = [];
     this.t += dt;
     this.clock += dt;

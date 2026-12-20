@@ -106,6 +106,18 @@ const REP = { rep: true, dir: 0 };
   ok(next.stars === 0, 'the next scene starts with empty stars');
 }
 {
+  // Out of view during the child's turn: no reminders, stars kept; playback still finishes.
+  const t = new Turn('moat');
+  run(t, 1.4); run(t, 0.05, once(() => REP));
+  const ev = [];
+  for (let f = 0; f < 600; f++) ev.push(...t.update(FPS, null, { away: true }));
+  ok(t.stars === 1 && t.phase === 'input' && !ev.length, 'out of view for 20 s: no reminders, the star stays');
+  run(t, 0.1, (f) => (f < 2 ? REP : null));
+  const ev2 = [];
+  for (let f = 0; f < 300; f++) ev2.push(...t.update(FPS, null, { away: true }));
+  ok(ev2.filter((e) => e.type === 'land').length === 3, 'stepping away during playback doesn\'t stop the knight');
+}
+{
   // Pause mid-playback: no update calls. Nothing is skipped or repeated when play resumes.
   const t = new Turn('wall');
   run(t, 1.4);
