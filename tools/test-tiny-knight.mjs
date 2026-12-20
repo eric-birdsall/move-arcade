@@ -1,0 +1,259 @@
+// Tiny Knight checks: node tools/test-tiny-knight.mjs
+// Route: every castle order (5,040) × every shield order (6) awards seven pennants, breaks three
+// rings and fires the sunbeam once; replays open in a different room. Turn: the child sets the
+// pace, playback lands exactly once per star, extra moves during playback earn nothing.
+// Sense: held punches and crouches don't repeat, either lean side can start, flight time keeps.
+import { Route, shuffle } from '../games/tiny-knight/route.js';
+import { Turn } from '../games/tiny-knight/turn.js';
+import { Moves, wingsOut } from '../games/tiny-knight/sense.js';
+import { SCENES, CASTLE, SHIELDS, FINAL } from '../games/tiny-knight/scenes.js';
+
+let fails = 0, passes = 0;
+const ok = (cond, msg) => { if (!cond) { fails++; console.log('FAIL', msg); } else { passes++; if (!process.env.QUIET) console.log('ok  ', msg); } };
+
+function perms(a) {
+  if (a.length <= 1) return [a.slice()];
+  return a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p]));
+}
+
+// ---------- route ----------
+{
+  const castleOrders = perms(CASTLE), shieldOrders = perms(SHIELDS);
+  ok(castleOrders.length === 5040 && shieldOrders.length === 6, `5,040 castle orders and 6 shield orders (${castleOrders.length} × ${shieldOrders.length})`);
+  const r = new Route();
+  let bad = 0, seen = new Set();
+  for (const castle of castleOrders) for (const shields of shieldOrders) {
+    r.newAdventure({ castle, shields });
+    const order = [];
+    let pennantsOk = true, guard = 0;
+    while (!r.done && guard++ < 20) {
+      const id = r.current;
+      order.push(id);
+      // A stale report for some other stop, and a repeat, are both ignored.
+      if (r.complete('nope') !== null) pennantsOk = false;
+      const before = r.pennants + r.ringsBroken + r.sunbeams;
+      r.complete(id);
+      if (r.complete(id) !== null && !r.done) pennantsOk = false;
+      if (r.pennants + r.ringsBroken + r.sunbeams !== before + 1) pennantsOk = false;
+      if (SCENES[id].kind === 'shield' && r.ringsLeft !== 3 - r.ringsBroken) pennantsOk = false;
+    }
+    const expect = [...castle, ...shields, FINAL];
+    if (!(pennantsOk && r.done && r.pennants === 7 && r.ringsBroken === 3 && r.sunbeams === 1 && order.join() === expect.join())) bad++;
+    seen.add(order.join());
+  }
+  ok(bad === 0, `all 30,240 adventures: seven pennants, three rings, one sunbeam, in route order (${bad} bad)`);
+  ok(seen.size === 30240, `30,240 different adventures (${seen.size})`);
+}
+{
+  const r = new Route();
+  let same = 0, opened = new Set();
+  for (let i = 0; i < 3000; i++) {
+    const prev = r.castle[0];
+    r.newAdventure();
+    if (r.castle[0] === prev) same++;
+    opened.add(r.castle[0]);
+    if (new Set(r.castle).size !== 7 || new Set(r.shields).size !== 3 || r.stops.at(-1) !== FINAL) same += 1000;
+    if (r.pennants || r.ringsBroken || r.sunbeams || r.pos) same += 1000;
+  }
+  ok(same === 0, `a replay always opens in a different room, with a fresh route (${same})`);
+  ok(opened.size === 7, `any scene can open the climb (${opened.size} openers)`);
+  const last = new Set();
+  for (let i = 0; i < 500; i++) last.add(new Route().castle[6]);
+  ok(last.size === 7, `any scene can close the climb (${last.size})`);
+  ok(shuffle([1, 2, 3]).length === 3, 'shuffle keeps every item');
+}
+{
+  // Shield rings: the active ring works from the outside in.
+  const r = new Route().newAdventure({ castle: CASTLE, shields: SHIELDS });
+  CASTLE.forEach((id) => r.complete(id));
+  const rings = [];
+  while (SCENES[r.current]?.kind === 'shield') { rings.push(r.activeRing); r.complete(r.current); }
+  ok(rings.join() === '0,1,2' && r.current === FINAL && r.activeRing === -1, `rings break outside in, then the sunbeam (${rings})`);
+}
+
+// ---------- turn ----------
+const FPS = 1 / 30;
+function run(turn, secs, act = () => null) {
+  const ev = [];
+  for (let f = 0; f < Math.round(secs * 30); f++) ev.push(...turn.update(FPS, act(f)));
+  return ev;
+}
+const types = (ev, only) => ev.filter((e) => !only || only.includes(e.type)).map((e) => e.type);
+const once = (fn) => { let done = false; return (f) => (done ? null : (done = true, fn(f))); };
+const REP = { rep: true, dir: 0 };
+{
+  const t = new Turn('moat');
+  let ev = run(t, 0.5, () => REP);
+  ok(t.stars === 0 && t.phase === 'intro', 'moves during the fade-in earn nothing');
+  ev = run(t, 1.0);
+  ok(t.phase === 'input' && ev.some((e) => e.type === 'input' && e.text === 'Jump three times!'), 'the cue plays once the scene has faded in');
+  run(t, 0.1, once(() => REP)); run(t, 0.1, once(() => REP));
+  ok(t.stars === 2 && t.phase === 'input' && t.whose === 'child', 'two jumps: two stars, still the child\'s turn');
+  ev = run(t, 30);
+  ok(t.phase === 'input' && t.stars === 2 && !ev.some((e) => e.type === 'land' || e.type === 'watch'), 'resting 30 s: the knight waits, stars kept');
+  const reminds = ev.filter((e) => e.type === 'remind');
+  ok(reminds.length >= 2 && reminds.every((e) => e.text === 'One more jump!'), `reminders ask only for what remains (${reminds.length} × "${reminds[0]?.text}")`);
+  ev = run(t, 0.05, once(() => REP));
+  ok(t.stars === 3 && t.phase === 'lock' && t.whose === 'knight', 'third jump fills the set and locks it');
+  ev = run(t, 10, () => REP); // jumping all through playback
+  const lands = ev.filter((e) => e.type === 'land');
+  ok(lands.length === 3 && lands.map((e) => e.i).join() === '0,1,2', `exactly three landings, in order (${lands.map((e) => e.i)})`);
+  ok(t.stars === 3, 'extra jumps during playback earn nothing');
+  ok(types(ev, ['watch', 'outro', 'arrive', 'done']).join() === 'watch,outro,arrive,done', `then watch, outro, arrive, done (${types(ev, ['watch', 'outro', 'arrive', 'done'])})`);
+  ev = run(t, 5);
+  ok(!ev.some((e) => e.type === 'done'), 'done is reported once');
+  const next = new Turn('crystal');
+  ok(next.stars === 0, 'the next scene starts with empty stars');
+}
+{
+  // Pause mid-playback: no update calls. Nothing is skipped or repeated when play resumes.
+  const t = new Turn('wall');
+  run(t, 1.4);
+  run(t, 0.2, (f) => (f % 2 ? null : REP));
+  ok(t.stars === 3, 'three punches');
+  let ev = run(t, 0.7 + 1.1 + 0.8 * 1.2); // into the second step
+  const before = ev.filter((e) => e.type === 'land').length;
+  // (paused here for a long time: the game simply stops calling update)
+  ev = run(t, 10);
+  const after = ev.filter((e) => e.type === 'land').map((e) => e.i);
+  ok(before + after.length === 3 && after[0] === before, `pause mid-animation: landings ${before} then ${after} (no skips, no repeats)`);
+}
+{
+  // Leans: either side can start; the same side twice doesn't count; playback copies the order.
+  for (const first of [-1, 1]) {
+    const t = new Turn('clock');
+    run(t, 1.4);
+    let ev = run(t, 0.05, once(() => ({ rep: true, dir: first })));
+    ok(t.nextSide === -first, `first lean ${first > 0 ? 'right' : 'left'}: the other side is highlighted`);
+    ev = run(t, 0.05, once(() => ({ rep: true, dir: first })));
+    ok(t.stars === 1 && ev.some((e) => e.type === 'other' && e.text === 'Now lean the other way!'), 'the same side again doesn\'t count, and says to lean the other way');
+    run(t, 0.05, once(() => ({ rep: true, dir: -first })));
+    ev = run(t, 8);
+    const dirs = ev.filter((e) => e.type === 'land').map((e) => e.dir);
+    ok(t.stars === 2 && dirs.join() === [first, -first].join(), `playback leans in the same order (${dirs})`);
+  }
+}
+{
+  // Flight: one star per second of arms out; lowering pauses; flight only once all three fill.
+  const t = new Turn('bridge');
+  run(t, 1.4);
+  run(t, 1.5, () => ({ holding: true }));
+  ok(t.stars === 1 && Math.abs(t.held - 1.5) < 0.05, `1.5 s of wings: one star (${t.stars}, ${t.held.toFixed(2)} s)`);
+  run(t, 6);
+  ok(t.stars === 1 && Math.abs(t.held - 1.5) < 0.05 && t.phase === 'input', 'arms down for a while: earned time stays, no flight yet');
+  run(t, 1.4, () => ({ holding: true }));
+  ok(t.stars === 2 && t.phase === 'input', 'more wings: two stars, still waiting');
+  const ev = run(t, 0.2, () => ({ holding: true }));
+  ok(t.stars === 3 && t.phase === 'lock' && ev.filter((e) => e.type === 'star').length === 1, 'third second fills the last star, then the flight');
+}
+{
+  // Every stop can run on its own and finishes once.
+  let bad = [];
+  for (const id of Object.keys(SCENES)) {
+    const t = new Turn(id);
+    const s = SCENES[id];
+    let side = 1;
+    const ev = run(t, 40, () => (s.hold ? { holding: true } : (side = -side, { rep: true, dir: side })));
+    const lands = ev.filter((e) => e.type === 'land').length;
+    if (ev.filter((e) => e.type === 'done').length !== 1 || lands !== s.target) bad.push(`${id} (${lands})`);
+  }
+  ok(!bad.length, `each of the ${Object.keys(SCENES).length} stops runs on its own, one landing per star ${bad}`);
+}
+
+// ---------- sense ----------
+// A standing body in mirrored frame px, shoulder width 100. Options move the parts.
+function body({ lean = 0, lw = 'down', rw = 'down', knee = [0, 0], legs = true, jumping = false, squatting = false, events = [] } = {}) {
+  const s = 100, sy = 300, cx = 640;
+  const lm = Array.from({ length: 33 }, () => ({ x: cx, y: sy, z: 0, v: 0.99 }));
+  lm[11] = { x: cx - 50, y: sy, z: 0, v: 0.99 }; lm[12] = { x: cx + 50, y: sy, z: 0, v: 0.99 };
+  lm[0] = { x: cx, y: sy - 55, z: 0, v: 0.99 };
+  lm[23] = { x: cx - 35, y: sy + 125, v: 0.99 }; lm[24] = { x: cx + 35, y: sy + 125, v: 0.99 };
+  for (let i = 0; i < 2; i++) lm[25 + i] = { x: cx + (i ? 35 : -35), y: sy + 125 + [90, 50, 15][knee[i]] * 1, v: legs ? 0.99 : 0.1 };
+  const hand = (sh, kind, out) => {
+    const S = lm[sh];
+    if (kind === 'down') return { x: S.x + out * 15, y: S.y + 140, z: 0 };
+    if (kind === 'guard') return { x: S.x - out * 25, y: S.y + 35, z: 0 };
+    if (kind === 'punchFwd') return { x: S.x - out * 10, y: S.y + 5, z: -140 };
+    if (kind === 'punchOut') return { x: S.x + out * 130, y: S.y - 10, z: 0 };
+    if (kind === 'up') return { x: S.x, y: S.y - 150, z: 0 };
+    if (kind === 'wing') return { x: S.x + out * 140, y: S.y + 5, z: 0 };
+    if (kind === 'chest') return { x: S.x - out * 20, y: S.y + 30, z: 0 };
+  };
+  lm[15] = { ...hand(11, lw, -1), v: 0.99 };
+  lm[16] = { ...hand(12, rw, 1), v: 0.99 };
+  const seen = (i) => lm[i].v >= 0.5;
+  return { present: true, lm, s, legs: legs && seen(25), seen, lean, events, jumping, squatting };
+}
+const feed = (mv, move, frames, opts) => frames.map((b) => mv.update(b, move, opts)).filter(Boolean);
+const rep = (b, n) => Array(n).fill(b);
+{
+  const mv = new Moves();
+  const got = feed(mv, 'punch', [...rep(body({ rw: 'guard' }), 3), ...rep(body({ rw: 'punchOut' }), 40)], {});
+  ok(got.length === 1, `holding a punch out counts once (${got.length})`);
+  const got2 = feed(mv, 'punch', [...rep(body({ rw: 'guard' }), 3), ...rep(body({ rw: 'punchOut' }), 3), ...rep(body({ rw: 'guard' }), 3), ...rep(body({ rw: 'punchOut' }), 3)], {});
+  ok(got2.length === 2, `pull back between punches: two more (${got2.length})`);
+  const mv2 = new Moves();
+  const fwd = feed(mv2, 'punch', [...rep(body({ lw: 'guard' }), 3), ...rep(body({ lw: 'punchFwd' }), 3)], {});
+  ok(fwd.length === 1 && fwd[0].dir === -1, `a punch straight at the camera counts (${fwd.length})`);
+  const mv3 = new Moves();
+  ok(feed(mv3, 'punch', rep(body({ lw: 'down', rw: 'down' }), 30), {}).length === 0, 'arms hanging down are not punches');
+}
+{
+  const mv = new Moves();
+  const sq = [body({ squatting: true, events: ['squat'] }), ...rep(body({ squatting: true }), 60)];
+  ok(feed(mv, 'squat', [body(), ...sq], {}).length === 1, 'staying crouched counts once');
+  const twice = feed(mv, 'squat', [body({ events: ['stand'] }), body(), ...sq], {});
+  ok(twice.length === 1, 'stand up, squat again: one more');
+}
+{
+  const mv = new Moves();
+  const j = feed(mv, 'jump', [body(), body({ jumping: true, events: ['jump'] }), ...rep(body({ jumping: true }), 10), body({ events: ['land'] }), body({ jumping: true, events: ['jump'] })], {});
+  ok(j.length === 2, `two jumps with a landing between (${j.length})`);
+  const mv2 = new Moves();
+  mv2.reset();
+  const stale = feed(mv2, 'jump', [body({ jumping: true, events: ['jump'] })], {});
+  ok(stale.length === 0, 'a jump already in the air when a set starts earns nothing');
+}
+{
+  for (const first of [-1, 1]) {
+    const mv = new Moves();
+    const seq = [body(), ...rep(body({ lean: first * 0.6 }), 20), ...rep(body({ lean: first * 0.6 }), 20), body(), ...rep(body({ lean: -first * 0.6 }), 5)];
+    const got = feed(mv, 'lean', seq, {});
+    ok(got.map((g) => g.dir).join() === [first, -first].join(), `leaning ${first > 0 ? 'right' : 'left'} first, held, then the other way (${got.map((g) => g.dir)})`);
+  }
+  const mv = new Moves();
+  ok(feed(mv, 'lean', [...rep(body({ lean: 0.7 }), 5)], {}).length === 0, 'already leaning when the set starts: back to the middle first');
+}
+{
+  const mv = new Moves();
+  const got = feed(mv, 'reach', [body(), ...rep(body({ rw: 'up' }), 20), body(), body({ lw: 'up', rw: 'up' })], {});
+  ok(got.length === 2, `reach, hands down, reach again: two (${got.length})`);
+}
+{
+  const mv = new Moves();
+  const steps = feed(mv, 'march', [body(), body({ knee: [1, 0] }), body({ knee: [1, 0] }), body(), body({ knee: [0, 1] }), body(), body({ knee: [1, 0] }), body(), body({ knee: [0, 2] }), body()], {});
+  ok(steps.length === 4, `four knee lifts: four steps (${steps.length})`);
+  const mv2 = new Moves();
+  const arms = feed(mv2, 'march', [body({ legs: false }), body({ legs: false, lw: 'chest' }), body({ legs: false }), body({ legs: false, rw: 'chest' }), body({ legs: false })], {});
+  ok(arms.length === 2, `legs out of view: arm pumps march (${arms.length})`);
+}
+{
+  ok(wingsOut(body({ lw: 'wing', rw: 'wing' })), 'arms out like wings');
+  ok(!wingsOut(body({ lw: 'wing', rw: 'down' })) && !wingsOut(body({ lw: 'up', rw: 'up' })), 'one arm down, or arms up, is not wings');
+  const mv = new Moves();
+  const got = feed(mv, 'wings', [body({ lw: 'wing', rw: 'wing' }), body(), body({ lw: 'wing', rw: 'wing' })], {});
+  ok(got.length === 2 && got.every((g) => g.holding), 'wings report a hold each frame they are out');
+}
+{
+  // Tracking drops mid-set: wait for a neutral pose when the player is back.
+  const mv = new Moves();
+  feed(mv, 'punch', [body({ rw: 'guard' }), body({ rw: 'guard' })], {});
+  mv.update({ present: false }, 'punch', {});
+  const got = feed(mv, 'punch', [body({ rw: 'punchOut' }), body({ rw: 'punchOut' })], {});
+  ok(got.length === 0, 'back in view with a fist already out: no credit until it pulls back');
+  const got2 = feed(mv, 'punch', [body({ rw: 'guard' }), body({ rw: 'punchOut' })], {});
+  ok(got2.length === 1, '...then punches count again');
+}
+
+console.log(fails ? `\n${fails} FAILED, ${passes} passed` : `\nall ${passes} passed`);
+process.exit(fails ? 1 : 0);

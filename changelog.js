@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-20T10:00:00-07:00',
+    title: 'New game: Tiny Knight and the Dragon\'s Castle',
+    items: [
+      'First you move, then the knight moves! Fill the stars with jumps, marches, squats, leans, punches, reaches or wings, then watch Tiny Knight use your moves.',
+      'Seven castle rooms in a different order every time, a pennant for each, then break the dragon\'s three shield rings and bring back the sun.',
+      'No clock and nothing to lose: if you stop, the knight waits and shows the move again.',
+    ],
+  },
+  {
     time: '2026-12-11T10:23:00-07:00',
     title: 'Backyard Derby 3D: a strike zone',
     items: [

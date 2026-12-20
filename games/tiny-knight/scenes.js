@@ -1,0 +1,105 @@
+// Tiny Knight scene library: every stop the knight can visit, as plain data.
+// No DOM, no engine: the route controller, the turn controller and the tests all read this.
+//
+// A scene says what the child is asked to do (cue, move, target) and how the knight plays it
+// back afterwards (step, land, outro). Scenes never pick what comes next: route.js does.
+//
+//   move    which detector counts it (sense.js): jump | march | squat | lean | punch | reach | wings
+//   target  how many stars (repetitions, or seconds held for wings)
+//   step    seconds of knight playback per accepted action
+//   land    fraction of a step at which it lands (a star flashes, a chime plays)
+//   lead    seconds of "Watch me!" before the first playback step
+//   outro   seconds after the last step for the scene's own finish (passage opens, ring pops ...)
+//   remind  what is said when the child stops for a while, by how many moves are left
+//   praise  what the knight says once playback is done
+
+export const CASTLE = ['moat', 'gatehouse', 'tunnel', 'clock', 'wall', 'wing', 'bridge'];
+export const SHIELDS = ['crystal', 'sparks', 'stars'];
+export const FINAL = 'sunbeam';
+
+export const SCENES = {
+  moat: {
+    kind: 'castle', move: 'jump', target: 3,
+    cue: 'Jump three times!',
+    remind: { 1: 'One more jump!', 2: 'Two more jumps!', 3: 'Jump three times!' },
+    step: 0.85, land: 0.8, lead: 1.1, outro: 0.5,
+    praise: 'Splash! We made it across!',
+  },
+  gatehouse: {
+    kind: 'castle', move: 'march', target: 4,
+    cue: 'March four steps!',
+    remind: { 1: 'One more step!', 2: 'Two more steps!', 3: 'Three more steps!', 4: 'March four steps!' },
+    step: 0.7, land: 0.75, lead: 1.1, outro: 0.6,
+    praise: 'All the torches are lit!',
+  },
+  tunnel: {
+    kind: 'castle', move: 'squat', target: 2,
+    cue: 'Squat down and stand up twice!',
+    remind: { 1: 'One more squat!', 2: 'Squat down and stand up twice!' },
+    step: 1.5, land: 0.55, lead: 1.1, outro: 0.6,
+    praise: 'Under the gates we go!',
+  },
+  clock: {
+    kind: 'castle', move: 'lean', target: 2,
+    cue: 'Lean to one side, then the other!',
+    remind: { 1: 'Now lean the other way!', 2: 'Lean to one side, then the other!' },
+    step: 1.4, land: 0.55, lead: 1.1, outro: 1.0,
+    praise: 'Ding dong! The bells missed me!',
+  },
+  wall: {
+    kind: 'castle', move: 'punch', target: 3,
+    cue: 'Punch the air three times!',
+    remind: { 1: 'One more punch!', 2: 'Two more punches!', 3: 'Punch the air three times!' },
+    step: 0.8, land: 0.45, lead: 1.1, outro: 0.9,
+    praise: 'Bonk! The wall is open!',
+  },
+  wing: {
+    kind: 'castle', move: 'reach', target: 2,
+    cue: 'Reach up high twice!',
+    remind: { 1: 'One more reach!', 2: 'Reach up high twice!' },
+    step: 1.4, land: 0.6, lead: 1.1, outro: 0.8,
+    praise: 'The golden bird opened its wings!',
+  },
+  bridge: {
+    kind: 'castle', move: 'wings', target: 3, hold: true,
+    cue: 'Arms out like wings. Hold for three!',
+    remind: { 1: 'Keep your arms out like wings!', 2: 'Keep your arms out like wings!', 3: 'Arms out like wings. Hold for three!' },
+    step: 1.0, land: 0.9, lead: 1.6, outro: 0.8,
+    praise: 'Wheee! I can fly!',
+  },
+
+  // ---------- the rooftop: three shield rings, then the sunbeam ----------
+  crystal: {
+    kind: 'shield', move: 'jump', target: 2,
+    cue: 'Jump two times!',
+    remind: { 1: 'One more jump!', 2: 'Jump two times!' },
+    step: 0.85, land: 0.8, lead: 1.1, outro: 0.9,
+    praise: 'Pop! One ring is gone!',
+  },
+  sparks: {
+    kind: 'shield', move: 'lean', target: 2,
+    cue: 'Lean one way, then the other!',
+    remind: { 1: 'Now lean the other way!', 2: 'Lean one way, then the other!' },
+    step: 1.5, land: 0.75, lead: 1.1, outro: 0.8,
+    praise: 'The sparks bounced back! Crack!',
+  },
+  stars: {
+    kind: 'shield', move: 'punch', target: 3,
+    cue: 'Punch the air three times!',
+    remind: { 1: 'One more punch!', 2: 'Two more punches!', 3: 'Punch the air three times!' },
+    step: 0.9, land: 0.6, lead: 1.1, outro: 0.5,
+    praise: 'Smash! One ring is gone!',
+  },
+  sunbeam: {
+    kind: 'final', move: 'reach', target: 2,
+    cue: 'Reach up high two times!',
+    remind: { 1: 'One more reach!', 2: 'Reach up high two times!' },
+    step: 1.6, land: 0.55, lead: 1.1, outro: 0.6,
+  },
+};
+
+// Seconds the knight spends arriving once a stop is done: planting a pennant and walking
+// through the arch (castle), or watching the ring break apart (shield).
+export const ARRIVE = { castle: 3.2, shield: 1.8, final: 0 };
+// Seconds the next scene takes to fade in before its cue plays.
+export const INTRO_S = 1.3;
