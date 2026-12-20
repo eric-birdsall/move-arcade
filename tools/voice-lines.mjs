@@ -34,6 +34,7 @@ const EXPAND = {
   'this.dodged': nums(0, 60),
   'this.stars': nums(0, 40),
   'this.broken': nums(0, 30),
+  'this.smashed': nums(0, 100), // Tower Smash blocks in a round
   n: nums(0, 30),
   wave: nums(1, 6), // Beach Ball Dodge: 15-second waves in a 90-second round
   'Math.round(settings.reach * 100)': range(14, 28).map((x) => numberWord(x * 5)), // the gear slider steps by 5
@@ -70,7 +71,7 @@ const EXPAND = {
   'Cap(rel)': DROP, 'word(b)': DROP, 'word(sum)': DROP, 'this.saves': DROP, 'st.hint': DROP, 'WHERE[this._target()]': DROP, where: DROP,
   'err.message': DROP, 'err && err.message ? err.message : err': DROP, 'i + 1': DROP, gameId: DROP,
   'c.label': DROP, 'nameOf(c)': DROP, "Math.ceil(clamp(this.landHold / (this.kid ? 2 : 3), 0, 1) * 100)": DROP,
-  'side[0].toUpperCase()': DROP, 'numberWord(hint.a)': DROP,
+  'side[0].toUpperCase()': DROP, points: DROP, 'numberWord(hint.a)': DROP,
 };
 
 // Sentences whose numbers depend on each other, written out in full instead of slot by slot.

@@ -376,6 +376,16 @@ The game keeps its `mole-stomp` internal ID. Artwork now uses the mini-games squ
 - **Input:** keys 1 / 2 / Space, touch halves (left = blue). Simulator: R right hand up, Z / X left / right knee (Shift = high).
 - Detection checks: `node tools/test-robot-walker.mjs`.
 
+## Tower Smash
+
+`games/tower-smash/tower-smash.js` (game, drawing) and `smash.js` (hit geometry, no DOM). Destroy toy-block towers with arms and legs. 60-second round in both modes, saved best per mode (`engine/storage.js`), shared ending card ("Smash again").
+- **View:** a 1000 × 650 playfield mapped from `view.bodyBox()` at Far (head to feet, so the towers stand on the real floor by your feet) and from `view.box` at Close. The game draws the person cut-out (or a pose figure), and its own glows on fists (orange) and knees/feet (blue): `drawsHands` while playing.
+- **Towers** (`towerLayout`): one each side of the body, built around a slowly followed "room" (body middle, shoulder width u, floor = lowest foot, top = 0.85 u above the nose). Inner edge 0.95 u from the body's middle (kids 0.85 u). Blocks 0.42 u × 0.62 u (kids × 1.25), as many as fit from the floor to the top, 4–13, never above y 95 (HUD). Blocks drop in from the sky one after another and stack; when one is knocked out, the ones above fall onto what's left. A cleared tower rebuilds after 0.95 s (kids 0.8 s) at the body's current place.
+- **Strikes** (`sweepHits`): fist = wrist + 0.25 × (wrist − elbow); foot = ankle–toe midpoint; knees. Close leaves out knees and feet. Each limb's path between camera samples (time measured since it last moved, since landmarks change ~30 times a second) is swept against every block, padded by the limb's radius (0.15 u fists, 0.17 u knees/feet, less than half a block, so a strike takes the block it hits, not its neighbour). Needs 1.5 shoulder widths/s (kids 0.6). A jump of over 3 u between samples is a tracking glitch. At most two blocks per limb per sample.
+- **Points:** 1 a block, +1 with a knee or foot, gold block (6%, never for kids) 3, whole tower +3. Stars 1 / 2 at 35 / 3 at 65 (kids 20 / 40).
+- **Voice:** "Smash the towers!", tower-down cheers, an occasional "Great kick!", the ten-second warning and countdown, "You smashed n blocks!". Out of view: the clock stops and the voice asks you to step back in.
+- Simulator: the mouse swings the right arm, K kicks, Z / X knees. Checks: `node tools/test-tower-smash.mjs`.
+
 ## Test Lab (developer tool)
 
 `games/test-lab/`: a menu entry marked `dev: true` (localhost / `?all` only; `engine/released.js` keeps it out of the release list and "Show all"; no voice sprite, and `tools/voice-lines.mjs` skips the folder). `test-lab.js` lists the tests (`?test=<id>` opens one); a test is `{ id, title, start(engine, layer), update, render, stop }`.

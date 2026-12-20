@@ -3,6 +3,16 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-20T09:15:00-07:00',
+    title: 'New game: Tower Smash',
+    items: [
+      'Toy-block towers build up on both sides of you. Punch, kick and knee the blocks to send them flying!',
+      'Kicks and knees score a bonus point, gold blocks are worth three, and knocking a whole tower down builds a new one.',
+      'Up close (laptop) it plays with your hands. Little kids get bigger blocks, and a gentle tap is enough.',
+      'Grown-ups: tick Tower Smash in the gear panel\'s Games list to show it on the kids\' menu.',
+    ],
+  },
+  {
     time: '2026-12-11T10:23:00-07:00',
     title: 'Backyard Derby 3D: a strike zone',
     items: [

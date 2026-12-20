@@ -226,6 +226,14 @@ export const GAMES = [
     load: () => import('./animal-parade/animal-parade.js').then((m) => m.animalParade),
   },
   {
+    id: 'tower-smash', close: true,
+    title: 'Tower Smash',
+    thumb: 'games/tower-smash/thumb.jpg',
+    say: 'Tower smash',
+    howTo: 'Punch and kick the blocks to smash the towers! Knock a whole tower down to build a new one.',
+    load: () => import('./tower-smash/tower-smash.js').then((m) => m.towerSmash),
+  },
+  {
     id: 'playground', close: true,
     title: 'Bubble Playground',
     thumb: 'games/playground/thumb.jpg',
