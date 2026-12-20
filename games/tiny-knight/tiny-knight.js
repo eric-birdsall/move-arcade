@@ -3,7 +3,7 @@
 // then breaks three shield rings and sends a sunbeam to bring the morning back.
 //
 // "First you move. Then the knight moves." Every stop asks for a few small moves (jump, march,
-// squat, lean, punch, reach, arms out like wings). Each move fills a star; there is no clock, no
+// squat, lean, punch, reach, clap, arms out like wings, freeze like a statue). Each move fills a star; there is no clock, no
 // lives, no score. When the stars are full the knight plays the moves back to get past the room.
 // A child icon shows it's the child's turn, a helmet shows it's the knight's turn.
 //
@@ -13,7 +13,7 @@
 //   scenes.js  what each stop asks for and how long its playback takes
 //   draw.js    all the artwork
 //
-// Keys (simulator only, like every game): Space or M = do the move (hold it for the wings);
+// Keys (simulator only, like every game): Space or M = do the move (hold it for wings or freeze);
 // Q / E = lean left / right. Simulator body keys also work (J jump, C squat, Z / X knees,
 // , / . lean, R / L reach, B with the mouse for wings).
 
@@ -175,7 +175,7 @@ export const tinyKnight = {
       this.keyRep = null;
       // The detectors run every frame (so they always know the pose), but only count while it's
       // the child's turn.
-      const act = this.moves.update(body, turn.s.move, { kid: this.kid, key });
+      const act = this.moves.update(body, turn.s.move, { kid: this.kid, key, dt });
       const ev = turn.update(dt, turn.inputOpen ? act : null, { away: !body.present && !key });
       for (const e of ev) this._event(e);
       return;
@@ -195,7 +195,7 @@ export const tinyKnight = {
   // Keyboard stand-in for this stop's move (simulator only).
   _keyAct() {
     const t = this.turn;
-    if (t.s.move === 'wings') return { holding: this.keyHold };
+    if (t.s.hold) return { holding: this.keyHold };
     if (!this.keyRep) return null;
     let dir = this.keyRep.dir;
     if (t.s.move === 'lean' && !dir) dir = t.nextSide || -1;
@@ -505,7 +505,7 @@ export const tinyKnight = {
         ctx.fillStyle = this.demoPulse > 0 ? 'rgba(22,163,74,0.9)' : 'rgba(15,23,42,0.6)';
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.roundRect(cx - cs * 0.5, cy - cs * 0.55, cs, cs, cs * 0.18); ctx.fill(); ctx.stroke();
-        const loop = (t / (s.move === 'wings' ? 2.4 : 1.2)) % 1;
+        const loop = (t / (s.hold ? 2.4 : 1.2)) % 1;
         child(ctx, cx, cy + cs * 0.38, cs * 0.8, s.move, loop, { side: turn.nextSide });
         if (turn.nextSide) {
           // the side to lean to next, lit up

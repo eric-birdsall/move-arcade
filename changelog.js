@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-20T14:00:00-07:00',
+    title: 'Tiny Knight: two new rooms',
+    items: [
+      'Firefly hall: clap three times to wake the fireflies and light the way.',
+      'Baby dragon nursery: freeze like a statue so Tiny Knight can tiptoe past without waking the baby.',
+      'Each adventure now visits seven of the nine rooms, mixing up the moves so the same one never comes twice in a row.',
+    ],
+  },
+  {
     time: '2026-12-20T10:00:00-07:00',
     title: 'New game: Tiny Knight and the Dragon\'s Castle',
     items: [

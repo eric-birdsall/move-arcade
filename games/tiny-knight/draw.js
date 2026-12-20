@@ -17,7 +17,7 @@ const bump = (k) => Math.sin(Math.PI * clamp(k));
 // One colour per stop: pennants, map slots and the daylight castle use it.
 export const COLOUR = {
   moat: '#38bdf8', gatehouse: '#fb923c', tunnel: '#4ade80', clock: '#c084fc',
-  wall: '#f87171', wing: '#facc15', bridge: '#67e8f9',
+  wall: '#f87171', wing: '#facc15', bridge: '#67e8f9', fireflies: '#a3e635', nursery: '#f9a8d4',
   crystal: '#a5f3fc', sparks: '#fb7185', stars: '#fde047', sunbeam: '#fde68a',
 };
 
@@ -196,6 +196,8 @@ export function knight(ctx, x, y, s, pose = {}) {
   const armTo = (side) => {
     const k = ease(p.armK);
     if (p.arm === 'punch' && side) return { x: sh.x + lerp(s * 0.12, s * 0.34, k), y: sh.y + lerp(s * 0.12, -s * 0.01, k) };
+    if (p.arm === 'clap') return { x: sh.x + lerp(side ? s * 0.07 : -s * 0.04, s * 0.2, k), y: sh.y + lerp(s * 0.17, s * 0.04, k) };
+    if (p.arm === 'statue') return side ? { x: sh.x + s * 0.16, y: sh.y - s * 0.16 } : { x: sh.x - s * 0.17, y: sh.y + s * 0.02 };
     if (p.arm === 'reach' || p.arm === 'cheer') return { x: sh.x + (side ? s * 0.06 : -s * 0.04), y: sh.y + lerp(s * 0.12, -s * 0.33, k) };
     if (p.arm === 'plant' && side) return { x: sh.x + s * 0.22, y: sh.y + s * 0.08 };
     if (p.arm === 'wave' && side) return { x: sh.x + s * 0.14, y: sh.y - s * (0.18 + Math.sin(p.armK * 12) * 0.06) };
@@ -445,6 +447,20 @@ export function icon(ctx, id, x, y, r) {
       ctx.beginPath(); ctx.moveTo(-r * 0.9, r * 0.2); ctx.lineTo(-r * 0.3, r * 0.2); ctx.moveTo(r * 0.3, r * 0.2); ctx.lineTo(r * 0.9, r * 0.2); ctx.stroke();
       ctx.fillStyle = '#fef3c7'; ctx.beginPath(); ctx.ellipse(0, -r * 0.3, r * 0.4, r * 0.15, -0.3, 0, TAU); ctx.fill();
       break;
+    case 'fireflies':
+      for (const [dx, dy] of [[-0.4, 0.2], [0.1, -0.3], [0.45, 0.25], [-0.05, 0.45]]) {
+        ctx.fillStyle = 'rgba(217,249,157,0.45)'; ctx.beginPath(); ctx.arc(dx * r, dy * r, r * 0.28, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#ecfccb'; ctx.beginPath(); ctx.arc(dx * r, dy * r, r * 0.12, 0, TAU); ctx.fill();
+      }
+      break;
+    case 'nursery':
+      ctx.fillStyle = '#c084fc'; ctx.beginPath(); ctx.ellipse(0, r * 0.15, r * 0.55, r * 0.35, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#92400e'; ctx.lineWidth = r * 0.1;
+      ctx.beginPath(); ctx.moveTo(-r * 0.8, r * 0.55); ctx.lineTo(r * 0.8, r * 0.55); ctx.stroke();
+      for (let q = -3; q <= 3; q++) { ctx.beginPath(); ctx.moveTo(q * r * 0.25, r * 0.55); ctx.lineTo(q * r * 0.25, -r * 0.05); ctx.stroke(); }
+      ctx.fillStyle = '#7c3aed'; ctx.font = `800 ${r * 0.5}px ui-rounded, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('z', r * 0.45, -r * 0.5);
+      break;
     case 'sunbeam':
       ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, TAU); ctx.fill();
       break;
@@ -466,6 +482,8 @@ export function child(ctx, x, y, s, m = 'stand', k = 0, { side = 0, colour = '#f
     case 'punch': punchL = Math.max(0, e); punchR = Math.max(0, -e); arms = 'punch'; break;
     case 'reach': arms = 'reach'; lift = 0; crouch = 0; break;
     case 'wings': arms = 'wings'; break;
+    case 'clap': arms = 'clap'; break;
+    case 'freeze': arms = 'statue'; break;
   }
   ctx.save();
   ctx.translate(x, y - lift * s);
@@ -487,6 +505,8 @@ export function child(ctx, x, y, s, m = 'stand', k = 0, { side = 0, colour = '#f
   for (const d of [-1, 1]) {
     let hx, hy;
     if (arms === 'reach') { hx = d * s * lerp(0.2, 0.1, reachK); hy = sh + lerp(s * 0.25, -s * 0.32, reachK); }
+    else if (arms === 'clap') { const open = Math.abs(Math.cos(k * TAU)); hx = d * s * lerp(0.035, 0.3, open); hy = sh + s * 0.06; }
+    else if (arms === 'statue') { hx = d * s * (d < 0 ? 0.3 : 0.2); hy = sh + (d < 0 ? s * 0.12 : -s * 0.22); }
     else if (arms === 'wings') { hx = d * s * 0.36; hy = sh + Math.sin(k * TAU) * s * 0.015; }
     else if (arms === 'half') { hx = d * s * 0.22; hy = sh - s * 0.12; }
     else if (arms === 'front') { hx = d * s * 0.2; hy = sh + s * 0.05; }
@@ -958,6 +978,123 @@ export const ROOMS = {
       if (v.turn.phase !== 'watch') return { x: this.x1 * W, y: gy, pose: { wings, flap: v.turn.phase === 'outro' ? 0 : flap } };
       const g = clamp((i + k) / 3);
       return { x: lerp(this.x0, this.x1, ease(g)) * W, y: gy - bump(g) * H * 0.2 - Math.sin(g * TAU * 3) * H * 0.015, pose: { wings, flap, lean: 0.12, air: 1 } };
+    },
+    end(v) { return { x: this.x1 * v.W, y: v.gy }; },
+    arch(v) { return { x: 0.9 * v.W, y: v.gy }; },
+  },
+
+  fireflies: {
+    X: [0.15, 0.36, 0.57, 0.78], C: [0.26, 0.47, 0.68],
+    woke(v, j) {
+      const { turn } = v;
+      if (turn.landed > j) return clamp(v.landAge(j) / 0.8);
+      return ['outro', 'arrive', 'done'].includes(turn.phase) ? 1 : 0;
+    },
+    draw(ctx, v) {
+      const { W, H, gy, t, kh, turn } = v;
+      room(ctx, v, '#a3e635');
+      // the hall is dark until the fireflies wake; the way out shows faintly, then lights up
+      ctx.fillStyle = 'rgba(3,6,20,0.82)'; ctx.fillRect(0, 0, W, H);
+      const out = this.woke(v, 2);
+      ctx.save(); ctx.globalAlpha = 0.3 + 0.7 * out;
+      arch(ctx, 0.9 * W, gy, kh * 0.75, kh * 1.3, t, out);
+      ctx.restore();
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      // a little light where the knight starts
+      const g0 = ctx.createRadialGradient(this.X[0] * W, gy - kh * 0.4, 5, this.X[0] * W, gy - kh * 0.4, kh * 1.1);
+      g0.addColorStop(0, 'rgba(120,110,160,0.35)'); g0.addColorStop(1, 'rgba(120,110,160,0)');
+      ctx.fillStyle = g0; ctx.fillRect(0, 0, W, H);
+      this.C.forEach((cx, j) => {
+        const w = this.woke(v, j), x = cx * W;
+        if (w <= 0) return;
+        const g = ctx.createRadialGradient(x, gy - kh * 0.6, 5, x, gy - kh * 0.6, kh * 1.4);
+        g.addColorStop(0, `rgba(190,242,100,${0.45 * w})`); g.addColorStop(1, 'rgba(190,242,100,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      });
+      ctx.restore();
+      // the floor of each lit stretch
+      this.C.forEach((cx, j) => {
+        const w = this.woke(v, j);
+        ctx.fillStyle = `rgba(217,249,157,${0.12 + 0.5 * w})`;
+        ctx.fillRect((cx - 0.105) * W, gy, 0.21 * W, H * 0.012);
+      });
+      // the fireflies: asleep in a heap on the floor, then up in a glowing swirl
+      this.C.forEach((cx, j) => {
+        const w = this.woke(v, j), hint = SHOW(v) === 'input' && turn.stars > j;
+        for (let q = 0; q < 9; q++) {
+          const sx = cx * W + (q - 4) * kh * 0.05, sy = gy - kh * 0.04 - (q % 3) * kh * 0.03;
+          const a = t * (1.2 + q * 0.1) + q * 2.1;
+          const fx = sx + Math.cos(a) * kh * (0.2 + 0.07 * (q % 4)) * w, fy = lerp(sy, gy - kh * (0.55 + 0.12 * ((q * 5) % 7) + 0.18 * Math.sin(a * 0.7 + q * 1.3)), ease(w));
+          const glow = w > 0 ? 0.7 + 0.3 * Math.sin(t * 6 + q) : hint ? 0.6 : 0.18 + 0.12 * Math.sin(t * 1.5 + q);
+          ctx.fillStyle = `rgba(217,249,157,${glow * 0.3})`; ctx.beginPath(); ctx.arc(fx, fy, kh * 0.065, 0, TAU); ctx.fill();
+          ctx.fillStyle = `rgba(236,252,203,${glow})`; ctx.beginPath(); ctx.arc(fx, fy, kh * 0.022, 0, TAU); ctx.fill();
+        }
+      });
+    },
+    knight(v) {
+      const { i, k } = v.turn.play, W = v.W, gy = v.gy;
+      if (i < 0) return { x: this.X[0] * W, y: gy, pose: still(v) };
+      if (v.turn.phase !== 'watch') return { x: this.X[3] * W, y: gy, pose: {} };
+      const a = seg(k, 0.42, 1);
+      return { x: lerp(this.X[i], this.X[i + 1], ease(a)) * W, y: gy, pose: { arm: k < 0.42 ? 'clap' : 'rest', armK: bump(seg(k, 0.05, 0.4)), walk: a > 0 && a < 1 ? v.t * 11 : null } };
+    },
+    end(v) { return { x: this.X[3] * v.W, y: v.gy }; },
+    arch(v) { return { x: 0.9 * v.W, y: v.gy }; },
+  },
+
+  nursery: {
+    x0: 0.16, x1: 0.8, crib: 0.5,
+    // How far along the knight is (0..1): it tiptoes, freezes while the baby stirs, tiptoes on.
+    along(v) {
+      const { i, k } = v.turn.play;
+      if (i < 0) return 0;
+      if (v.turn.phase !== 'watch') return 1;
+      return (i + ease(seg(k, 0, 0.45)) * 0.7 + ease(seg(k, 0.82, 1)) * 0.3) / 3;
+    },
+    stir(v) {
+      const { i, k } = v.turn.play;
+      return v.turn.phase === 'watch' && i >= 0 ? bump(seg(k, 0.45, 0.82)) : 0;
+    },
+    draw(ctx, v) {
+      const { W, H, gy, t, kh, turn } = v;
+      room(ctx, v, '#f9a8d4');
+      // night light and a soft rug
+      ctx.fillStyle = 'rgba(253,230,138,0.12)'; ctx.beginPath(); ctx.arc(0.5 * W, gy - kh * 2.1, kh * 0.9, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(0.5 * W, gy - kh * 2.1, kh * 0.12, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#9d174d55'; ctx.beginPath(); ctx.ellipse(0.5 * W, gy + H * 0.04, W * 0.38, H * 0.03, 0, 0, TAU); ctx.fill();
+      arch(ctx, 0.9 * W, gy, kh * 0.75, kh * 1.3, t);
+      // the crib, behind the knight's path, with the baby dragon asleep in it
+      const cx = this.crib * W, cy = gy - kh * 0.05, cw = kh * 1.2, ch = kh * 0.6;
+      const stir = this.stir(v);
+      ctx.fillStyle = '#fce7f3'; ctx.fillRect(cx - cw / 2, cy - ch * 0.45, cw, ch * 0.45);
+      dragon(ctx, cx - kh * 0.05, cy - ch * 0.38 - stir * kh * 0.08, kh * 0.55, { t, blink: stir < 0.5, flip: true, look: 1 });
+      ctx.fillStyle = '#f9a8d4'; ctx.fillRect(cx - cw / 2, cy - ch * 0.42, cw, ch * 0.2); // blanket
+      ctx.strokeStyle = '#a16207'; ctx.lineWidth = kh * 0.03; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cx - cw / 2, cy - ch); ctx.lineTo(cx + cw / 2, cy - ch); ctx.moveTo(cx - cw / 2, cy - ch * 0.2); ctx.lineTo(cx + cw / 2, cy - ch * 0.2); ctx.stroke();
+      ctx.lineWidth = kh * 0.018;
+      for (let q = 0; q <= 8; q++) { const x = cx - cw / 2 + (q * cw) / 8; ctx.beginPath(); ctx.moveTo(x, cy - ch); ctx.lineTo(x, cy - ch * 0.2); ctx.stroke(); }
+      ctx.lineWidth = kh * 0.04;
+      for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + d * cw / 2, cy - ch * 1.1); ctx.lineTo(cx + d * cw / 2, cy); ctx.stroke(); }
+      // snores, or a little "?" when the baby stirs
+      ctx.font = `800 ${kh * 0.16}px ui-rounded, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if (stir > 0.3) { ctx.fillStyle = `rgba(253,224,71,${stir})`; ctx.fillText('?', cx + kh * 0.1, cy - ch * 1.35); }
+      else for (let q = 0; q < 3; q++) {
+        const a = (t * 0.5 + q / 3) % 1;
+        ctx.fillStyle = `rgba(233,213,255,${bump(a)})`;
+        ctx.fillText('z', cx + kh * (0.1 + a * 0.3), cy - ch * (1.05 + a * 0.8));
+      }
+      // stars on the rug where the knight will freeze, lit as the child earns them
+      for (let j = 0; j < 3; j++) {
+        const x = lerp(this.x0, this.x1, (j + 0.7) / 3) * W;
+        const lit = SHOW(v) === 'input' ? turn.stars > j : turn.landed > j || ['outro', 'arrive', 'done'].includes(turn.phase);
+        star(ctx, x, gy + H * 0.04, kh * 0.06, lit ? '#fde047' : 'rgba(255,255,255,0.18)');
+      }
+    },
+    knight(v) {
+      const { W, gy } = v, a = this.along(v), st = this.stir(v);
+      if (v.turn.play.i < 0) return { x: this.x0 * W, y: gy, pose: still(v) };
+      const moving = v.turn.phase === 'watch' && st < 0.05;
+      return { x: lerp(this.x0, this.x1, a) * W, y: gy, pose: st > 0.05 ? { arm: 'statue', lift: v.kh * 0.02 } : { walk: moving ? v.t * 5 : null, lift: moving ? v.kh * 0.03 : 0 } };
     },
     end(v) { return { x: this.x1 * v.W, y: v.gy }; },
     arch(v) { return { x: 0.9 * v.W, y: v.gy }; },

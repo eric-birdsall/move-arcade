@@ -34,7 +34,15 @@ const T = {
   punch: [1.0, 0.9], punchGain: [0.45, 0.38],
   kneeUp: [0.22, 0.18],
   wingsY: [0.6, 0.75], wingsX: [2.2, 1.9],
+  clap: [0.45, 0.55], clapApart: [0.9, 0.8],
+  still: [0.25, 0.35], // body units a still child may drift within the window
 };
+// Moves that fill stars by holding a pose (one star per second) rather than by repetitions.
+export const HOLD_MOVES = new Set(['wings', 'freeze']);
+const STILL_WARMUP_S = 0.3; // stillness must settle this long before it counts
+const STILL_WINDOW_S = 0.5; // movement is measured over this long
+const STILL_LIMB = 0.4; // weight of the farthest-moving single point
+const STILL_POINTS = [0, 11, 12, 13, 14, 15, 16, 23, 24];
 const pick = (k, kid) => T[k][kid ? 1 : 0];
 
 export class Moves {
@@ -51,12 +59,17 @@ export class Moves {
     this.reachArmed = false;
     this.jumpArmed = false;
     this.squatArmed = false;
+    this.clapArmed = false;
+    this.hist = []; // recent landmark positions, for freeze
+    this.clock = 0;
+    this.stillT = 0;
     this.wasPresent = true;
   }
 
-  // move: jump | march | squat | lean | punch | reach | wings.  key: { rep, dir, holding } from the
+  // move: jump | march | squat | lean | punch | reach | clap | wings | freeze.  key: { rep, dir, holding } from the
   // keyboard (simulator only). Returns { rep: true, dir } | { holding: true } | null.
-  update(body, move, { kid = false, key = null } = {}) {
+  // dt: seconds since the last frame (freeze needs it).
+  update(body, move, { kid = false, key = null, dt = 1 / 30 } = {}) {
     if (!body.present) {
       if (this.wasPresent) { this.reset(); this.wasPresent = false; }
       return keyResult(move, key);
@@ -71,6 +84,8 @@ export class Moves {
       case 'reach': out = this._reach(body); break;
       case 'march': out = this._march(body, kid); break;
       case 'wings': out = wingsOut(body, kid) ? { holding: true } : null; break;
+      case 'clap': out = this._clap(body, kid); break;
+      case 'freeze': out = this._freeze(body, kid, dt) ? { holding: true } : null; break;
     }
     return out || keyResult(move, key);
   }
@@ -122,6 +137,46 @@ export class Moves {
       }
     }
     return hit;
+  }
+
+  // A clap: both hands meet in front of the body, from apart. Hands that cross over (the pause
+  // X) don't count: in a clap each hand stays on its own side.
+  _clap(b, kid) {
+    if (!b.seen(L_WR) || !b.seen(R_WR)) return null;
+    const ls = b.lm[L_SH], rs = b.lm[R_SH], lw = b.lm[L_WR], rw = b.lm[R_WR];
+    const d = Math.hypot(lw.x - rw.x, lw.y - rw.y) / b.s;
+    const side = Math.sign(ls.x - rs.x) || -1; // which way the player's left is in the frame
+    const ownSides = (lw.x - rw.x) * side > -0.1 * b.s;
+    const inFront = lw.y < ls.y + 1.1 * b.s && rw.y < rs.y + 1.1 * b.s;
+    if (d > pick('clapApart', kid)) this.clapArmed = true;
+    if (this.clapArmed && d < pick('clap', kid) && ownSides && inFront) { this.clapArmed = false; return { rep: true, dir: 0 }; }
+    return null;
+  }
+
+  // Freeze: over the last half second, no part of the body strayed far. For each tracked point
+  // take the farthest it has been from where it is now (so a wave or a wiggle at any speed shows
+  // up, while tracking jitter stays small); the body's average of those, or one limb moving a
+  // lot, must stay under the limit. A settled stillness counts; a big move starts the settling
+  // again (stars already earned stay).
+  _freeze(b, kid, dt) {
+    this.clock += dt;
+    const pts = STILL_POINTS.filter((i) => b.seen(i)).map((i) => ({ i, x: b.lm[i].x, y: b.lm[i].y }));
+    this.hist.push({ t: this.clock, pts });
+    while (this.hist.length > 1 && this.clock - this.hist[0].t > STILL_WINDOW_S) this.hist.shift();
+    if (this.clock - this.hist[0].t < STILL_WINDOW_S * 0.85) return false;
+    let sum = 0, n = 0, most = 0;
+    for (const p of pts) {
+      let far = 0, found = false;
+      for (const h of this.hist) {
+        const q = h.pts.find((r) => r.i === p.i);
+        if (q) { found = true; far = Math.max(far, Math.hypot(p.x - q.x, p.y - q.y)); }
+      }
+      if (found) { sum += far; most = Math.max(most, far); n++; }
+    }
+    if (n < 4) { this.stillT = 0; return false; }
+    const v = Math.max(sum / n, most * STILL_LIMB) / b.s;
+    if (v < pick('still', kid)) this.stillT += dt; else this.stillT = 0;
+    return this.stillT > STILL_WARMUP_S;
   }
 
   // A reach: either hand up above the head, from hands down at the shoulders or lower.
@@ -182,6 +237,6 @@ export function wingsOut(b, kid = false) {
 
 function keyResult(move, key) {
   if (!key) return null;
-  if (move === 'wings') return key.holding ? { holding: true } : null;
+  if (HOLD_MOVES.has(move)) return key.holding ? { holding: true } : null;
   return key.rep ? { rep: true, dir: key.dir || 0 } : null;
 }

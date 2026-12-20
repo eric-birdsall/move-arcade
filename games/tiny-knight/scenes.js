@@ -4,8 +4,9 @@
 // A scene says what the child is asked to do (cue, move, target) and how the knight plays it
 // back afterwards (step, land, outro). Scenes never pick what comes next: route.js does.
 //
-//   move    which detector counts it (sense.js): jump | march | squat | lean | punch | reach | wings
-//   target  how many stars (repetitions, or seconds held for wings)
+//   move    which detector counts it (sense.js): jump | march | squat | lean | punch | reach | clap
+//           | wings | freeze  (wings and freeze are held: one star per second)
+//   target  how many stars (repetitions, or seconds held)
 //   step    seconds of knight playback per accepted action
 //   land    fraction of a step at which it lands (a star flashes, a chime plays)
 //   lead    seconds of "Watch me!" before the first playback step
@@ -13,7 +14,9 @@
 //   remind  what is said when the child stops for a while, by how many moves are left
 //   praise  what the knight says once playback is done
 
-export const CASTLE = ['moat', 'gatehouse', 'tunnel', 'clock', 'wall', 'wing', 'bridge'];
+// Every castle scene. Each adventure plays CLIMB of them (route.js picks which).
+export const CASTLE = ['moat', 'gatehouse', 'tunnel', 'clock', 'wall', 'wing', 'bridge', 'fireflies', 'nursery'];
+export const CLIMB = 7; // castle rooms per adventure = pennant slots on the map
 export const SHIELDS = ['crystal', 'sparks', 'stars'];
 export const FINAL = 'sunbeam';
 
@@ -66,6 +69,20 @@ export const SCENES = {
     remind: { 1: 'Keep your arms out like wings!', 2: 'Keep your arms out like wings!', 3: 'Arms out like wings. Hold for three!' },
     step: 1.0, land: 0.9, lead: 1.6, outro: 0.8,
     praise: 'Wheee! I can fly!',
+  },
+  fireflies: {
+    kind: 'castle', move: 'clap', target: 3,
+    cue: 'Clap three times!',
+    remind: { 1: 'One more clap!', 2: 'Two more claps!', 3: 'Clap three times!' },
+    step: 1.3, land: 0.35, lead: 1.1, outro: 0.6,
+    praise: 'The fireflies lit the way!',
+  },
+  nursery: {
+    kind: 'castle', move: 'freeze', target: 3, hold: true,
+    cue: 'Freeze like a statue! Hold still for three!',
+    remind: { 1: 'Hold still like a statue!', 2: 'Hold still like a statue!', 3: 'Freeze like a statue! Hold still for three!' },
+    step: 1.5, land: 0.6, lead: 1.1, outro: 0.6,
+    praise: 'Shh! The baby dragon is still asleep!',
   },
 
   // ---------- the rooftop: three shield rings, then the sunbeam ----------

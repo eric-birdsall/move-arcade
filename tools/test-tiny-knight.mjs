@@ -1,12 +1,14 @@
 // Tiny Knight checks: node tools/test-tiny-knight.mjs
-// Route: every castle order (5,040) × every shield order (6) awards seven pennants, breaks three
-// rings and fires the sunbeam once; replays open in a different room. Turn: the child sets the
+// Route: every pick of 7 of the 9 castle rooms in every order (181,440) × every shield order (6)
+// awards seven pennants, breaks three rings and fires the sunbeam once; replays open in a
+// different room; climbs keep the variety rule. Turn: the child sets the
 // pace, playback lands exactly once per star, extra moves during playback earn nothing.
-// Sense: held punches and crouches don't repeat, either lean side can start, flight time keeps.
-import { Route, shuffle } from '../games/tiny-knight/route.js';
+// Sense: held punches and crouches don't repeat, either lean side can start, flight time keeps,
+// claps need the hands apart again, freeze needs real stillness.
+import { Route, shuffle, varietyOk } from '../games/tiny-knight/route.js';
 import { Turn } from '../games/tiny-knight/turn.js';
 import { Moves, wingsOut } from '../games/tiny-knight/sense.js';
-import { SCENES, CASTLE, SHIELDS, FINAL } from '../games/tiny-knight/scenes.js';
+import { SCENES, CASTLE, CLIMB, SHIELDS, FINAL } from '../games/tiny-knight/scenes.js';
 
 let fails = 0, passes = 0;
 const ok = (cond, msg) => { if (!cond) { fails++; console.log('FAIL', msg); } else { passes++; if (!process.env.QUIET) console.log('ok  ', msg); } };
@@ -17,55 +19,61 @@ function perms(a) {
 }
 
 // ---------- route ----------
-{
-  const castleOrders = perms(CASTLE), shieldOrders = perms(SHIELDS);
-  ok(castleOrders.length === 5040 && shieldOrders.length === 6, `5,040 castle orders and 6 shield orders (${castleOrders.length} × ${shieldOrders.length})`);
-  const r = new Route();
-  let bad = 0, seen = new Set();
-  for (const castle of castleOrders) for (const shields of shieldOrders) {
-    r.newAdventure({ castle, shields });
-    const order = [];
-    let pennantsOk = true, guard = 0;
-    while (!r.done && guard++ < 20) {
-      const id = r.current;
-      order.push(id);
-      // A stale report for some other stop, and a repeat, are both ignored.
-      if (r.complete('nope') !== null) pennantsOk = false;
-      const before = r.pennants + r.ringsBroken + r.sunbeams;
-      r.complete(id);
-      if (r.complete(id) !== null && !r.done) pennantsOk = false;
-      if (r.pennants + r.ringsBroken + r.sunbeams !== before + 1) pennantsOk = false;
-      if (SCENES[id].kind === 'shield' && r.ringsLeft !== 3 - r.ringsBroken) pennantsOk = false;
-    }
-    const expect = [...castle, ...shields, FINAL];
-    if (!(pennantsOk && r.done && r.pennants === 7 && r.ringsBroken === 3 && r.sunbeams === 1 && order.join() === expect.join())) bad++;
-    seen.add(order.join());
-  }
-  ok(bad === 0, `all 30,240 adventures: seven pennants, three rings, one sunbeam, in route order (${bad} bad)`);
-  ok(seen.size === 30240, `30,240 different adventures (${seen.size})`);
+// Every ordered pick of k items from a list.
+function picks(a, k) {
+  if (k === 0) return [[]];
+  return a.flatMap((x, i) => picks([...a.slice(0, i), ...a.slice(i + 1)], k - 1).map((p) => [x, ...p]));
 }
 {
+  const castleOrders = picks(CASTLE, CLIMB), shieldOrders = perms(SHIELDS);
+  const nAdv = castleOrders.length * shieldOrders.length;
+  ok(CASTLE.length === 9 && castleOrders.length === 181440 && shieldOrders.length === 6, `${castleOrders.length.toLocaleString('en')} castle orders (7 of 9) and 6 shield orders`);
   const r = new Route();
-  let same = 0, opened = new Set();
-  for (let i = 0; i < 3000; i++) {
+  let bad = 0, runs = 0;
+  for (const castle of castleOrders) for (const shields of shieldOrders) {
+    r.newAdventure({ castle, shields });
+    const expect = [...castle, ...shields, FINAL];
+    let good = true, n = 0;
+    while (!r.done && n < 20) {
+      const id = r.current;
+      if (id !== expect[n++]) good = false;
+      // A stale report for some other stop, and a repeat, are both ignored.
+      if (r.complete('nope') !== null) good = false;
+      const before = r.pennants + r.ringsBroken + r.sunbeams;
+      r.complete(id);
+      if (r.complete(id) !== null && !r.done) good = false;
+      if (r.pennants + r.ringsBroken + r.sunbeams !== before + 1) good = false;
+    }
+    if (!(good && n === expect.length && r.done && r.pennants === 7 && r.ringsBroken === 3 && r.sunbeams === 1)) bad++;
+    runs++;
+  }
+  // Each run followed its own distinct forced order, so the adventures are all different.
+  ok(bad === 0 && runs === 1088640 && nAdv === runs, `all ${runs.toLocaleString('en')} adventures: seven pennants, three rings, one sunbeam, in route order (${bad} bad)`);
+}
+{
+  ok(varietyOk(['moat', 'wall', 'crystal', 'clock']), 'the same move twice, apart, is fine');
+  ok(!varietyOk(['moat', 'crystal']), 'the same move twice in a row is not');
+  ok(!varietyOk(['moat', 'wall', 'crystal', 'clock', 'moat']), 'a move three times is not');
+  const r = new Route();
+  let same = 0, badRoute = 0, opened = new Set(), played = new Set(), last = new Set();
+  for (let i = 0; i < 5000; i++) {
     const prev = r.castle[0];
     r.newAdventure();
     if (r.castle[0] === prev) same++;
-    opened.add(r.castle[0]);
-    if (new Set(r.castle).size !== 7 || new Set(r.shields).size !== 3 || r.stops.at(-1) !== FINAL) same += 1000;
-    if (r.pennants || r.ringsBroken || r.sunbeams || r.pos) same += 1000;
+    opened.add(r.castle[0]); last.add(r.castle[CLIMB - 1]); r.castle.forEach((id) => played.add(id));
+    if (r.castle.length !== CLIMB || new Set(r.castle).size !== CLIMB || !r.castle.every((id) => CASTLE.includes(id)) || !varietyOk(r.castle)) badRoute++;
+    if (new Set(r.shields).size !== 3 || r.stops.at(-1) !== FINAL || r.pennants || r.ringsBroken || r.sunbeams || r.pos) badRoute++;
   }
-  ok(same === 0, `a replay always opens in a different room, with a fresh route (${same})`);
-  ok(opened.size === 7, `any scene can open the climb (${opened.size} openers)`);
-  const last = new Set();
-  for (let i = 0; i < 500; i++) last.add(new Route().castle[6]);
-  ok(last.size === 7, `any scene can close the climb (${last.size})`);
+  ok(same === 0, `a replay always opens in a different room (${same})`);
+  ok(badRoute === 0, `every new adventure: seven different rooms, variety kept, fresh progress (${badRoute})`);
+  ok(opened.size === 9 && last.size === 9 && played.size === 9, `any of the nine rooms can open, close or appear (${opened.size}, ${last.size}, ${played.size})`);
   ok(shuffle([1, 2, 3]).length === 3, 'shuffle keeps every item');
 }
 {
   // Shield rings: the active ring works from the outside in.
-  const r = new Route().newAdventure({ castle: CASTLE, shields: SHIELDS });
-  CASTLE.forEach((id) => r.complete(id));
+  const castle = CASTLE.slice(0, CLIMB);
+  const r = new Route().newAdventure({ castle, shields: SHIELDS });
+  castle.forEach((id) => r.complete(id));
   const rings = [];
   while (SCENES[r.current]?.kind === 'shield') { rings.push(r.activeRing); r.complete(r.current); }
   ok(rings.join() === '0,1,2' && r.current === FINAL && r.activeRing === -1, `rings break outside in, then the sunbeam (${rings})`);
@@ -174,7 +182,7 @@ const REP = { rep: true, dir: 0 };
 
 // ---------- sense ----------
 // A standing body in mirrored frame px, shoulder width 100. Options move the parts.
-function body({ lean = 0, lw = 'down', rw = 'down', knee = [0, 0], legs = true, jumping = false, squatting = false, events = [] } = {}) {
+function body({ lean = 0, lw = 'down', rw = 'down', knee = [0, 0], legs = true, jumping = false, squatting = false, events = [], jitter = 0, dx = 0 } = {}) {
   const s = 100, sy = 300, cx = 640;
   const lm = Array.from({ length: 33 }, () => ({ x: cx, y: sy, z: 0, v: 0.99 }));
   lm[11] = { x: cx - 50, y: sy, z: 0, v: 0.99 }; lm[12] = { x: cx + 50, y: sy, z: 0, v: 0.99 };
@@ -190,12 +198,17 @@ function body({ lean = 0, lw = 'down', rw = 'down', knee = [0, 0], legs = true, 
     if (kind === 'up') return { x: S.x, y: S.y - 150, z: 0 };
     if (kind === 'wing') return { x: S.x + out * 140, y: S.y + 5, z: 0 };
     if (kind === 'chest') return { x: S.x - out * 20, y: S.y + 30, z: 0 };
+    if (kind === 'clap') return { x: cx + out * 8, y: S.y + 40, z: 0 };
+    if (kind === 'cross') return { x: cx - out * 15, y: S.y + 20, z: 0 }; // wrists past each other
   };
   lm[15] = { ...hand(11, lw, -1), v: 0.99 };
   lm[16] = { ...hand(12, rw, 1), v: 0.99 };
+  for (const p of lm) { p.x += dx + (rand() - 0.5) * jitter; p.y += (rand() - 0.5) * jitter; }
   const seen = (i) => lm[i].v >= 0.5;
   return { present: true, lm, s, legs: legs && seen(25), seen, lean, events, jumping, squatting };
 }
+let seed = 7;
+function rand() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
 const feed = (mv, move, frames, opts) => frames.map((b) => mv.update(b, move, opts)).filter(Boolean);
 const rep = (b, n) => Array(n).fill(b);
 {
@@ -255,6 +268,31 @@ const rep = (b, n) => Array(n).fill(b);
   const mv = new Moves();
   const got = feed(mv, 'wings', [body({ lw: 'wing', rw: 'wing' }), body(), body({ lw: 'wing', rw: 'wing' })], {});
   ok(got.length === 2 && got.every((g) => g.holding), 'wings report a hold each frame they are out');
+}
+{
+  const mv = new Moves();
+  const claps = feed(mv, 'clap', [body(), body({ lw: 'clap', rw: 'clap' }), ...rep(body({ lw: 'clap', rw: 'clap' }), 20), body(), body({ lw: 'clap', rw: 'clap' })], {});
+  ok(claps.length === 2, `clap, hold the hands together, apart, clap: two (${claps.length})`);
+  const mv2 = new Moves();
+  ok(feed(mv2, 'clap', [body(), body({ lw: 'cross', rw: 'cross' }), body()], {}).length === 0, 'crossing the arms for the pause X is not a clap');
+  const mv3 = new Moves();
+  ok(feed(mv3, 'clap', [body({ lw: 'clap', rw: 'clap' })], {}).length === 0, 'hands already together when the set starts: apart first');
+}
+{
+  // Freeze: tracking jitter of a still child counts; dancing doesn't. 30 fps.
+  const opts = { dt: 1 / 30 };
+  const mv = new Moves();
+  const still = feed(mv, 'freeze', Array.from({ length: 60 }, () => body({ jitter: 4 })), opts).length;
+  ok(still > 30 && still < 60, `two seconds standing still (camera jitter): ${still} of 60 frames held (after settling)`);
+  const mv2 = new Moves();
+  const dance = feed(mv2, 'freeze', Array.from({ length: 90 }, (_, f) => body({ lw: f % 10 < 5 ? 'up' : 'down', rw: f % 10 < 5 ? 'down' : 'up', dx: Math.sin(f / 3) * 40 })), opts).length;
+  ok(dance === 0, `three seconds of dancing: nothing held (${dance})`);
+  const mv4 = new Moves();
+  const wave = feed(mv4, 'freeze', Array.from({ length: 90 }, (_, f) => body({ jitter: 4, rw: f % 12 < 6 ? 'up' : 'wing' })), opts).length;
+  ok(wave === 0, `standing still but waving one arm is not a freeze (${wave})`);
+  const mv3 = new Moves();
+  const sway = feed(mv3, 'freeze', Array.from({ length: 90 }, (_, f) => body({ dx: f * 3 })), opts).length;
+  ok(sway === 0, `walking across the room is not a freeze (${sway})`);
 }
 {
   // Tracking drops mid-set: wait for a neutral pose when the player is back.

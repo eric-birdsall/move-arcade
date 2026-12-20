@@ -1,14 +1,16 @@
 // Tiny Knight route controller: owns the shuffled adventure and nothing else.
 //
-// One adventure = the seven castle scenes in a shuffled order, then the three shield rings in
-// their own shuffled order, then the sunbeam. That is 7! × 3! = 30,240 possible adventures.
+// One adventure = seven castle scenes picked from the library (CASTLE) in a shuffled order,
+// then the three shield rings in their own shuffled order, then the sunbeam. With nine castle
+// scenes that is 9!/2! × 3! = 1,088,640 possible adventures.
+// Variety rule for the climb: never the same move twice in a row, and no move more than twice.
 // The route survives pauses and tracking drops (it only changes when a stop reports done);
 // a fresh shuffle happens only in newAdventure().
 //
 // Scenes report completion once with complete(id). A report for anything but the current stop
 // (a late or repeated one) is ignored, so no stop can be skipped or counted twice.
 
-import { CASTLE, SHIELDS, FINAL, SCENES } from './scenes.js';
+import { CASTLE, CLIMB, SHIELDS, FINAL, SCENES } from './scenes.js';
 
 export function shuffle(list, rnd = Math.random) {
   const a = list.slice();
@@ -17,6 +19,16 @@ export function shuffle(list, rnd = Math.random) {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
+}
+
+// Does this climb keep the variety rule?
+export function varietyOk(castle) {
+  const moves = castle.map((id) => SCENES[id].move), count = {};
+  for (let i = 0; i < moves.length; i++) {
+    if (i && moves[i] === moves[i - 1]) return false;
+    if ((count[moves[i]] = (count[moves[i]] || 0) + 1) > 2) return false;
+  }
+  return true;
 }
 
 export class Route {
@@ -30,12 +42,14 @@ export class Route {
   // `force` ({castle, shields}) fixes the order, for tests.
   newAdventure(force = null) {
     const prev = this.castle?.[0] ?? this.lastOpener;
-    let castle = force?.castle ? force.castle.slice() : shuffle(CASTLE, this.rnd);
-    if (!force?.castle && prev && castle[0] === prev) {
-      // Swap the repeated opener with any other scene, so every other scene stays equally likely.
-      const j = 1 + Math.floor(this.rnd() * (castle.length - 1));
-      [castle[0], castle[j]] = [castle[j], castle[0]];
+    let castle = force?.castle?.slice();
+    // Draw until the climb keeps the variety rule and opens somewhere new: every such climb is
+    // equally likely.
+    for (let tries = 0; !castle && tries < 1000; tries++) {
+      const c = shuffle(CASTLE, this.rnd).slice(0, CLIMB);
+      if ((!prev || c[0] !== prev) && varietyOk(c)) castle = c;
     }
+    if (!castle) throw new Error('no castle route keeps the variety rule');
     this.lastOpener = prev;
     this.castle = castle;
     this.shields = force?.shields ? force.shields.slice() : shuffle(SHIELDS, this.rnd);
