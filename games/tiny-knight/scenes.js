@@ -16,6 +16,19 @@
 
 // Every castle scene. Each adventure plays CLIMB of them (route.js picks which).
 export const CASTLE = ['moat', 'gatehouse', 'tunnel', 'clock', 'wall', 'wing', 'bridge', 'fireflies', 'nursery'];
+// What to say after near misses: the move almost counted. One line per move.
+export const ALMOST = {
+  jump: 'So close! Jump a little higher!',
+  march: 'So close! Lift your knees a little higher!',
+  squat: 'So close! Squat a little lower!',
+  lean: 'So close! Lean a little more!',
+  punch: 'So close! Punch a little farther!',
+  reach: 'So close! Reach a little higher!',
+  clap: 'So close! Bring your hands all the way together!',
+  wings: 'So close! Arms out wide, like wings!',
+  freeze: 'So close! Stay very, very still!',
+};
+
 export const CLIMB = 7; // castle rooms per adventure = pennant slots on the map
 export const SHIELDS = ['crystal', 'sparks', 'stars'];
 export const FINAL = 'sunbeam';

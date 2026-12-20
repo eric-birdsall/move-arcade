@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-20T16:00:00-07:00',
+    title: 'Tiny Knight: no getting stuck',
+    items: [
+      'The next star fills up as your move gets close, and wiggles when it almost counts, with a tip like "So close! Jump a little higher!"',
+      'Keep trying and the move counts anyway: "Great try! That counts!"',
+      'After a while without a star, grown-ups can tap a button to count a move.',
+    ],
+  },
+  {
     time: '2026-12-20T14:00:00-07:00',
     title: 'Tiny Knight: two new rooms',
     items: [

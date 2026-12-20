@@ -7,6 +7,11 @@
 // returns this frame's accepted move: { rep: true, dir } or { holding: true }, or null.
 // Landmarks are mirrored frame px (index 11 = the player's left shoulder, on screen left).
 // Distances are in body units (scale ≈ shoulder width), so distance from the camera doesn't matter.
+//
+// Every frame Moves also says how close the current attempt is to counting: `near` (0..1), and
+// `miss` (the attempt's best, when an attempt got at least halfway and then fell back without
+// counting, else 0). The game fills the next star with `near` and wiggles it on a miss; the turn
+// uses both to accept a move that a trying child can't quite get counted.
 
 const L_SH = 11, R_SH = 12, L_WR = 15, R_WR = 16, NOSE = 0;
 const L_HIP = 23, R_HIP = 24, L_KN = 25, R_KN = 26;
@@ -23,6 +28,7 @@ export function readBody(input) {
     present: true, lm, s: m.scale, legs, seen,
     lean: input.signals?.lean ?? 0,
     events: input.events || [],
+    height: input.signals?.height ?? 0,
     jumping: !!input.signals?.jumping,
     squatting: !!input.signals?.squatting,
   };
@@ -43,6 +49,10 @@ const STILL_WARMUP_S = 0.3; // stillness must settle this long before it counts
 const STILL_WINDOW_S = 0.5; // movement is measured over this long
 const STILL_LIMB = 0.4; // weight of the farthest-moving single point
 const STILL_POINTS = [0, 11, 12, 13, 14, 15, 16, 23, 24];
+const JUMP_UP = 0.3, SQUAT_DOWN = 0.4; // engine/signals.js: body heights where a jump / squat counts
+const TRY_HI = 0.5; // an attempt that got this close...
+const TRY_LO = 0.2; // ...and fell back to this without counting is a near miss
+const clamp01 = (x) => (x > 0 ? (x < 1 ? x : 1) : 0);
 const pick = (k, kid) => T[k][kid ? 1 : 0];
 
 export class Moves {
@@ -64,18 +74,24 @@ export class Moves {
     this.clock = 0;
     this.stillT = 0;
     this.wasPresent = true;
+    this.near = 0;
+    this.miss = 0;
+    this.tryPeak = 0;
+    this.stillV = 9;
   }
 
   // move: jump | march | squat | lean | punch | reach | clap | wings | freeze.  key: { rep, dir, holding } from the
   // keyboard (simulator only). Returns { rep: true, dir } | { holding: true } | null.
   // dt: seconds since the last frame (freeze needs it).
   update(body, move, { kid = false, key = null, dt = 1 / 30 } = {}) {
+    this.miss = 0;
     if (!body.present) {
       if (this.wasPresent) { this.reset(); this.wasPresent = false; }
       return keyResult(move, key);
     }
     this.wasPresent = true;
     let out = null;
+    this.near = 0;
     switch (move) {
       case 'jump': out = this._jump(body); break;
       case 'squat': out = this._squat(body); break;
@@ -87,7 +103,73 @@ export class Moves {
       case 'clap': out = this._clap(body, kid); break;
       case 'freeze': out = this._freeze(body, kid, dt) ? { holding: true } : null; break;
     }
+    this._nearFor(body, move, kid);
+    if (!HOLD_MOVES.has(move)) this._trackTry(!!out);
     return out || keyResult(move, key);
+  }
+
+  // How close this frame's attempt is to counting, 0..1. Zero while a detector still waits for
+  // its reset pose, so resting or holding the last pose never looks like trying.
+  _nearFor(b, move, kid) {
+    let n = 0;
+    switch (move) {
+      case 'jump': n = this.jumpArmed ? (b.height || 0) / JUMP_UP : 0; break;
+      case 'squat': n = this.squatArmed ? -(b.height || 0) / SQUAT_DOWN : 0; break;
+      case 'lean': n = this.leanArmed ? Math.abs(b.lean) / pick('lean', kid) : 0; break;
+      case 'punch':
+        for (let i = 0; i < 2; i++) {
+          const a = this.arm[i], sh = b.lm[L_SH + i], wr = b.lm[L_WR + i];
+          if (!a.armed || !b.seen(L_WR + i)) continue;
+          const dz = Number.isFinite(wr.z) && Number.isFinite(sh.z) ? (wr.z - sh.z) * 0.8 : 0;
+          const ext = Math.hypot(wr.x - sh.x, wr.y - sh.y, dz) / b.s;
+          const high = clamp01((sh.y + 1.2 * b.s - wr.y) / (0.6 * b.s)); // 1 at chest height or above
+          n = Math.max(n, Math.min(1, (ext - a.min) / pick('punchGain', kid)) * high);
+        }
+        break;
+      case 'reach':
+        if (this.reachArmed) {
+          const top = b.lm[NOSE].y - 0.2 * b.s;
+          for (let i = 0; i < 2; i++) {
+            if (!b.seen(L_WR + i)) continue;
+            const base = b.lm[L_SH + i].y + 0.3 * b.s;
+            n = Math.max(n, (base - b.lm[L_WR + i].y) / (base - top));
+          }
+        }
+        break;
+      case 'march':
+        if (!this.kneeArmed) break;
+        if (b.legs) {
+          for (let i = 0; i < 2; i++) n = Math.max(n, (b.lm[R_KN - i].y - b.lm[L_KN + i].y) / b.s / pick('kneeUp', kid));
+        } else {
+          for (let i = 0; i < 2; i++) if (b.seen(L_WR + i)) n = Math.max(n, ((b.lm[L_SH + i].y - b.lm[L_WR + i].y) / b.s + 1.3) / 0.75);
+        }
+        break;
+      case 'clap': {
+        if (!this.clapArmed || !b.seen(L_WR) || !b.seen(R_WR)) break;
+        const ls = b.lm[L_SH], rs = b.lm[R_SH], lw = b.lm[L_WR], rw = b.lm[R_WR];
+        if (lw.y > ls.y + 1.1 * b.s || rw.y > rs.y + 1.1 * b.s) break; // hands down at the sides
+        const d = Math.hypot(lw.x - rw.x, lw.y - rw.y) / b.s, apart = pick('clapApart', kid);
+        n = (apart - d) / (apart - pick('clap', kid));
+        break;
+      }
+      case 'wings': {
+        if (!b.seen(L_WR) || !b.seen(R_WR)) break;
+        const ls = b.lm[L_SH], rs = b.lm[R_SH], lw = b.lm[L_WR], rw = b.lm[R_WR];
+        const sw = Math.hypot(ls.x - rs.x, ls.y - rs.y) || b.s, tol = pick('wingsY', kid) * sw;
+        const level = 2 - Math.max(Math.abs(lw.y - ls.y), Math.abs(rw.y - rs.y)) / tol; // 1 in the band, 0 at twice its height
+        n = Math.min(level, Math.abs(lw.x - rw.x) / (pick('wingsX', kid) * sw));
+        break;
+      }
+      case 'freeze': { const st = pick('still', kid); n = (3 * st - this.stillV) / (2 * st); break; }
+    }
+    this.near = clamp01(n);
+  }
+
+  // A near miss: the attempt got at least halfway, then fell back without counting.
+  _trackTry(counted) {
+    if (counted) { this.tryPeak = 0; return; }
+    this.tryPeak = Math.max(this.tryPeak, this.near);
+    if (this.tryPeak >= TRY_HI && this.near <= TRY_LO) { this.miss = this.tryPeak; this.tryPeak = 0; }
   }
 
   _jump(b) {
@@ -173,8 +255,9 @@ export class Moves {
       }
       if (found) { sum += far; most = Math.max(most, far); n++; }
     }
-    if (n < 4) { this.stillT = 0; return false; }
+    if (n < 4) { this.stillT = 0; this.stillV = 9; return false; }
     const v = Math.max(sum / n, most * STILL_LIMB) / b.s;
+    this.stillV = v;
     if (v < pick('still', kid)) this.stillT += dt; else this.stillT = 0;
     return this.stillT > STILL_WARMUP_S;
   }

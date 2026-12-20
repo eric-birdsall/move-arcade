@@ -70,6 +70,7 @@ const sfx = {
   pop: () => { tone(500, 0.12, { type: 'square', vol: 0.06, slide: 1500 }); [1047, 1319, 1568].forEach((f, i) => tone(f, 0.2, { type: 'triangle', vol: 0.07, delay: 0.08 + i * 0.06 })); },
   fanfare: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.24, { type: 'triangle', vol: 0.1, delay: i * 0.1 })),
   hic: () => { tone(700, 0.08, { type: 'square', vol: 0.06, slide: 1100 }); },
+  almost: () => tone(392, 0.16, { type: 'triangle', vol: 0.05, slide: 330 }),
   morning: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3, { type: 'triangle', vol: 0.1, delay: i * 0.13 })),
 };
 const LAND_SFX = { clock: 'bell', wall: 'bonk', gatehouse: 'whoosh', stars: 'bonk', sparks: 'bonk', crystal: 'land' };
@@ -86,6 +87,20 @@ export const tinyKnight = {
     this.engine = engine;
     this.engine.ui.prompt(null);
     this.moves = new Moves();
+    // Grown-up help: shows after a while without a star; a real tap or click counts one move.
+    // No data-hover, so a child's hand hovering over it never presses it.
+    this.helpBtn = document.createElement('button');
+    this.helpBtn.type = 'button';
+    this.helpBtn.className = 'tk-help';
+    this.helpBtn.textContent = 'Grown-ups: tap to count a move';
+    this.helpBtn.style.cssText = 'position:fixed;right:16px;bottom:16px;display:none;padding:10px 16px;border-radius:14px;'
+      + 'border:2px solid rgba(255,255,255,0.7);background:rgba(15,23,42,0.75);color:#fff;font:700 16px ui-rounded,system-ui,sans-serif;cursor:pointer';
+    this.helpBtn.addEventListener('pointerdown', (e) => {
+      if (!e.isTrusted) return;
+      e.preventDefault();
+      if (this.mode === 'stop' && this.turn?.helpOpen) this.turn.help();
+    });
+    engine.ui.gameLayer.appendChild(this.helpBtn);
     this._onKey = (e) => this._key(e);
     addEventListener('keydown', this._onKey);
     addEventListener('keyup', this._onKey);
@@ -93,6 +108,7 @@ export const tinyKnight = {
   },
 
   stop() {
+    this.helpBtn?.remove();
     removeEventListener('keydown', this._onKey);
     removeEventListener('keyup', this._onKey);
   },
@@ -118,6 +134,8 @@ export const tinyKnight = {
     this.parts = [];
     this.badgePop = 0;
     this.demoPulse = 0;
+    this.nearShow = 0;
+    this.wiggle = 0;
     this.keyRep = null;
     this.keyHold = false;
     this.lastKnight = null;
@@ -154,6 +172,8 @@ export const tinyKnight = {
     this.W = input.W; this.H = input.H;
     this.badgePop = Math.max(0, this.badgePop - dt * 2.5);
     this.demoPulse = Math.max(0, this.demoPulse - dt);
+    this.wiggle = Math.max(0, this.wiggle - dt);
+    if (this.helpBtn) this.helpBtn.style.display = this.mode === 'stop' && !this.entryT && this.turn?.helpOpen ? 'block' : 'none';
     this._updateParts(dt);
 
     if (this.mode === 'opening') {
@@ -176,7 +196,14 @@ export const tinyKnight = {
       // The detectors run every frame (so they always know the pose), but only count while it's
       // the child's turn.
       const act = this.moves.update(body, turn.s.move, { kid: this.kid, key, dt });
-      const ev = turn.update(dt, turn.inputOpen ? act : null, { away: !body.present && !key });
+      const open = turn.inputOpen;
+      // How close the attempt is: shown in the next star (rises fast, falls slowly).
+      this.nearShow = open ? Math.max(this.moves.near, this.nearShow - dt * 1.2) : 0;
+      const ev = turn.update(dt, open ? act : null, {
+        away: !body.present && !key,
+        near: open ? this.moves.near : 0,
+        miss: open ? this.moves.miss : 0,
+      });
       for (const e of ev) this._event(e);
       return;
     }
@@ -214,7 +241,17 @@ export const tinyKnight = {
       case 'star':
         sfx.star(e.n);
         this._sparkle(this.starPos?.[e.n - 1]);
-        say(NUM[e.n], { force: true });
+        this.nearShow = 0;
+        // The safety net counted it: praise the effort (a grown-up's tap just counts).
+        say(e.helped === 'trying' ? 'Great try! That counts!' : NUM[e.n], { force: true });
+        break;
+      case 'miss':
+        this.wiggle = 0.6;
+        sfx.almost();
+        break;
+      case 'almost':
+        this.demoPulse = 2;
+        say(e.text, { force: true });
         break;
       case 'other':
       case 'remind':
@@ -482,6 +519,9 @@ export const tinyKnight = {
         const age = this.landT[j] === undefined ? 99 : this.time - this.landT[j];
         const flash = age < 0.5 ? 1 - age / 0.5 : 0;
         const r2 = r * (filled ? 1.1 : 0.9) * (1 + flash * 0.6);
+        const next = j === turn.stars && turn.phase === 'input';
+        // a near miss wiggles the star that was almost earned
+        const wx = next && this.wiggle > 0 ? Math.sin(this.wiggle * 40) * r * 0.25 * (this.wiggle / 0.6) : 0;
         if (flash > 0) {
           const g = ctx.createRadialGradient(x, y, 1, x, y, r * 3);
           g.addColorStop(0, `rgba(255,255,255,${0.8 * flash})`); g.addColorStop(1, 'rgba(255,255,255,0)');
@@ -493,7 +533,17 @@ export const tinyKnight = {
           star(ctx, x, y, r2, 'rgba(255,255,255,0.25)', 'rgba(255,255,255,0.8)', 3);
           ctx.strokeStyle = '#fde047'; ctx.lineWidth = 5;
           ctx.beginPath(); ctx.arc(x, y, r * 1.4, -Math.PI / 2, -Math.PI / 2 + part * TAU); ctx.stroke();
-        } else star(ctx, x, y, r2, filled ? '#fde047' : 'rgba(255,255,255,0.25)', filled ? '#ca8a04' : 'rgba(255,255,255,0.8)', 3);
+        } else {
+          star(ctx, x + wx, y, r2, filled ? '#fde047' : 'rgba(255,255,255,0.25)', filled ? '#ca8a04' : 'rgba(255,255,255,0.8)', 3);
+          if (next && this.nearShow > 0.05) {
+            // the next star fills from the bottom as the move gets close to counting
+            const h = r2 * 2 * 0.85 * this.nearShow; // never looks quite full: full means earned
+            ctx.save();
+            ctx.beginPath(); ctx.rect(x + wx - r2 * 1.2, y + r2 - h, r2 * 2.4, h); ctx.clip();
+            star(ctx, x + wx, y, r2, 'rgba(253,224,71,0.5)', 'rgba(255,255,255,0.8)', 3);
+            ctx.restore();
+          }
+        }
       }
       // the looping demonstration beside the stars, while it's the child's turn
       if (turn.phase === 'input' || turn.phase === 'intro') {

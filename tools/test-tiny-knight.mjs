@@ -182,7 +182,7 @@ const REP = { rep: true, dir: 0 };
 
 // ---------- sense ----------
 // A standing body in mirrored frame px, shoulder width 100. Options move the parts.
-function body({ lean = 0, lw = 'down', rw = 'down', knee = [0, 0], legs = true, jumping = false, squatting = false, events = [], jitter = 0, dx = 0 } = {}) {
+function body({ height = 0, lean = 0, lw = 'down', rw = 'down', knee = [0, 0], legs = true, jumping = false, squatting = false, events = [], jitter = 0, dx = 0 } = {}) {
   const s = 100, sy = 300, cx = 640;
   const lm = Array.from({ length: 33 }, () => ({ x: cx, y: sy, z: 0, v: 0.99 }));
   lm[11] = { x: cx - 50, y: sy, z: 0, v: 0.99 }; lm[12] = { x: cx + 50, y: sy, z: 0, v: 0.99 };
@@ -199,13 +199,15 @@ function body({ lean = 0, lw = 'down', rw = 'down', knee = [0, 0], legs = true, 
     if (kind === 'wing') return { x: S.x + out * 140, y: S.y + 5, z: 0 };
     if (kind === 'chest') return { x: S.x - out * 20, y: S.y + 30, z: 0 };
     if (kind === 'clap') return { x: cx + out * 8, y: S.y + 40, z: 0 };
+    if (kind === 'brow') return { x: S.x, y: S.y - 50, z: 0 };
+    if (kind === 'halfPunch') return { x: S.x + out * 70, y: S.y + 10, z: 0 };
     if (kind === 'cross') return { x: cx - out * 15, y: S.y + 20, z: 0 }; // wrists past each other
   };
   lm[15] = { ...hand(11, lw, -1), v: 0.99 };
   lm[16] = { ...hand(12, rw, 1), v: 0.99 };
   for (const p of lm) { p.x += dx + (rand() - 0.5) * jitter; p.y += (rand() - 0.5) * jitter; }
   const seen = (i) => lm[i].v >= 0.5;
-  return { present: true, lm, s, legs: legs && seen(25), seen, lean, events, jumping, squatting };
+  return { present: true, lm, s, legs: legs && seen(25), seen, height, lean, events, jumping, squatting };
 }
 let seed = 7;
 function rand() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
@@ -303,6 +305,96 @@ const rep = (b, n) => Array(n).fill(b);
   ok(got.length === 0, 'back in view with a fist already out: no credit until it pulls back');
   const got2 = feed(mv, 'punch', [body({ rw: 'guard' }), body({ rw: 'punchOut' })], {});
   ok(got2.length === 1, '...then punches count again');
+}
+{
+  // Near: zero while resting, for every move; climbs as an attempt gets close.
+  const rest = ['jump', 'squat', 'lean', 'punch', 'reach', 'march', 'clap', 'wings'].filter((move) => {
+    const mv = new Moves();
+    feed(mv, move, rep(body({ jitter: 3 }), 40), {});
+    return mv.near > 0.1;
+  });
+  ok(!rest.length, `standing at rest looks like no attempt for any move ${rest}`);
+  const nearOf = (move, frames) => { const mv = new Moves(); let best = 0, misses = 0; for (const b of frames) { mv.update(b, move, {}); best = Math.max(best, mv.near); if (mv.miss) misses++; } return { best, misses }; };
+  const hop = nearOf('jump', [body(), body({ height: 0.1 }), body({ height: 0.22 }), body({ height: 0.1 }), body()]);
+  ok(hop.misses === 1 && hop.best > 0.6 && hop.best < 1, `a hop that isn't quite a jump is a near miss (best ${hop.best.toFixed(2)})`);
+  const jump = nearOf('jump', [body(), body({ height: 0.2 }), body({ height: 0.35, jumping: true, events: ['jump'] }), body({ height: 0.1 }), body({ events: ['land'] })]);
+  ok(jump.misses === 0, 'a real jump counts and is not a near miss');
+  const punch = nearOf('punch', [body({ rw: 'guard' }), body({ rw: 'halfPunch' }), body({ rw: 'guard' })]);
+  ok(punch.misses === 1, `a short punch is a near miss (best ${punch.best.toFixed(2)})`);
+  const reach = nearOf('reach', [body(), body({ rw: 'brow' }), body()]);
+  ok(reach.misses === 1, `a hand to the forehead, not over the head, is a near miss (best ${reach.best.toFixed(2)})`);
+  const clap = nearOf('clap', [body(), body({ lw: 'chest', rw: 'chest' }), body({ lw: 'wing', rw: 'wing' })]);
+  ok(clap.misses === 1, `hands that don't quite meet are a near miss (best ${clap.best.toFixed(2)})`);
+  const wave = nearOf('reach', Array.from({ length: 60 }, (_, f) => body({ rw: f % 10 < 5 ? 'down' : 'chest' })));
+  ok(wave.misses === 0, `arms swinging at the sides are no attempt at a reach (best ${wave.best.toFixed(2)})`);
+  const mv = new Moves();
+  feed(mv, 'freeze', rep(body({ jitter: 3 }), 30), { dt: 1 / 30 });
+  ok(mv.near > 0.9, 'a still child is as near as can be to a freeze');
+}
+{
+  // Safety net: a child who keeps trying gets the move counted.
+  const t = new Turn('moat');
+  run(t, 1.4);
+  const ev = [];
+  const step = (o) => ev.push(...t.update(FPS, null, o));
+  for (let m = 1; m <= 4; m++) { for (let f = 0; f < 20; f++) step({ near: 0.6 }); step({ near: 0.1, miss: 0.7 }); }
+  const kinds = types(ev, ['miss', 'almost', 'star']).join();
+  ok(kinds === 'miss,miss,almost,miss,miss,star', `near misses wiggle, the second says "so close", the fourth counts (${kinds})`);
+  ok(ev.find((e) => e.type === 'almost')?.text === 'So close! Jump a little higher!', 'the tip names the move');
+  ok(t.stars === 1 && ev.find((e) => e.type === 'star').helped === 'trying', 'one star, marked as helped');
+  const k = new Turn('moat', { kid: true });
+  run(k, 1.4);
+  for (let m = 0; m < 3; m++) k.update(FPS, null, { miss: 0.6 });
+  ok(k.stars === 1, 'little kids: three near misses count');
+  const tr = new Turn('wall');
+  run(tr, 1.4);
+  const ev2 = [];
+  for (let f = 0; f < 30 * 11; f++) ev2.push(...tr.update(FPS, null, { near: 0.4 }));
+  ok(tr.stars === 0, '11 s of trying: not yet');
+  for (let f = 0; f < 30 * 1.1; f++) ev2.push(...tr.update(FPS, null, { near: 0.4 }));
+  ok(tr.stars === 1, '12 s of clear trying without a star: it counts');
+  const rest = new Turn('wall');
+  run(rest, 1.4); run(rest, 120);
+  ok(rest.stars === 0, 'resting for two minutes earns nothing');
+  const away = new Turn('wall');
+  run(away, 1.4);
+  for (let f = 0; f < 30 * 20; f++) away.update(FPS, null, { away: true, near: 0.5 });
+  ok(away.stars === 0, 'out of view: no safety-net credit');
+  // Hold: almost holding the pose.
+  const h = new Turn('nursery');
+  run(h, 1.4);
+  const ev3 = [];
+  for (let f = 0; f < 30 * 6.1; f++) ev3.push(...h.update(FPS, null, { near: 0.6 }));
+  ok(types(ev3, ['almost', 'star']).join() === 'almost,star' && h.stars === 1 && h.held === 1, `freeze: almost still says "so close", then counts after 6 s (${types(ev3, ['almost', 'star'])}, held ${h.held})`);
+  // Lean: a helped lean goes the side the knight needs.
+  const l = new Turn('clock');
+  run(l, 1.4); run(l, 0.05, once(() => ({ rep: true, dir: 1 })));
+  for (let m = 0; m < 4; m++) l.update(FPS, null, { miss: 0.6 });
+  ok(l.stars === 2 && l.actions.map((a) => a.dir).join() === '1,-1', `a helped lean goes the other way (${l.actions.map((a) => a.dir)})`);
+}
+{
+  // Grown-up help: shows after 15 s without a star, counts one move.
+  const t = new Turn('wing');
+  run(t, 1.4);
+  run(t, 14);
+  ok(!t.helpOpen, 'no help button in the first 15 s');
+  run(t, 1.2);
+  ok(t.helpOpen, 'the help button shows after 15 s without a star');
+  t.help();
+  const ev = run(t, 0.05);
+  ok(t.stars === 1 && ev.find((e) => e.type === 'star')?.helped === 'grown-up' && !t.helpOpen, 'a tap counts one move and the button hides');
+  t.help(); t.help();
+  run(t, 0.1);
+  ok(t.stars === 2, 'two taps in one frame count once');
+  run(t, 0.1, once(() => REP));
+  ok(t.phase === 'lock', 'then the set fills as usual');
+  t.help(); run(t, 5);
+  ok(t.stars === 2, 'help during playback does nothing');
+  const w = new Turn('wing');
+  run(w, 1.4);
+  w.help();
+  w.update(FPS, null, { away: true });
+  ok(w.stars === 1, 'a grown-up can help while the child is out of view');
 }
 
 console.log(fails ? `\n${fails} FAILED, ${passes} passed` : `\nall ${passes} passed`);
