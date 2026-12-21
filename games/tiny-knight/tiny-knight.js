@@ -106,6 +106,12 @@ const sfx = {
   zap: () => { tone(1200, 0.18, { type: 'sawtooth', vol: 0.03, slide: 200 }); noise(0.2, { f: 2500, vol: 0.05, q: 4 }); },
   crack: (i) => { noise(0.18, { f: 1500 + i * 500, vol: 0.12, q: 3 }); tone(220 + i * 80, 0.1, { type: 'square', vol: 0.04 }); },
   shimmer: (i) => [784, 988, 1175, 1568, 1976].forEach((f, q) => tone(f * (i ? 1.5 : 1), 0.4, { vol: 0.035, delay: q * 0.05 })),
+  creak: () => { tone(160, 0.45, { type: 'sawtooth', vol: 0.035, slide: 110 }); for (let q = 0; q < 5; q++) noise(0.05, { f: 3500, vol: 0.05, q: 6, delay: q * 0.07 }); },
+  ratchet: () => { for (let q = 0; q < 6; q++) noise(0.04, { f: 2200, vol: 0.06, q: 5, delay: q * 0.09 }); },
+  bubble: () => { for (let q = 0; q < 4; q++) tone(300 + q * 90, 0.09, { type: 'sine', vol: 0.06, slide: 700 + q * 120, delay: q * 0.11 }); },
+  whirr: () => { tone(300, 0.5, { type: 'triangle', vol: 0.04, slide: 900 }); noise(0.4, { f: 1200, to: 3000, vol: 0.03, q: 3 }); },
+  heave: () => { tone(150, 0.18, { type: 'square', vol: 0.05, slide: 90 }); noise(0.25, { f: 700, vol: 0.06, type: 'lowpass', delay: 0.05 }); },
+  thump: () => { tone(90, 0.35, { vol: 0.2, slide: 50 }); noise(0.3, { f: 400, vol: 0.08, type: 'lowpass' }); },
   yay: () => [784, 1047, 1319].forEach((f, q) => tone(f, q === 2 ? 0.3 : 0.1, { type: 'square', vol: 0.03, delay: q * 0.09 })),
   grumble: () => { tone(110, 0.35, { type: 'sawtooth', vol: 0.05, slide: 80 }); tone(140, 0.3, { type: 'sawtooth', vol: 0.04, slide: 95, delay: 0.25 }); },
   oof: () => { tone(260, 0.25, { type: 'sawtooth', vol: 0.05, slide: 110 }); noise(0.25, { f: 300, vol: 0.06, type: 'lowpass' }); },
@@ -127,6 +133,12 @@ const LAND_SFX = {
   sparks: () => { sfx.zap(); sfx.bonk(); },
   stars: (i) => sfx.crack(i),
   sunbeam: (i) => sfx.shimmer(i),
+  drawbridge: () => sfx.creak(),
+  well: (i) => { sfx.creak(); if (i) sfx.splash(); },
+  crank: (i) => { sfx.ratchet(); sfx.land(i); },
+  cauldron: () => sfx.bubble(),
+  spool: () => sfx.whirr(),
+  tug: () => sfx.heave(),
 };
 // What the dragon says as each ring breaks (by how many were already gone).
 const DRAGON_SAYS = ['Hey! That was my shield!', 'Grr! Not another one!', 'Uh oh. Only the sun is left!'];
@@ -352,6 +364,8 @@ export const tinyKnight = {
       case 'outro':
         if (s.kind === 'shield') sfx.pop();
         if (turn.id === 'wall') sfx.bonk();
+        if (turn.id === 'drawbridge') sfx.thump();
+        if (turn.id === 'well' || turn.id === 'cauldron') sfx.chime(1);
         if (turn.id === 'sunbeam') sfx.whoosh();
         break;
       case 'arrive':
@@ -572,6 +586,41 @@ export const tinyKnight = {
         const a = (k - 0.3) / 0.3;
         const from = { x: home + kh * 0.35, y: gy - kh * 0.45 }, to = { x: R.sunX * W - H * 0.12, y: R.sunY * H - H * 0.12 };
         star(ctx, lerp(from.x, to.x, a), lerp(from.y, to.y, a), H * (0.025 + a * 0.02), '#fde047', '#fff', 2);
+      }
+    }
+    if (id === 'spool' || id === 'tug') {
+      // the ring being wound off onto a spool, or lassoed and pulled off the sun
+      const ring = route.ringsBroken, rad = H * 0.075 * [2.55, 2.1, 1.65][ring];
+      const col = ['#67e8f9', '#a78bfa', '#f0abfc'][ring];
+      const live = ph !== 'arrive' && ph !== 'done';
+      if (id === 'spool') {
+        const un = R.progress(turn, 0.1, 0.9), sx = R.spoolX * W, sy2 = gy - kh * 0.3;
+        // the spool on its stand, fatter as the ring winds onto it
+        ctx.fillStyle = '#57534e'; ctx.fillRect(sx - kh * 0.03, sy2, kh * 0.06, gy - sy2);
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, sy2, kh * (0.05 + 0.1 * un), 0, TAU); ctx.fill();
+        ctx.save(); ctx.translate(sx, sy2); ctx.rotate(un * TAU * 4);
+        ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = kh * 0.03; ctx.beginPath(); ctx.arc(0, 0, kh * 0.17, 0, TAU); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-kh * 0.17, 0); ctx.lineTo(kh * 0.17, 0); ctx.stroke();
+        ctx.restore();
+        if (live && un > 0 && un < 1) {
+          const a = Math.PI / 2 + un * TAU;
+          ctx.strokeStyle = col; ctx.lineWidth = H * 0.008;
+          ctx.beginPath(); ctx.moveTo(R.sunX * W + Math.cos(a) * rad, sy + Math.sin(a) * rad); ctx.lineTo(sx, sy2); ctx.stroke();
+        }
+        if (ph === 'watch' && i >= 0) pose = { arm: 'crank', armK: un * turn.target };
+      } else {
+        const pk = R.pullK(turn), tug = R.progress(turn, 0.1, 0.6) * (ph === 'watch' ? 0.75 : 1);
+        const hand = { x: home + kh * 0.14, y: gy - kh * 0.43 + lerp(-kh * 0.3, kh * 0.1, pk) };
+        const grab = { x: R.sunX * W - tug * H * 0.075 * 1.1 - rad, y: sy + tug * H * 0.075 * 0.5 };
+        const show = ph === 'lock' || (ph === 'watch' && (i >= 0 || k > 0.5)) || ph === 'outro';
+        if (show) {
+          ctx.strokeStyle = '#fdba74'; ctx.lineWidth = H * 0.008;
+          ctx.beginPath(); ctx.moveTo(hand.x, hand.y);
+          ctx.quadraticCurveTo((hand.x + grab.x) / 2, Math.max(hand.y, grab.y) + H * 0.05 * (1 - pk), grab.x, grab.y); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(grab.x, grab.y, H * 0.025, H * 0.04, 0, 0, TAU); ctx.stroke();
+        }
+        if (ph === 'watch' && i < 0 && k > 0.2) pose = { arm: 'pull', armK: 0 };
+        if (ph === 'watch' && i >= 0) pose = { arm: 'pull', armK: pk, lean: -pk * 0.2, crouch: pk * 0.15 };
       }
     }
     if (id === 'sunbeam' && ph === 'watch' && i >= 0) pose = { arm: 'reach', armK: ease(seg(k, 0.1, 0.35)) * (1 - ease(seg(k, 0.85, 1))) };

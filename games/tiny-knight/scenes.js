@@ -5,7 +5,7 @@
 // back afterwards (step, land, outro). Scenes never pick what comes next: route.js does.
 //
 //   move    which detector counts it (sense.js): jump | march | squat | lean | punch | reach | clap
-//           | wings | freeze  (wings and freeze are held: one star per second)
+//           | wings | freeze | pull | circle  (wings and freeze are held: one star per second)
 //   target  how many stars (repetitions, or seconds held)
 //   step    seconds of knight playback per accepted action
 //   land    fraction of a step at which it lands (a star flashes, a chime plays)
@@ -15,7 +15,8 @@
 //   praise  what the knight says once playback is done
 
 // Every castle scene. Each adventure plays CLIMB of them (route.js picks which).
-export const CASTLE = ['moat', 'gatehouse', 'tunnel', 'clock', 'wall', 'wing', 'bridge', 'fireflies', 'nursery'];
+export const CASTLE = ['moat', 'gatehouse', 'tunnel', 'clock', 'wall', 'wing', 'bridge', 'fireflies', 'nursery',
+  'drawbridge', 'well', 'crank', 'cauldron'];
 // What to say after near misses: the move almost counted. One line per move.
 export const ALMOST = {
   jump: 'So close! Jump a little higher!',
@@ -27,11 +28,15 @@ export const ALMOST = {
   clap: 'So close! Bring your hands all the way together!',
   wings: 'So close! Arms out wide, like wings!',
   freeze: 'So close! Stay very, very still!',
+  pull: 'So close! Pull all the way down!',
+  circle: 'So close! Make a big, round circle!',
 };
 
 export const CLIMB = 7; // castle rooms per adventure = pennant slots on the map
 export const KID_CLIMB = 4; // little-kids mode: a shorter climb
-export const SHIELDS = ['crystal', 'sparks', 'stars'];
+// Every shield ring scene; each adventure breaks RINGS of them (route.js picks which).
+export const SHIELDS = ['crystal', 'sparks', 'stars', 'spool', 'tug'];
+export const RINGS = 3;
 export const FINAL = 'sunbeam';
 
 export const SCENES = {
@@ -98,6 +103,34 @@ export const SCENES = {
     step: 1.5, land: 0.6, lead: 1.1, outro: 0.6,
     praise: 'Shh! The baby dragon is still asleep!',
   },
+  drawbridge: {
+    kind: 'castle', move: 'pull', target: 3,
+    cue: 'Pull the rope three times!',
+    remind: { 1: 'One more pull!', 2: 'Two more pulls!', 3: 'Pull the rope three times!' },
+    step: 1.2, land: 0.6, lead: 1.1, outro: 0.9,
+    praise: 'Thump! The drawbridge is down!',
+  },
+  well: {
+    kind: 'castle', move: 'pull', target: 2,
+    cue: 'Pull the rope two times!',
+    remind: { 1: 'One more pull!', 2: 'Pull the rope two times!' },
+    step: 1.4, land: 0.6, lead: 1.1, outro: 1.4,
+    praise: 'A key! The door is open!',
+  },
+  crank: {
+    kind: 'castle', move: 'circle', target: 3,
+    cue: 'Make three big circles with your arms!',
+    remind: { 1: 'One more circle!', 2: 'Two more circles!', 3: 'Make three big circles with your arms!' },
+    step: 1.3, land: 0.8, lead: 1.1, outro: 0.6,
+    praise: 'Going up! We made it to the top!',
+  },
+  cauldron: {
+    kind: 'castle', move: 'circle', target: 2,
+    cue: 'Stir the pot! Make two big circles!',
+    remind: { 1: 'One more circle!', 2: 'Stir the pot! Make two big circles!' },
+    step: 1.5, land: 0.7, lead: 1.1, outro: 1.3,
+    praise: 'Magic potion! The door is open!',
+  },
 
   // ---------- the rooftop: three shield rings, then the sunbeam ----------
   crystal: {
@@ -120,6 +153,20 @@ export const SCENES = {
     remind: { 1: 'One more punch!', 2: 'Two more punches!', 3: 'Punch the air three times!' },
     step: 0.9, land: 0.6, lead: 1.1, outro: 0.5,
     praise: 'Smash! One ring is gone!',
+  },
+  spool: {
+    kind: 'shield', move: 'circle', target: 2,
+    cue: 'Make two big circles with your arms!',
+    remind: { 1: 'One more circle!', 2: 'Make two big circles with your arms!' },
+    step: 1.4, land: 0.7, lead: 1.1, outro: 0.6,
+    praise: 'Spin, spin! The ring unwound!',
+  },
+  tug: {
+    kind: 'shield', move: 'pull', target: 3,
+    cue: 'Pull the rope three times!',
+    remind: { 1: 'One more pull!', 2: 'Two more pulls!', 3: 'Pull the rope three times!' },
+    step: 1.1, land: 0.55, lead: 1.4, outro: 0.6,
+    praise: 'Heave ho! The ring came off!',
   },
   sunbeam: {
     kind: 'final', move: 'reach', target: 2,

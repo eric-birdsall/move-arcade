@@ -41,6 +41,9 @@ const T = {
   kneeUp: [0.22, 0.18],
   wingsY: [0.6, 0.75], wingsX: [2.2, 1.9],
   clap: [0.45, 0.55], clapApart: [0.9, 0.8],
+  pullDown: [0.4, 0.3], // a pull ends with the hand this far below the shoulder
+  circleArc: [1.85, 1.7], // × π: how much of a turn makes a circle
+  circleR: [0.5, 0.45], // smallest circle radius (wrist from shoulder)
   still: [0.25, 0.35], // body units a still child may drift within the window
 };
 // Moves that fill stars by holding a pose (one star per second) rather than by repetitions.
@@ -70,6 +73,8 @@ export class Moves {
     this.jumpArmed = false;
     this.squatArmed = false;
     this.clapArmed = false;
+    this.pullUp = [false, false]; // a hand is up on the rope, ready to pull down
+    this.arcs = [null, null]; // circling arms: { angle, arc, gap }
     this.hist = []; // recent landmark positions, for freeze
     this.clock = 0;
     this.stillT = 0;
@@ -80,7 +85,7 @@ export class Moves {
     this.stillV = 9;
   }
 
-  // move: jump | march | squat | lean | punch | reach | clap | wings | freeze.  key: { rep, dir, holding } from the
+  // move: jump | march | squat | lean | punch | reach | clap | wings | freeze | pull | circle.  key: { rep, dir, holding } from the
   // keyboard (simulator only). Returns { rep: true, dir } | { holding: true } | null.
   // dt: seconds since the last frame (freeze needs it).
   update(body, move, { kid = false, key = null, dt = 1 / 30 } = {}) {
@@ -102,6 +107,8 @@ export class Moves {
       case 'wings': out = wingsOut(body, kid) ? { holding: true } : null; break;
       case 'clap': out = this._clap(body, kid); break;
       case 'freeze': out = this._freeze(body, kid, dt) ? { holding: true } : null; break;
+      case 'pull': out = this._pull(body, kid); break;
+      case 'circle': out = this._circle(body, kid, dt); break;
     }
     this._nearFor(body, move, kid);
     if (!HOLD_MOVES.has(move)) this._trackTry(!!out);
@@ -161,6 +168,16 @@ export class Moves {
         break;
       }
       case 'freeze': { const st = pick('still', kid); n = (3 * st - this.stillV) / (2 * st); break; }
+      case 'pull':
+        for (let i = 0; i < 2; i++) {
+          if (!this.pullUp[i] || !b.seen(L_WR + i)) continue;
+          const top = b.lm[NOSE].y - 0.1 * b.s, bottom = b.lm[L_SH + i].y + pick('pullDown', kid) * b.s;
+          n = Math.max(n, (b.lm[L_WR + i].y - top) / (bottom - top));
+        }
+        break;
+      case 'circle':
+        for (const a of this.arcs) if (a) n = Math.max(n, Math.abs(a.arc) / (pick('circleArc', kid) * Math.PI));
+        break;
     }
     this.near = clamp01(n);
   }
@@ -260,6 +277,54 @@ export class Moves {
     this.stillV = v;
     if (v < pick('still', kid)) this.stillT += dt; else this.stillT = 0;
     return this.stillT > STILL_WARMUP_S;
+  }
+
+  // A rope pull: a hand goes up above the head, then pulls down to chest height. Either hand, so
+  // hand-over-hand pulling counts each pull; both hands pulling together count once. A hand
+  // has to go up again before it counts again. (A reach counts on the way up; a pull on the way
+  // down.)
+  _pull(b, kid) {
+    let hit = null;
+    const top = b.lm[NOSE].y - 0.1 * b.s;
+    for (let i = 0; i < 2; i++) {
+      if (!b.seen(L_WR + i)) continue; // a blurred hand keeps its place on the rope
+      const wy = b.lm[L_WR + i].y;
+      if (wy < top) this.pullUp[i] = true;
+      else if (this.pullUp[i] && wy > b.lm[L_SH + i].y + pick('pullDown', kid) * b.s) {
+        this.pullUp[i] = false;
+        hit = { rep: true, dir: 0 };
+      }
+    }
+    // The other hand already on its way down is part of the same pull.
+    if (hit) for (let i = 0; i < 2; i++) if (b.seen(L_WR + i) && b.lm[L_WR + i].y > top) this.pullUp[i] = false;
+    return hit;
+  }
+
+  // A big arm circle: a wrist goes most of the way round its shoulder, at least half a shoulder
+  // width out (small wiggles don't count). Either arm, either direction; turning back starts
+  // the turn over. Both arms circling together count once: a counted circle restarts both. A
+  // short tracking gap (the arm crossing the face) keeps the turn so far. Like Fire & Ice's reload.
+  _circle(b, kid, dt) {
+    const need = pick('circleArc', kid) * Math.PI, minR = pick('circleR', kid);
+    let hit = null;
+    for (let i = 0; i < 2; i++) {
+      const sh = b.lm[L_SH + i], w = b.lm[L_WR + i], old = this.arcs[i];
+      const r = b.seen(L_WR + i) ? Math.hypot(w.x - sh.x, w.y - sh.y) / b.s : 0;
+      if (r < minR || r > 2.4) {
+        if (old) { old.gap += dt; if (old.gap > 0.45) this.arcs[i] = null; }
+        continue;
+      }
+      const angle = Math.atan2(w.y - sh.y, w.x - sh.x);
+      let arc = 0;
+      if (old) {
+        const d = Math.atan2(Math.sin(angle - old.angle), Math.cos(angle - old.angle));
+        if (Math.abs(d) < (old.gap ? 1.8 : 1)) arc = old.arc && Math.sign(d) !== Math.sign(old.arc) && Math.abs(d) > 0.04 ? d : old.arc + d;
+      }
+      this.arcs[i] = { angle, arc, gap: 0 };
+      if (Math.abs(arc) >= need) hit = { rep: true, dir: 0 };
+    }
+    if (hit) for (const a of this.arcs) if (a) a.arc = 0;
+    return hit;
   }
 
   // A reach: either hand up above the head, from hands down at the shoulders or lower.

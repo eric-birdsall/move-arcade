@@ -18,7 +18,8 @@ const bump = (k) => Math.sin(Math.PI * clamp(k));
 export const COLOUR = {
   moat: '#38bdf8', gatehouse: '#fb923c', tunnel: '#4ade80', clock: '#c084fc',
   wall: '#f87171', wing: '#facc15', bridge: '#67e8f9', fireflies: '#a3e635', nursery: '#f9a8d4',
-  crystal: '#a5f3fc', sparks: '#fb7185', stars: '#fde047', sunbeam: '#fde68a',
+  drawbridge: '#d97706', well: '#2dd4bf', crank: '#a8a29e', cauldron: '#34d399',
+  crystal: '#a5f3fc', sparks: '#fb7185', stars: '#fde047', spool: '#c4b5fd', tug: '#fdba74', sunbeam: '#fde68a',
 };
 
 // ---------- small pieces ----------
@@ -142,7 +143,8 @@ function nightSky(ctx, v, { castle = true } = {}) {
 
 // ---------- the knight ----------
 // (x, y) = feet, s = height. pose: { lean, crouch, arm, armK, walk, wings, flap, scale, alpha, face }
-//   arm: 'rest' | 'punch' | 'reach' | 'plant' | 'wave' | 'cheer'; armK 0..1 how far into it.
+//   arm: 'rest' | 'punch' | 'reach' | 'plant' | 'wave' | 'cheer' | 'clap' | 'statue' | 'shield'
+//        | 'pull' (armK 0 = hands up on the rope, 1 = pulled down) | 'crank' (armK = turns so far)
 export function knight(ctx, x, y, s, pose = {}) {
   const p = { lean: 0, crouch: 0, arm: 'rest', armK: 0, walk: null, wings: 0, flap: 0, scale: 1, alpha: 1, step: 0, face: 1, ...pose };
   if (p.alpha <= 0) return;
@@ -197,6 +199,8 @@ export function knight(ctx, x, y, s, pose = {}) {
     const k = ease(p.armK);
     if (p.arm === 'punch' && side) return { x: sh.x + lerp(s * 0.12, s * 0.34, k), y: sh.y + lerp(s * 0.12, -s * 0.01, k) };
     if (p.arm === 'clap') return { x: sh.x + lerp(side ? s * 0.07 : -s * 0.04, s * 0.2, k), y: sh.y + lerp(s * 0.17, s * 0.04, k) };
+    if (p.arm === 'pull') return { x: sh.x + s * (side ? 0.15 : 0.11) + ease(p.armK) * s * 0.03, y: sh.y + lerp(-s * 0.3, s * 0.1, p.armK) + (side ? 0 : s * 0.05) };
+    if (p.arm === 'crank') { const a = p.armK * TAU + (side ? 0 : 0.5); return { x: sh.x + s * 0.17 + Math.cos(a) * s * 0.09, y: sh.y + s * 0.07 + Math.sin(a) * s * 0.09 }; }
     if (p.arm === 'statue') return side ? { x: sh.x + s * 0.16, y: sh.y - s * 0.16 } : { x: sh.x - s * 0.17, y: sh.y + s * 0.02 };
     if (p.arm === 'reach' || p.arm === 'cheer') return { x: sh.x + (side ? s * 0.06 : -s * 0.04), y: sh.y + lerp(s * 0.12, -s * 0.33, k) };
     if (p.arm === 'plant' && side) return { x: sh.x + s * 0.22, y: sh.y + s * 0.08 };
@@ -328,7 +332,8 @@ export function dragon(ctx, x, y, s, o = {}) {
 }
 
 // ---------- the sun and its shield rings ----------
-// rings: 3 entries (0 = outermost) { gone, crack 0..1, shatter 0..1, icon }
+// rings: 3 entries (0 = outermost) { gone, crack 0..1, shatter 0..1, unwind 0..1, tug 0..1, icon }
+// unwind: that much of the ring has been wound off (spool); tug: pulled off-centre (tug-of-war).
 export function sun(ctx, x, y, r, { t = 0, bright = 0.5, rings = [], drawIcon = null } = {}) {
   const glow = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * (2.2 + bright));
   glow.addColorStop(0, `rgba(253,224,71,${0.35 + bright * 0.4})`); glow.addColorStop(1, 'rgba(253,224,71,0)');
@@ -357,6 +362,9 @@ export function sun(ctx, x, y, r, { t = 0, bright = 0.5, rings = [], drawIcon = 
     if (!ring || ring.gone) continue;
     const radius = r * [2.55, 2.1, 1.65][i];
     const sh = ring.shatter || 0;
+    if ((ring.unwind || 0) >= 1) continue;
+    const ox = -(ring.tug || 0) * r * 1.1, oy = (ring.tug || 0) * r * 0.5;
+    ctx.save(); ctx.translate(ox, oy);
     if (sh > 0) {
       // pieces fly out and fade
       for (let k = 0; k < 14; k++) {
@@ -367,16 +375,18 @@ export function sun(ctx, x, y, r, { t = 0, bright = 0.5, rings = [], drawIcon = 
         ctx.fillRect(-r * 0.2, -r * 0.06, r * 0.4, r * 0.12);
         ctx.restore();
       }
+      ctx.restore();
       continue;
     }
     const col = ['#67e8f9', '#a78bfa', '#f0abfc'][i];
     ctx.save();
     ctx.shadowColor = col; ctx.shadowBlur = r * 0.4;
     ctx.strokeStyle = col; ctx.globalAlpha *= 0.85; ctx.lineWidth = r * 0.22;
-    ctx.beginPath(); ctx.arc(x, y, radius, 0, TAU); ctx.stroke();
+    const a0 = Math.PI / 2 + (ring.unwind || 0) * TAU; // a spool winds it off from the bottom
+    ctx.beginPath(); ctx.arc(x, y, radius, a0, Math.PI / 2 + TAU); ctx.stroke();
     ctx.restore();
     ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = r * 0.05;
-    ctx.beginPath(); ctx.arc(x, y, radius, t * 0.8 + i, t * 0.8 + i + 1.2); ctx.stroke();
+    if (!ring.unwind) { ctx.beginPath(); ctx.arc(x, y, radius, t * 0.8 + i, t * 0.8 + i + 1.2); ctx.stroke(); }
     // cracks
     const cr = ring.crack || 0;
     if (cr > 0) {
@@ -394,6 +404,7 @@ export function sun(ctx, x, y, r, { t = 0, bright = 0.5, rings = [], drawIcon = 
       ctx.beginPath(); ctx.arc(bx, by, r * 0.42, 0, TAU); ctx.fill(); ctx.stroke();
       drawIcon(ctx, ring.icon, bx, by, r * 0.36);
     }
+    ctx.restore();
   }
 }
 
@@ -464,6 +475,38 @@ export function icon(ctx, id, x, y, r) {
     case 'sunbeam':
       ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, TAU); ctx.fill();
       break;
+    case 'drawbridge':
+      ctx.fillStyle = '#57534e'; ctx.fillRect(r * 0.35, -r * 0.8, r * 0.5, r * 1.4);
+      ctx.save(); ctx.translate(r * 0.35, r * 0.55); ctx.rotate(-0.5);
+      ctx.fillStyle = '#b45309'; ctx.fillRect(-r * 1.1, -r * 0.12, r * 1.1, r * 0.24); ctx.restore();
+      ctx.strokeStyle = '#e7e5e4'; ctx.lineWidth = r * 0.08; ctx.beginPath(); ctx.moveTo(-r * 0.6, -r * 0.05); ctx.lineTo(-r * 0.85, -r * 0.7); ctx.stroke();
+      break;
+    case 'well':
+      ctx.strokeStyle = '#78350f'; ctx.lineWidth = r * 0.12;
+      ctx.beginPath(); ctx.moveTo(-r * 0.55, r * 0.1); ctx.lineTo(-r * 0.55, -r * 0.7); ctx.lineTo(r * 0.55, -r * 0.7); ctx.lineTo(r * 0.55, r * 0.1); ctx.stroke();
+      ctx.fillStyle = '#a8a29e'; ctx.fillRect(-r * 0.7, r * 0.05, r * 1.4, r * 0.6);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-r * 0.12, -r * 0.45, r * 0.24, r * 0.3);
+      break;
+    case 'crank':
+      ctx.strokeStyle = '#78716c'; ctx.lineWidth = r * 0.14; ctx.beginPath(); ctx.arc(0, 0, r * 0.55, 0, TAU); ctx.stroke();
+      ctx.lineWidth = r * 0.1; for (let q = 0; q < 4; q++) { const a = q * Math.PI / 2 + 0.4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55); ctx.stroke(); }
+      ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(Math.cos(0.4) * r * 0.55, Math.sin(0.4) * r * 0.55, r * 0.16, 0, TAU); ctx.fill();
+      break;
+    case 'cauldron':
+      ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.ellipse(0, -r * 0.2, r * 0.6, r * 0.18, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#1c1917'; ctx.beginPath(); ctx.moveTo(-r * 0.7, -r * 0.2); ctx.quadraticCurveTo(-r * 0.75, r * 0.7, 0, r * 0.7); ctx.quadraticCurveTo(r * 0.75, r * 0.7, r * 0.7, -r * 0.2); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#a16207'; ctx.lineWidth = r * 0.1; ctx.beginPath(); ctx.moveTo(r * 0.1, -r * 0.1); ctx.lineTo(r * 0.5, -r * 0.85); ctx.stroke();
+      break;
+    case 'spool':
+      ctx.fillStyle = '#7c3aed'; ctx.fillRect(-r * 0.6, -r * 0.6, r * 1.2, r * 0.2); ctx.fillRect(-r * 0.6, r * 0.4, r * 1.2, r * 0.2);
+      ctx.fillStyle = '#c4b5fd'; ctx.fillRect(-r * 0.4, -r * 0.4, r * 0.8, r * 0.8);
+      ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = r * 0.06; for (let q = 0; q < 4; q++) { ctx.beginPath(); ctx.moveTo(-r * 0.4, -r * 0.3 + q * r * 0.2); ctx.lineTo(r * 0.4, -r * 0.2 + q * r * 0.2); ctx.stroke(); }
+      break;
+    case 'tug':
+      ctx.strokeStyle = '#d97706'; ctx.lineWidth = r * 0.12;
+      ctx.beginPath(); ctx.ellipse(r * 0.25, -r * 0.2, r * 0.45, r * 0.35, 0, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r * 0.2, -r * 0.1); ctx.quadraticCurveTo(-r * 0.5, r * 0.3, -r * 0.8, r * 0.6); ctx.stroke();
+      break;
   }
   ctx.restore();
 }
@@ -484,6 +527,8 @@ export function child(ctx, x, y, s, m = 'stand', k = 0, { side = 0, colour = '#f
     case 'wings': arms = 'wings'; break;
     case 'clap': arms = 'clap'; break;
     case 'freeze': arms = 'statue'; break;
+    case 'pull': arms = 'pull'; break;
+    case 'circle': arms = 'circle'; break;
   }
   ctx.save();
   ctx.translate(x, y - lift * s);
@@ -506,6 +551,11 @@ export function child(ctx, x, y, s, m = 'stand', k = 0, { side = 0, colour = '#f
     let hx, hy;
     if (arms === 'reach') { hx = d * s * lerp(0.2, 0.1, reachK); hy = sh + lerp(s * 0.25, -s * 0.32, reachK); }
     else if (arms === 'clap') { const open = Math.abs(Math.cos(k * TAU)); hx = d * s * lerp(0.035, 0.3, open); hy = sh + s * 0.06; }
+    else if (arms === 'pull') {
+      // hand over hand: one reaches up while the other pulls down
+      const kk = (k + (d < 0 ? 0 : 0.5)) % 1, down = kk < 0.5 ? ease(kk * 2) : 1 - ease((kk - 0.5) * 2);
+      hx = d * s * 0.08; hy = sh + lerp(-s * 0.36, s * 0.12, down);
+    } else if (arms === 'circle') { const a = k * TAU - Math.PI / 2; hx = d * (s * 0.06 + Math.cos(a) * s * 0.28); hy = sh + Math.sin(a) * s * 0.28; }
     else if (arms === 'statue') { hx = d * s * (d < 0 ? 0.3 : 0.2); hy = sh + (d < 0 ? s * 0.12 : -s * 0.22); }
     else if (arms === 'wings') { hx = d * s * 0.36; hy = sh + Math.sin(k * TAU) * s * 0.015; }
     else if (arms === 'half') { hx = d * s * 0.22; hy = sh - s * 0.12; }
@@ -1099,6 +1149,303 @@ export const ROOMS = {
     end(v) { return { x: this.x1 * v.W, y: v.gy }; },
     arch(v) { return { x: 0.9 * v.W, y: v.gy }; },
   },
+
+  drawbridge: {
+    kx: 0.2, hinge: 0.66, len: 0.3,
+    // How far down the bridge is, 0 (raised) .. 1 (down): one notch per pull, then the last thump.
+    down(v) {
+      const { turn } = v, { i, k } = turn.play;
+      if (['outro', 'arrive', 'done'].includes(turn.phase)) return turn.phase === 'outro' ? lerp(0.8, 1, ease(seg(turn.t / turn.s.outro, 0, 0.35))) : 1;
+      if (turn.phase !== 'watch' || i < 0) return 0;
+      return ((i + ease(seg(k, 0.15, 0.6))) / turn.target) * 0.8;
+    },
+    pullK(v) {
+      const { i, k } = v.turn.play;
+      if (v.turn.phase !== 'watch' || i < 0) return 0;
+      return ease(seg(k, 0.1, 0.6)) * (1 - ease(seg(k, 0.72, 1)));
+    },
+    tip(v) {
+      const { W, gy } = v, a = lerp(1.35, 0, this.down(v)), L = this.len * W;
+      return { x: this.hinge * W - Math.cos(a) * L, y: gy - Math.sin(a) * L };
+    },
+    draw(ctx, v) {
+      const { W, H, gy, t, kh, turn } = v;
+      nightSky(ctx, v);
+      const wx0 = (this.hinge - this.len) * W, wx1 = this.hinge * W;
+      // banks
+      ctx.fillStyle = '#166534'; ctx.fillRect(0, gy, wx0, H - gy); ctx.fillRect(wx1, gy, W - wx1, H - gy);
+      ctx.fillStyle = '#22c55e'; ctx.fillRect(0, gy, wx0, H * 0.02); ctx.fillRect(wx1, gy, W - wx1, H * 0.02);
+      // the castle wall and gate on the far side
+      ctx.fillStyle = '#57534e'; ctx.fillRect(wx1, gy - H * 0.52, W - wx1, H * 0.52);
+      for (let q = 0; q < 8; q++) ctx.fillRect(wx1 + q * H * 0.09, gy - H * 0.57, H * 0.05, H * 0.05);
+      arch(ctx, 0.86 * W, gy, kh * 0.75, kh * 1.35, t);
+      // water
+      const wg = ctx.createLinearGradient(0, gy, 0, H);
+      wg.addColorStop(0, '#0ea5e9'); wg.addColorStop(1, '#0c4a6e');
+      ctx.fillStyle = wg;
+      ctx.beginPath(); ctx.moveTo(wx0, H);
+      for (let x = wx0; x <= wx1; x += 8) ctx.lineTo(x, gy + H * 0.035 + Math.sin(x * 0.03 + t * 2) * H * 0.006);
+      ctx.lineTo(wx1, H); ctx.fill();
+      // the bridge, hinged at the castle, with a notched arc showing how far down it has come
+      const tip = this.tip(v), hx = wx1;
+      ctx.strokeStyle = 'rgba(253,224,71,0.25)'; ctx.lineWidth = 3; ctx.setLineDash([6, 8]);
+      ctx.beginPath(); ctx.arc(hx, gy, this.len * W, Math.PI + 0.02, Math.PI + 1.35); ctx.stroke(); ctx.setLineDash([]);
+      for (let n = 1; n <= turn.target; n++) {
+        const a = lerp(1.35, 0, (n / turn.target) * 0.8), lit = SHOW(v) === 'input' ? turn.stars >= n : turn.landed >= n;
+        const px = hx - Math.cos(a) * this.len * W * 1.04, py = gy - Math.sin(a) * this.len * W * 1.04;
+        star(ctx, px, py, kh * 0.05, lit ? '#fde047' : 'rgba(255,255,255,0.2)');
+      }
+      ctx.save(); ctx.translate(hx, gy); ctx.rotate(Math.atan2(tip.y - gy, tip.x - hx));
+      const L = this.len * W, th = H * 0.035;
+      ctx.fillStyle = '#b45309'; ctx.fillRect(0, -th, L, th);
+      ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2;
+      for (let x = 0; x < L; x += H * 0.04) { ctx.beginPath(); ctx.moveTo(x, -th); ctx.lineTo(x, 0); ctx.stroke(); }
+      ctx.fillStyle = '#44403c'; ctx.fillRect(L - H * 0.02, -th * 1.2, H * 0.02, th * 1.4);
+      ctx.restore();
+      // the winch post on the near bank and the rope from the knight's hands to the bridge tip
+      const px = this.kx * W + kh * 0.3;
+      ctx.fillStyle = '#78350f'; ctx.fillRect(px - kh * 0.04, gy - kh * 0.75, kh * 0.08, kh * 0.75);
+      ctx.fillStyle = '#a16207'; ctx.beginPath(); ctx.arc(px, gy - kh * 0.75, kh * 0.08, 0, TAU); ctx.fill();
+      const pk = this.pullK(v), hand = { x: this.kx * W + kh * 0.14, y: gy - kh * 0.43 + lerp(-kh * 0.3, kh * 0.1, pk) };
+      ctx.strokeStyle = '#e7e5e4'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(tip.x, tip.y); ctx.quadraticCurveTo((tip.x + px) / 2, Math.max(tip.y, gy - kh * 0.75) + kh * 0.1, px, gy - kh * 0.75);
+      ctx.lineTo(hand.x, hand.y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(hand.x, hand.y); ctx.quadraticCurveTo(hand.x - kh * 0.1, gy - kh * 0.1, hand.x - kh * 0.3, gy); ctx.stroke();
+      // a splash when it thumps down
+      if (turn.phase === 'outro') {
+        const a = seg(turn.t / turn.s.outro, 0.3, 1);
+        if (a > 0 && a < 1) { ctx.strokeStyle = `rgba(255,255,255,${0.8 * (1 - a)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(wx0 + H * 0.03, gy + H * 0.03, H * (0.04 + a * 0.12), H * (0.01 + a * 0.03), 0, 0, TAU); ctx.stroke(); }
+      }
+    },
+    knight(v) {
+      const { W, gy } = v, pk = this.pullK(v);
+      if (v.turn.play.i < 0 && v.turn.phase !== 'outro') return { x: this.kx * W, y: gy, pose: still(v, v.turn.phase === 'watch' ? { arm: 'pull', armK: 0 } : {}) };
+      return { x: this.kx * W, y: gy, pose: { arm: 'pull', armK: pk, lean: -pk * 0.18, crouch: pk * 0.15 } };
+    },
+    end(v) { return { x: this.kx * v.W, y: v.gy }; },
+    arch(v) { return { x: 0.86 * v.W, y: v.gy }; },
+  },
+
+  well: {
+    kx: 0.24, wx: 0.47,
+    // How far up the bucket is, 0 (at the bottom) .. 1 (up at the pulley with the key).
+    up(v) {
+      const { turn } = v, { i, k } = turn.play;
+      if (['outro', 'arrive', 'done'].includes(turn.phase)) return 1;
+      if (turn.phase !== 'watch' || i < 0) return 0;
+      return (i + ease(seg(k, 0.15, 0.65))) / turn.target;
+    },
+    pullK(v) {
+      const { i, k } = v.turn.play;
+      if (v.turn.phase !== 'watch' || i < 0) return 0;
+      return ease(seg(k, 0.1, 0.65)) * (1 - ease(seg(k, 0.75, 1)));
+    },
+    // The key: in the bucket, then flying to the door's lock in the outro. 0..1 = how far.
+    keyFly(v) {
+      const { turn } = v;
+      if (turn.phase === 'outro') return ease(seg(turn.t / turn.s.outro, 0.1, 0.6));
+      return turn.phase === 'arrive' || turn.phase === 'done' ? 1 : 0;
+    },
+    draw(ctx, v) {
+      const { W, H, gy, t, kh, turn } = v;
+      room(ctx, v, '#2dd4bf');
+      const open = turn.phase === 'outro' ? seg(turn.t / turn.s.outro, 0.6, 1) : turn.phase === 'arrive' || turn.phase === 'done' ? 1 : 0;
+      arch(ctx, 0.86 * W, gy, kh * 0.75, kh * 1.35, t, open);
+      if (open < 1) {
+        // the lock on the door
+        ctx.save(); ctx.globalAlpha *= 1 - open;
+        ctx.fillStyle = '#a16207'; ctx.beginPath(); ctx.roundRect(0.86 * W - kh * 0.1, gy - kh * 0.75, kh * 0.2, kh * 0.18, kh * 0.03); ctx.fill();
+        ctx.strokeStyle = '#a16207'; ctx.lineWidth = kh * 0.03; ctx.beginPath(); ctx.arc(0.86 * W, gy - kh * 0.75, kh * 0.06, Math.PI, 0); ctx.stroke();
+        ctx.fillStyle = '#1c1917'; ctx.beginPath(); ctx.arc(0.86 * W, gy - kh * 0.68, kh * 0.025, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
+      const cx = this.wx * W, rw = kh * 0.55, rim = gy - kh * 0.45, top = gy - kh * 1.45;
+      // frame and pulley
+      ctx.strokeStyle = '#78350f'; ctx.lineWidth = kh * 0.06;
+      ctx.beginPath(); ctx.moveTo(cx - rw * 0.9, rim); ctx.lineTo(cx - rw * 0.9, top); ctx.lineTo(cx + rw * 0.9, top); ctx.lineTo(cx + rw * 0.9, rim); ctx.stroke();
+      ctx.fillStyle = '#92400e'; ctx.beginPath(); ctx.moveTo(cx - rw * 1.2, top); ctx.lineTo(cx, top - kh * 0.3); ctx.lineTo(cx + rw * 1.2, top); ctx.closePath(); ctx.fill();
+      const spin = this.up(v) * 9;
+      ctx.save(); ctx.translate(cx, top + kh * 0.06); ctx.rotate(spin);
+      ctx.fillStyle = '#a16207'; ctx.beginPath(); ctx.arc(0, 0, kh * 0.07, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#451a03'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-kh * 0.07, 0); ctx.lineTo(kh * 0.07, 0); ctx.stroke();
+      ctx.restore();
+      // the bucket on its rope (drawn before the well's front, so it hides inside until it rises)
+      const up = this.up(v), by = lerp(rim + kh * 0.5, top + kh * 0.38, up);
+      ctx.strokeStyle = '#e7e5e4'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx + kh * 0.07, top + kh * 0.06); ctx.lineTo(cx + kh * 0.07, by - kh * 0.12); ctx.stroke();
+      ctx.fillStyle = '#78716c'; ctx.beginPath(); ctx.moveTo(cx - kh * 0.07, by - kh * 0.12); ctx.lineTo(cx + kh * 0.21, by - kh * 0.12); ctx.lineTo(cx + kh * 0.18, by + kh * 0.08); ctx.lineTo(cx - kh * 0.04, by + kh * 0.08); ctx.closePath(); ctx.fill();
+      // the key: in the bucket, then off to the door
+      const kf = this.keyFly(v);
+      if (up > 0.6 && kf < 1) {
+        const from = { x: cx + kh * 0.07, y: by - kh * 0.2 }, to = { x: 0.86 * W, y: gy - kh * 0.7 };
+        const kx = lerp(from.x, to.x, kf), ky = lerp(from.y, to.y, kf) - bump(kf) * H * 0.12;
+        ctx.save(); ctx.translate(kx, ky); ctx.rotate(kf * 6);
+        ctx.shadowColor = '#fde047'; ctx.shadowBlur = 15;
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = kh * 0.035;
+        ctx.beginPath(); ctx.arc(-kh * 0.06, 0, kh * 0.045, 0, TAU); ctx.moveTo(-kh * 0.015, 0); ctx.lineTo(kh * 0.1, 0); ctx.moveTo(kh * 0.07, 0); ctx.lineTo(kh * 0.07, kh * 0.04); ctx.stroke();
+        ctx.restore();
+      }
+      // the well's stone front
+      ctx.fillStyle = '#78716c'; ctx.fillRect(cx - rw, rim, rw * 2, gy - rim);
+      ctx.strokeStyle = '#57534e'; ctx.lineWidth = 2;
+      for (let r = 0; r < 3; r++) { const y = rim + (r + 1) * (gy - rim) / 3; ctx.beginPath(); ctx.moveTo(cx - rw, y); ctx.lineTo(cx + rw, y); ctx.stroke(); }
+      ctx.fillStyle = '#a8a29e'; ctx.fillRect(cx - rw * 1.08, rim - kh * 0.05, rw * 2.16, kh * 0.08);
+      // the rope from the pulley down to the knight's hands
+      const pk = this.pullK(v), hand = { x: this.kx * W + kh * 0.14, y: gy - kh * 0.43 + lerp(-kh * 0.3, kh * 0.1, pk) };
+      ctx.strokeStyle = '#e7e5e4'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx - kh * 0.07, top + kh * 0.06); ctx.lineTo(hand.x, hand.y);
+      ctx.quadraticCurveTo(hand.x - kh * 0.05, gy - kh * 0.1, hand.x - kh * 0.25, gy); ctx.stroke();
+      // a star on the well for each pull earned
+      for (let n = 0; n < turn.target; n++) {
+        const lit = SHOW(v) === 'input' ? turn.stars > n : turn.landed > n || ['outro', 'arrive', 'done'].includes(turn.phase);
+        star(ctx, cx + (n - (turn.target - 1) / 2) * kh * 0.22, rim + (gy - rim) * 0.5, kh * 0.06, lit ? '#fde047' : 'rgba(255,255,255,0.2)');
+      }
+    },
+    knight(v) {
+      const { W, gy } = v, pk = this.pullK(v);
+      if (v.turn.play.i < 0) return { x: this.kx * W, y: gy, pose: still(v, v.turn.phase === 'watch' ? { arm: 'pull', armK: 0 } : {}) };
+      if (v.turn.phase !== 'watch') return { x: this.kx * W, y: gy, pose: { arm: 'cheer', armK: v.turn.phase === 'outro' ? 1 : 0 } };
+      return { x: this.kx * W, y: gy, pose: { arm: 'pull', armK: pk, lean: -pk * 0.15, crouch: pk * 0.12 } };
+    },
+    end(v) { return { x: this.kx * v.W, y: v.gy }; },
+    arch(v) { return { x: 0.86 * v.W, y: v.gy }; },
+  },
+
+  crank: {
+    cx: 0.4,
+    L: (v) => [0, 1, 2, 3].map((j) => v.gy - j * v.H * 0.14),
+    lift(v) {
+      const { i, k } = v.turn.play, L = this.L(v);
+      if (['outro', 'arrive', 'done'].includes(v.turn.phase)) return L[3];
+      if (v.turn.phase !== 'watch' || i < 0) return L[0];
+      return lerp(L[i], L[i + 1], ease(seg(k, 0.15, 0.85)));
+    },
+    turns(v) {
+      const { i, k } = v.turn.play;
+      if (v.turn.phase !== 'watch' || i < 0) return 0;
+      return i + seg(k, 0.05, 0.9);
+    },
+    draw(ctx, v) {
+      const { W, H, t, kh, turn } = v;
+      room(ctx, v, '#a8a29e');
+      const L = this.L(v), cx = this.cx * W;
+      // floors along the shaft, lit as the lift passes them
+      for (let j = 1; j <= 3; j++) {
+        const lit = SHOW(v) === 'input' ? turn.stars >= j : turn.landed >= j || ['outro', 'arrive', 'done'].includes(turn.phase);
+        ctx.fillStyle = '#57534e'; ctx.fillRect(cx - H * 0.2, L[j], H * 0.06, H * 0.02);
+        torch(ctx, cx - H * 0.22, L[j] - H * 0.02, H * 0.05, lit, t);
+      }
+      // exit platform at the top
+      ctx.fillStyle = '#57534e'; ctx.fillRect(cx + H * 0.12, L[3], W, H * 0.04);
+      arch(ctx, 0.86 * W, L[3], kh * 0.75, kh * 1.3, t);
+      // shaft rails, a big gear at the top, and the lift
+      ctx.strokeStyle = '#a8a29e'; ctx.lineWidth = 4;
+      for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + d * H * 0.12, L[0]); ctx.lineTo(cx + d * H * 0.12, L[3] - kh * 1.7); ctx.stroke(); }
+      const ly = this.lift(v), turns = this.turns(v);
+      const gx = cx, gyy = L[3] - kh * 1.75;
+      ctx.save(); ctx.translate(gx, gyy); ctx.rotate(turns * TAU * 0.5);
+      ctx.fillStyle = '#78716c';
+      for (let q = 0; q < 10; q++) { ctx.rotate(TAU / 10); ctx.fillRect(-kh * 0.03, -kh * 0.2, kh * 0.06, kh * 0.06); }
+      ctx.beginPath(); ctx.arc(0, 0, kh * 0.16, 0, TAU); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = '#78716c'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(gx, gyy); ctx.lineTo(gx, ly - kh * 1.45); ctx.stroke();
+      ctx.fillStyle = '#a16207'; ctx.fillRect(cx - H * 0.12, ly, H * 0.24, H * 0.03);
+      for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + d * H * 0.11, ly); ctx.lineTo(cx, ly - kh * 1.45); ctx.stroke(); }
+      // the crank wheel on the lift, in front of the knight
+      const wx = cx + kh * 0.3, wy = ly - kh * 0.38, a = turns * TAU;
+      ctx.fillStyle = '#57534e'; ctx.fillRect(wx - kh * 0.025, wy, kh * 0.05, ly - wy);
+      ctx.strokeStyle = '#a8a29e'; ctx.lineWidth = kh * 0.03; ctx.beginPath(); ctx.arc(wx, wy, kh * 0.1, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + Math.cos(a) * kh * 0.1, wy + Math.sin(a) * kh * 0.1); ctx.stroke();
+      ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(wx + Math.cos(a) * kh * 0.1, wy + Math.sin(a) * kh * 0.1, kh * 0.035, 0, TAU); ctx.fill();
+    },
+    knight(v) {
+      const { W } = v, y = this.lift(v), turns = this.turns(v);
+      if (v.turn.play.i < 0) return { x: this.cx * W, y, pose: still(v) };
+      if (v.turn.phase !== 'watch') return { x: this.cx * W, y, pose: {} };
+      return { x: this.cx * W, y, pose: { arm: 'crank', armK: turns } };
+    },
+    end(v) { return { x: this.cx * v.W, y: this.L(v)[3] }; },
+    arch(v) { return { x: 0.86 * v.W, y: this.L(v)[3] }; },
+  },
+
+  cauldron: {
+    kx: 0.33, px: 0.5,
+    stirred(v) {
+      const { turn } = v, { i, k } = turn.play;
+      if (['outro', 'arrive', 'done'].includes(turn.phase)) return 1;
+      if (turn.phase !== 'watch' || i < 0) return 0;
+      return (i + seg(k, 0.05, 0.9)) / turn.target;
+    },
+    drop(v) {
+      const { turn } = v;
+      if (turn.phase === 'outro') return seg(turn.t / turn.s.outro, 0.05, 0.6);
+      return turn.phase === 'arrive' || turn.phase === 'done' ? 1 : 0;
+    },
+    draw(ctx, v) {
+      const { W, H, gy, t, kh, turn } = v;
+      room(ctx, v, '#34d399');
+      const open = turn.phase === 'outro' ? seg(turn.t / turn.s.outro, 0.6, 1) : turn.phase === 'arrive' || turn.phase === 'done' ? 1 : 0;
+      arch(ctx, 0.86 * W, gy, kh * 0.75, kh * 1.35, t, open);
+      if (open < 1) {
+        // a potion-bottle keyhole on the closed door
+        ctx.save(); ctx.globalAlpha *= 1 - open;
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath(); ctx.arc(0.86 * W, gy - kh * 0.62, kh * 0.08, 0, TAU); ctx.fill();
+        ctx.fillRect(0.86 * W - kh * 0.03, gy - kh * 0.78, kh * 0.06, kh * 0.1);
+        ctx.restore();
+      }
+      const px = this.px * W, py = gy - kh * 0.12, pr = kh * 0.42;
+      // fire under the pot
+      for (let q = 0; q < 5; q++) {
+        const fx = px + (q - 2) * pr * 0.3, fh = kh * (0.12 + 0.05 * Math.sin(t * 9 + q * 1.7));
+        ctx.fillStyle = q % 2 ? '#f97316' : '#facc15';
+        ctx.beginPath(); ctx.moveTo(fx - pr * 0.12, gy); ctx.quadraticCurveTo(fx, gy - fh * 2, fx + pr * 0.12, gy); ctx.fill();
+      }
+      // the pot
+      const st = this.stirred(v), col = st >= 1 ? '#fde047' : `rgb(${lerp(52, 253, st) | 0},${lerp(211, 224, st) | 0},${lerp(153, 71, st) | 0})`;
+      ctx.fillStyle = '#1c1917';
+      ctx.beginPath(); ctx.moveTo(px - pr, py - pr * 0.75); ctx.quadraticCurveTo(px - pr * 1.1, py + pr * 0.3, px, py + pr * 0.3); ctx.quadraticCurveTo(px + pr * 1.1, py + pr * 0.3, px + pr, py - pr * 0.75); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(px, py - pr * 0.75, pr * 0.95, pr * 0.22, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#44403c'; ctx.lineWidth = kh * 0.04; ctx.stroke();
+      // the swirl the stirring makes
+      if (st > 0) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(px, py - pr * 0.75, pr * 0.55, pr * 0.12, 0, st * 20, st * 20 + 3.5); ctx.stroke();
+      }
+      // bubbles and sparkles
+      for (let q = 0; q < 6; q++) {
+        const a = (t * 0.6 + q / 6) % 1, bx = px + Math.sin(q * 2.3) * pr * 0.6, by = py - pr * 0.8 - a * kh * 0.6;
+        ctx.fillStyle = st > 0.5 ? `rgba(253,224,71,${1 - a})` : `rgba(167,243,208,${0.8 * (1 - a)})`;
+        ctx.beginPath(); ctx.arc(bx, by, kh * (0.02 + 0.015 * (q % 2)), 0, TAU); ctx.fill();
+      }
+      // the big spoon, held by the knight and stirring round the pot
+      const turns = st * turn.target, a = turns * TAU;
+      const tipX = px + Math.cos(a) * pr * 0.45, tipY = py - pr * 0.75 + Math.sin(a) * pr * 0.1;
+      const hand = { x: this.kx * W + kh * 0.15 + Math.cos(a) * kh * 0.09, y: gy - kh * 0.36 + Math.sin(a) * kh * 0.09 };
+      ctx.strokeStyle = '#a16207'; ctx.lineWidth = kh * 0.04; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(hand.x, hand.y); ctx.lineTo(tipX, tipY); ctx.stroke();
+      // the golden drop flying to the keyhole
+      const d = this.drop(v);
+      if (d > 0 && d < 1) {
+        const dx = lerp(px, 0.86 * W, ease(d)), dy = lerp(py - pr, gy - kh * 0.65, ease(d)) - bump(d) * H * 0.18;
+        ctx.save(); ctx.shadowColor = '#fde047'; ctx.shadowBlur = 20; ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.arc(dx, dy, kh * 0.05, 0, TAU); ctx.fill(); ctx.restore();
+      }
+      // a star on the pot for each stir earned
+      for (let n = 0; n < turn.target; n++) {
+        const lit = SHOW(v) === 'input' ? turn.stars > n : turn.landed > n || ['outro', 'arrive', 'done'].includes(turn.phase);
+        star(ctx, px + (n - (turn.target - 1) / 2) * kh * 0.22, py - pr * 0.15, kh * 0.06, lit ? '#fde047' : 'rgba(255,255,255,0.2)');
+      }
+    },
+    knight(v) {
+      const { W, gy } = v, st = this.stirred(v);
+      if (v.turn.play.i < 0 && v.turn.phase !== 'outro') return { x: this.kx * W, y: gy, pose: still(v, { arm: 'crank', armK: 0 }) };
+      return { x: this.kx * W, y: gy, pose: { arm: 'crank', armK: st * v.turn.target } };
+    },
+    end(v) { return { x: this.kx * v.W, y: v.gy }; },
+    arch(v) { return { x: 0.86 * v.W, y: v.gy }; },
+  },
 };
 
 // The shared "arrive" phase in a castle room: plant a pennant, walk through the arch.
@@ -1148,6 +1495,20 @@ export const ROOF = {
     ctx.fillStyle = '#57534e'; for (let q = 0; q < 3; q++) ctx.fillRect(dx - H * 0.09 + q * H * 0.07, gy - H * 0.16, H * 0.04, H * 0.03);
     void t;
   },
+  spoolX: 0.37,
+  // How far the knight's playback has got, 0..1, easing each step over [a, b] of it.
+  progress(turn, a, b) {
+    if (['outro', 'arrive', 'done'].includes(turn.phase)) return 1;
+    const { i, k } = turn.play;
+    if (turn.phase !== 'watch' || i < 0) return 0;
+    return (i + ease(seg(k, a, b))) / turn.target;
+  },
+  // The knight's pull on the rope in the current step, 0..1..0.
+  pullK(turn) {
+    const { i, k } = turn.play;
+    if (turn.phase !== 'watch' || i < 0) return 0;
+    return ease(seg(k, 0.1, 0.6)) * (1 - ease(seg(k, 0.72, 1)));
+  },
   // Rings for sun(): ringsBroken already gone; the active one can crack or shatter.
   rings(route, turn, v) {
     const out = [];
@@ -1158,7 +1519,9 @@ export const ROOF = {
       if (active) {
         const id = turn.id, ph = turn.phase;
         if (id === 'stars' || id === 'sparks') ring.crack = turn.landed / turn.target;
-        if (ph === 'arrive') ring.shatter = clamp(turn.t / 1.2);
+        if (id === 'spool') ring.unwind = this.progress(turn, 0.1, 0.9);
+        if (id === 'tug') ring.tug = this.progress(turn, 0.1, 0.6) * (ph === 'watch' ? 0.75 : 1);
+        if (ph === 'arrive' && id !== 'spool') ring.shatter = clamp(turn.t / 1.2);
         if (ph === 'done') ring.gone = true;
       }
       out.push(ring);

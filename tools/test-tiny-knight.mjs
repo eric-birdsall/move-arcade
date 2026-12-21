@@ -1,22 +1,18 @@
 // Tiny Knight checks: node tools/test-tiny-knight.mjs
-// Route: every pick of 7 of the 9 castle rooms in every order (181,440) × every shield order (6)
-// awards seven pennants, breaks three rings and fires the sunbeam once; replays open in a
-// different room; climbs keep the variety rule. Turn: the child sets the
+// Route: thousands of climbs (7 rooms, and 4 for little kids) × every order of 3 rings award a
+// pennant a room, break three rings and fire the sunbeam once; replays open in a different room;
+// adventures keep the variety rules. Turn: the child sets the
 // pace, playback lands exactly once per star, extra moves during playback earn nothing.
 // Sense: held punches and crouches don't repeat, either lean side can start, flight time keeps,
 // claps need the hands apart again, freeze needs real stillness.
-import { Route, shuffle, varietyOk } from '../games/tiny-knight/route.js';
+import { Route, shuffle, varietyOk, noRepeats } from '../games/tiny-knight/route.js';
 import { Turn } from '../games/tiny-knight/turn.js';
 import { Moves, wingsOut } from '../games/tiny-knight/sense.js';
-import { SCENES, CASTLE, CLIMB, KID_CLIMB, SHIELDS, FINAL } from '../games/tiny-knight/scenes.js';
+import { SCENES, CASTLE, CLIMB, KID_CLIMB, SHIELDS, RINGS, FINAL } from '../games/tiny-knight/scenes.js';
 
 let fails = 0, passes = 0;
 const ok = (cond, msg) => { if (!cond) { fails++; console.log('FAIL', msg); } else { passes++; if (!process.env.QUIET) console.log('ok  ', msg); } };
 
-function perms(a) {
-  if (a.length <= 1) return [a.slice()];
-  return a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p]));
-}
 
 // ---------- route ----------
 // Every ordered pick of k items from a list.
@@ -25,18 +21,25 @@ function picks(a, k) {
   return a.flatMap((x, i) => picks([...a.slice(0, i), ...a.slice(i + 1)], k - 1).map((p) => [x, ...p]));
 }
 {
-  const castleOrders = picks(CASTLE, CLIMB), shieldOrders = perms(SHIELDS);
-  const nAdv = castleOrders.length * shieldOrders.length;
-  ok(CASTLE.length === 9 && castleOrders.length === 181440 && shieldOrders.length === 6, `${castleOrders.length.toLocaleString('en')} castle orders (7 of 9) and 6 shield orders`);
+  // Forced routes: every ring order (3 of the shield scenes) with thousands of climbs, big-kid
+  // and little-kid, awards one pennant a room, three rings and one sunbeam, in route order.
+  // (Every climb order is too many to try: with 13 rooms, 7 of them make 8.6 million.)
+  const ringOrders = picks(SHIELDS, RINGS);
   const r = new Route();
   let bad = 0, runs = 0;
-  for (const castle of castleOrders) for (const shields of shieldOrders) {
+  const climbs = [];
+  for (let n = 0; n < 2000; n++) {
+    climbs.push(shuffle(CASTLE).slice(0, CLIMB));
+    climbs.push(shuffle(CASTLE).slice(0, KID_CLIMB));
+  }
+  for (const castle of climbs) for (const shields of ringOrders) {
     r.newAdventure({ castle, shields });
     const expect = [...castle, ...shields, FINAL];
     let good = true, n = 0;
-    while (!r.done && n < 20) {
+    while (!r.done && n < 30) {
       const id = r.current;
       if (id !== expect[n++]) good = false;
+      if (r.onRoof !== (n > castle.length)) good = false;
       // A stale report for some other stop, and a repeat, are both ignored.
       if (r.complete('nope') !== null) good = false;
       const before = r.pennants + r.ringsBroken + r.sunbeams;
@@ -44,68 +47,43 @@ function picks(a, k) {
       if (r.complete(id) !== null && !r.done) good = false;
       if (r.pennants + r.ringsBroken + r.sunbeams !== before + 1) good = false;
     }
-    if (!(good && n === expect.length && r.done && r.pennants === 7 && r.ringsBroken === 3 && r.sunbeams === 1)) bad++;
+    if (!(good && n === expect.length && r.done && r.pennants === castle.length && r.ringsBroken === 3 && r.sunbeams === 1)) bad++;
     runs++;
   }
-  // Each run followed its own distinct forced order, so the adventures are all different.
-  ok(bad === 0 && runs === 1088640 && nAdv === runs, `all ${runs.toLocaleString('en')} adventures: seven pennants, three rings, one sunbeam, in route order (${bad} bad)`);
+  ok(bad === 0, `${runs.toLocaleString('en')} forced adventures (all ${ringOrders.length} ring orders): a pennant a room, three rings, one sunbeam, the roof right after the climb (${bad} bad)`);
 }
 {
   ok(varietyOk(['moat', 'wall', 'crystal', 'clock']), 'the same move twice, apart, is fine');
   ok(!varietyOk(['moat', 'crystal']), 'the same move twice in a row is not');
   ok(!varietyOk(['moat', 'wall', 'crystal', 'clock', 'moat']), 'a move three times is not');
+  ok(!noRepeats(['wall', 'stars']) && noRepeats(['wall', 'crystal', 'stars']), 'no move twice in a row across the whole adventure');
   const r = new Route();
-  let same = 0, badRoute = 0, opened = new Set(), played = new Set(), last = new Set();
-  for (let i = 0; i < 5000; i++) {
-    const prev = r.castle[0];
-    r.newAdventure();
+  let same = 0, badRoute = 0;
+  const opened = new Set(), played = new Set(), last = new Set(), rings = new Set();
+  for (let i = 0; i < 6000; i++) {
+    const prev = r.castle[0], kid = i % 3 === 2, climb = kid ? KID_CLIMB : CLIMB;
+    r.newAdventure(null, { kid });
     if (r.castle[0] === prev) same++;
-    opened.add(r.castle[0]); last.add(r.castle[CLIMB - 1]); r.castle.forEach((id) => played.add(id));
-    if (r.castle.length !== CLIMB || new Set(r.castle).size !== CLIMB || !r.castle.every((id) => CASTLE.includes(id)) || !varietyOk(r.castle)) badRoute++;
-    if (new Set(r.shields).size !== 3 || r.stops.at(-1) !== FINAL || r.pennants || r.ringsBroken || r.sunbeams || r.pos) badRoute++;
+    opened.add(r.castle[0]); last.add(r.castle.at(-1)); r.castle.forEach((id) => played.add(id)); r.shields.forEach((id) => rings.add(id));
+    if (r.castle.length !== climb || new Set(r.castle).size !== climb || !r.castle.every((id) => SCENES[id]?.kind === 'castle') || !varietyOk(r.castle)) badRoute++;
+    if (r.shields.length !== RINGS || new Set(r.shields).size !== RINGS || !r.shields.every((id) => SCENES[id]?.kind === 'shield')) badRoute++;
+    if (!noRepeats(r.stops) || r.stops.at(-1) !== FINAL || r.pennants || r.ringsBroken || r.sunbeams || r.pos) badRoute++;
   }
-  ok(same === 0, `a replay always opens in a different room (${same})`);
-  ok(badRoute === 0, `every new adventure: seven different rooms, variety kept, fresh progress (${badRoute})`);
-  ok(opened.size === 9 && last.size === 9 && played.size === 9, `any of the nine rooms can open, close or appear (${opened.size}, ${last.size}, ${played.size})`);
+  ok(same === 0, `a replay always opens in a different room, big-kid or little-kid (${same})`);
+  ok(badRoute === 0, `every new adventure: the right number of different rooms and rings, variety kept, fresh progress (${badRoute})`);
+  const n = CASTLE.length;
+  ok(opened.size === n && last.size === n && played.size === n, `any of the ${n} rooms can open, close or appear (${opened.size}, ${last.size}, ${played.size})`);
+  ok(rings.size === SHIELDS.length, `all ${SHIELDS.length} shield scenes turn up on the roof (${rings.size})`);
   ok(shuffle([1, 2, 3]).length === 3, 'shuffle keeps every item');
 }
 {
   // Shield rings: the active ring works from the outside in.
   const castle = CASTLE.slice(0, CLIMB);
-  const r = new Route().newAdventure({ castle, shields: SHIELDS });
+  const r = new Route().newAdventure({ castle, shields: SHIELDS.slice(0, RINGS) });
   castle.forEach((id) => r.complete(id));
   const rings = [];
   while (SCENES[r.current]?.kind === 'shield') { rings.push(r.activeRing); r.complete(r.current); }
   ok(rings.join() === '0,1,2' && r.current === FINAL && r.activeRing === -1, `rings break outside in, then the sunbeam (${rings})`);
-}
-{
-  // On the roof as soon as the climb is done, however many rooms it had.
-  const r = new Route().newAdventure({ castle: CASTLE.slice(0, CLIMB), shields: SHIELDS });
-  const roof = [];
-  while (!r.done) { roof.push(r.onRoof ? 1 : 0); r.complete(r.current); }
-  ok(roof.join('') === '0'.repeat(CLIMB) + '1111', `the rooftop door opens after the seventh room (${roof.join('')})`);
-}
-{
-  // Little kids: a shorter climb, same rules.
-  const orders = picks(CASTLE, KID_CLIMB);
-  const r = new Route();
-  let bad = 0;
-  for (const castle of orders) for (const shields of perms(SHIELDS)) {
-    r.newAdventure({ castle, shields });
-    let n = 0, roofAt = -1;
-    while (!r.done && n < 20) { if (r.onRoof && roofAt < 0) roofAt = n; r.complete(r.current); n++; }
-    if (!(n === KID_CLIMB + 4 && roofAt === KID_CLIMB && r.pennants === KID_CLIMB && r.ringsBroken === 3 && r.sunbeams === 1)) bad++;
-  }
-  ok(KID_CLIMB === 4 && orders.length * 6 === 18144 && bad === 0, `all ${(orders.length * 6).toLocaleString('en')} little-kid adventures: four pennants, three rings, one sunbeam (${bad} bad)`);
-  let same = 0, badRoute = 0;
-  for (let i = 0; i < 3000; i++) {
-    const prev = r.castle[0];
-    r.newAdventure(null, { kid: i % 3 > 0 });
-    if (r.castle[0] === prev) same++;
-    const want = i % 3 > 0 ? KID_CLIMB : CLIMB;
-    if (r.castle.length !== want || new Set(r.castle).size !== want || !varietyOk(r.castle)) badRoute++;
-  }
-  ok(same === 0 && badRoute === 0, `switching between big-kid and little-kid adventures: right length, variety kept, new opener (${same}, ${badRoute})`);
 }
 
 // ---------- turn ----------
@@ -211,7 +189,7 @@ const REP = { rep: true, dir: 0 };
 
 // ---------- sense ----------
 // A standing body in mirrored frame px, shoulder width 100. Options move the parts.
-function body({ height = 0, lean = 0, lw = 'down', rw = 'down', knee = [0, 0], legs = true, jumping = false, squatting = false, events = [], jitter = 0, dx = 0 } = {}) {
+function body({ lwp = null, rwp = null, height = 0, lean = 0, lw = 'down', rw = 'down', knee = [0, 0], legs = true, jumping = false, squatting = false, events = [], jitter = 0, dx = 0 } = {}) {
   const s = 100, sy = 300, cx = 640;
   const lm = Array.from({ length: 33 }, () => ({ x: cx, y: sy, z: 0, v: 0.99 }));
   lm[11] = { x: cx - 50, y: sy, z: 0, v: 0.99 }; lm[12] = { x: cx + 50, y: sy, z: 0, v: 0.99 };
@@ -234,6 +212,9 @@ function body({ height = 0, lean = 0, lw = 'down', rw = 'down', knee = [0, 0], l
   };
   lm[15] = { ...hand(11, lw, -1), v: 0.99 };
   lm[16] = { ...hand(12, rw, 1), v: 0.99 };
+  // lwp / rwp: a wrist placed exactly, in px from its shoulder
+  if (lwp) lm[15] = { x: lm[11].x + lwp.x, y: lm[11].y + lwp.y, z: 0, v: 0.99 };
+  if (rwp) lm[16] = { x: lm[12].x + rwp.x, y: lm[12].y + rwp.y, z: 0, v: 0.99 };
   for (const p of lm) { p.x += dx + (rand() - 0.5) * jitter; p.y += (rand() - 0.5) * jitter; }
   const seen = (i) => lm[i].v >= 0.5;
   return { present: true, lm, s, legs: legs && seen(25), seen, height, lean, events, jumping, squatting };
@@ -424,6 +405,50 @@ const rep = (b, n) => Array(n).fill(b);
   w.help();
   w.update(FPS, null, { away: true });
   ok(w.stars === 1, 'a grown-up can help while the child is out of view');
+}
+{
+  // Pull: a hand up on the rope, then down to the chest. Either hand; both together count once.
+  const mv = new Moves();
+  const one = feed(mv, 'pull', [body(), body({ rw: 'up' }), body({ rw: 'up' }), body({ rw: 'down' })], {});
+  ok(one.length === 1, `hand up, pulled down: one pull (${one.length})`);
+  ok(feed(mv, 'pull', rep(body({ rw: 'down' }), 20), {}).length === 0, 'keeping the hand down: no more pulls');
+  ok(feed(mv, 'pull', [body({ rw: 'up' }), ...rep(body({ rw: 'up' }), 20)], {}).length === 0, 'reaching up is not a pull yet');
+  ok(feed(mv, 'pull', [body({ rw: 'down' })], {}).length === 1, '...pulling it down is');
+  const hoh = feed(new Moves(), 'pull', [body(), body({ lw: 'up' }), body({ lw: 'down', rw: 'up' }), body({ rw: 'down', lw: 'up' }), body({ lw: 'down' })], {});
+  ok(hoh.length === 3, `hand over hand: each pull counts (${hoh.length})`);
+  const both = feed(new Moves(), 'pull', [body(), body({ lw: 'up', rw: 'up' }), body({ lw: 'down', rw: 'chest' }), body({ lw: 'down', rw: 'down' })], {});
+  ok(both.length === 1, `both hands pulling together (one a frame behind): one pull (${both.length})`);
+  const mvn = new Moves();
+  let misses = 0;
+  for (const b of [body(), body({ rw: 'up' }), body({ rw: 'chest' }), body({ rw: 'up' })]) { mvn.update(b, 'pull', {}); if (mvn.miss) misses++; }
+  ok(misses === 1, 'a pull that stops short of the chest, then goes back up, is a near miss');
+}
+{
+  // Big arm circles: a full turn of a wrist round its shoulder, big enough.
+  const circle = (n, { r = 80, step = TAU / 24, dirn = 1, arms = 'r', from = 0 } = {}) => {
+    const frames = [];
+    for (let a = from; Math.abs(a - from) <= n * TAU; a += step * dirn) {
+      const p = { x: Math.cos(a) * r, y: Math.sin(a) * r };
+      frames.push(body(arms === 'both' ? { rwp: p, lwp: { x: -p.x, y: p.y } } : arms === 'l' ? { lwp: p } : { rwp: p }));
+    }
+    return frames;
+  };
+  const TAU = Math.PI * 2;
+  const opts = { dt: 1 / 30 };
+  ok(feed(new Moves(), 'circle', circle(3), opts).length === 3, 'three big circles: three');
+  ok(feed(new Moves(), 'circle', circle(2, { dirn: -1, arms: 'l' }), opts).length === 2, 'the other arm, the other way round: two');
+  ok(feed(new Moves(), 'circle', circle(2, { arms: 'both' }), opts).length === 2, 'both arms circling together: one per circle');
+  ok(feed(new Moves(), 'circle', circle(3, { r: 30 }), opts).length === 0, 'tiny wrist circles do not count');
+  const wag = [];
+  for (let n = 0; n < 6; n++) for (let q = 0; q < 12; q++) { const a = (n % 2 ? 12 - q : q) * (TAU / 24); wag.push(body({ rwp: { x: Math.cos(a) * 80, y: Math.sin(a) * 80 } })); }
+  ok(feed(new Moves(), 'circle', wag, opts).length === 0, 'swinging an arm back and forth (half circles) is not a circle');
+  const gap = circle(1.2);
+  gap.splice(8, 5, ...rep({ ...body(), lm: body().lm.map((p, i) => (i === 16 ? { ...p, v: 0.1 } : p)), seen: (i) => i !== 16 }, 5));
+  ok(feed(new Moves(), 'circle', gap, opts).length === 1, 'a short tracking gap while the arm crosses the face keeps the circle');
+  const mv = new Moves();
+  let miss = 0;
+  for (const b of [...circle(0.6), ...circle(0.3, { dirn: -1, from: TAU * 0.6 })]) { mv.update(b, 'circle', opts); if (mv.miss) miss++; }
+  ok(miss === 1, `most of a circle, then turning back, is a near miss (${miss})`);
 }
 
 console.log(fails ? `\n${fails} FAILED, ${passes} passed` : `\nall ${passes} passed`);
