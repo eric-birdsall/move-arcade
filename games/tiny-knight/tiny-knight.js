@@ -454,11 +454,23 @@ export const tinyKnight = {
     const { W, H } = input, w = this.walk, t = this.time;
     const k = ease(seg(w.t, w.start, w.end));
     const hop = w.t > w.end ? seg(w.t, w.end, w.end + WALK.hop) : 0;
-    const { pts, cardH, lift } = walkMap(ctx, W, H, {
+    const o = {
       castle: this.route.castle, shields: this.route.shields, at: w.from, k, done: this.route.pennants,
       pop: seg(w.t, WALK.pop[0], WALK.pop[1]), t, hop: hop < 1 ? hop : 0,
-    });
-    if (w.from > 0 && w.t > WALK.pop[0] + 0.3 && !w.sparkled) { w.sparkled = true; this._sparkle({ x: pts[w.from].x, y: pts[w.from].y - lift - cardH / 2 }, 14); }
+    };
+    // the picture centre of each stop on screen, for the sparkle and the spyglass
+    let centre = null;
+    if (this.world) {
+      try {
+        const r = this.world.drawWalk(ctx, { W, H, gy: H * 0.82, kh: H * 0.24, t }, o);
+        centre = (i) => r.centres[i];
+      } catch (err) { console.warn('Tiny Knight: 3D map failed, using 2D', err); this.world = null; }
+    }
+    if (!centre) {
+      const { pts, cardH, lift } = walkMap(ctx, W, H, o);
+      centre = (i) => ({ x: pts[i].x, y: pts[i].y - lift - cardH / 2 });
+    }
+    if (w.from > 0 && w.t > WALK.pop[0] + 0.3 && !w.sparkled) { w.sparkled = true; this._sparkle(centre(w.from), 14); }
     // the helmet: it's the knight's turn to move
     const br = H * 0.075;
     badge(ctx, br + H * 0.04, br + H * 0.025, br, 'knight', t, 0);
@@ -466,7 +478,7 @@ export const tinyKnight = {
     if (w.t < WALK.fade) { ctx.fillStyle = `rgba(5,7,13,${1 - w.t / WALK.fade})`; ctx.fillRect(0, 0, W, H); }
     const c = seg(w.t, w.end + WALK.hop, w.total);
     if (c > 0) {
-      const p = { x: pts[w.from + 1].x, y: pts[w.from + 1].y - lift - cardH / 2 }, rad = lerp(Math.hypot(W, H), 0, ease(c));
+      const p = centre(w.from + 1), rad = lerp(Math.hypot(W, H), 0, ease(c));
       ctx.fillStyle = '#05070d';
       ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(p.x, p.y, Math.max(0.1, rad), 0, TAU, true); ctx.fill();
     }
@@ -874,6 +886,13 @@ export const tinyKnight = {
     const { W, H } = input, t = this.time, o = this.openT, gy = H * 0.82;
     const night = seg(o, 2.2, 4.0);
     const v = { W, H, gy, kh: H * 0.24, t };
+    if (this.world) {
+      try {
+        this.world.drawOpening(ctx, v, o);
+        if (o > 5.0) { ctx.fillStyle = `rgba(5,7,13,${seg(o, 5.0, OPEN_S)})`; ctx.fillRect(0, 0, W, H); }
+        return;
+      } catch (err) { console.warn('Tiny Knight: 3D opening failed, using 2D', err); this.world = null; }
+    }
     ROOF.back(ctx, v, { day: 1 - night });
     // the castle in the distance
     ctx.fillStyle = night > 0.5 ? '#2e2a55' : '#a8a29e';
@@ -901,7 +920,20 @@ export const tinyKnight = {
     const { W, H } = input, t = this.time, f = this.mode === 'end' ? FINALE_S : this.finT, gy = H * 0.82;
     const v = { W, H, gy, kh: H * 0.24, t };
     const floorH = H * 0.42, floors = this.route.castle.length;
-    const pan = ease(seg(f, 3.8, 10.2)) * (floors * floorH + H * 0.42);
+    const panK = ease(seg(f, 3.8, 10.2)), pan = panK * (floors * floorH + H * 0.42);
+    const flash = 1 - seg(f, 0, 1.2);
+    if (this.world) {
+      try {
+        const kx = (this.lastKnight?.x ?? ROOF.home) * W;
+        const hicAt = this.world.drawFinale(ctx, v, f, panK, {
+          castle: this.route.castle, knightX: kx,
+          pose: { arm: 'cheer', armK: 1, lift: Math.abs(Math.sin(t * 5)) * H * 0.02 * (f > 1.5 ? 1 : 0) },
+        });
+        if (f > 1.5 && f < 4.2) this._hic(ctx, H, hicAt.x, hicAt.y, clamp((4.2 - f) * 2));
+        if (flash > 0) { ctx.fillStyle = `rgba(254,243,199,${flash * 0.9})`; ctx.fillRect(0, 0, W, H); }
+        return;
+      } catch (err) { console.warn('Tiny Knight: 3D finale failed, using 2D', err); this.world = null; }
+    }
     ctx.save();
     ctx.translate(0, -pan);
     // ---- roof (top of the world) ----
@@ -922,13 +954,7 @@ export const tinyKnight = {
     dragon(ctx, lerp(from.x, to.x, g), lerp(from.y, to.y, g) - bump(g) * H * 0.3 - hic * H * 0.03, H * 0.26, {
       t, spin: g < 1 ? g * TAU * 2 : 0, blink: f > 1.4 && f < 1.7, mouth: hic * 0.6, worried: f < 2, look: -1,
     });
-    if (f > 1.5 && f < 4.2) {
-      ctx.save(); ctx.globalAlpha = clamp((4.2 - f) * 2);
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(nx - H * 0.2, ny - H * 0.33, H * 0.07, H * 0.045, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#4c1d95'; ctx.font = `800 ${H / 22}px ui-rounded, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('hic!', nx - H * 0.2, ny - H * 0.33);
-      ctx.restore();
-    }
+    if (f > 1.5 && f < 4.2) this._hic(ctx, H, nx - H * 0.2, ny - H * 0.33, clamp((4.2 - f) * 2));
     // the knight cheers on the roof
     const kx = (this.lastKnight?.x ?? ROOF.home) * W;
     knight(ctx, kx, gy, v.kh, { arm: 'cheer', armK: 1, lift: Math.abs(Math.sin(t * 5)) * H * 0.02 * (f > 1.5 ? 1 : 0) });
@@ -968,8 +994,16 @@ export const tinyKnight = {
     ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.moveTo(W / 2 - H * 0.09, gb); ctx.lineTo(W / 2 - H * 0.09, gb - H * 0.12); ctx.arc(W / 2, gb - H * 0.12, H * 0.09, Math.PI, 0); ctx.lineTo(W / 2 + H * 0.09, gb); ctx.fill();
     ctx.restore();
     // the flash of the golden wave
-    const flash = 1 - seg(f, 0, 1.2);
     if (flash > 0) { ctx.fillStyle = `rgba(254,243,199,${flash * 0.9})`; ctx.fillRect(0, 0, W, H); }
+  },
+
+  // The dragon's "hic!" bubble.
+  _hic(ctx, H, x, y, alpha) {
+    ctx.save(); ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, y, H * 0.07, H * 0.045, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#4c1d95'; ctx.font = `800 ${H / 22}px ui-rounded, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('hic!', x, y);
+    ctx.restore();
   },
 
   _drawSelfView(ctx, input) {

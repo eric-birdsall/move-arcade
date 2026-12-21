@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-22T20:00:00-07:00',
+    title: 'Tiny Knight: the map, opening and finale in 3D',
+    items: [
+      'The castle map is a 3D keep: Tiny Knight walks along stone floors and up the stairs outside, past framed pictures of the rooms.',
+      'The opening turns day into night as the dragon carries the sun to its tower.',
+      'In the finale, morning lights up the roof, the dragon lands in its nest, and the camera travels down the whole castle in daylight.',
+    ],
+  },
+  {
     time: '2026-12-22T16:00:00-07:00',
     title: 'Tiny Knight: every room in 3D',
     items: [

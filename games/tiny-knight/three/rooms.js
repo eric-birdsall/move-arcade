@@ -1274,6 +1274,8 @@ function buildRoof(st) {
 }
 
 // ---------- the bridge between the 2D game and the 3D rooms ----------
+import * as story from './story.js';
+
 export class World {
   constructor(kit) {
     this.kit = kit;
@@ -1314,6 +1316,10 @@ export class World {
     return { x: f.x, y: f.y, pose: { ...pose, lift: 0 } };
   }
 
+  drawWalk(ctx, v, o) { return story.drawWalk(this, ctx, v, o); }
+  drawOpening(ctx, v, o) { return story.drawOpening(this, ctx, v, o); }
+  drawFinale(ctx, v, f, pan, o) { return story.drawFinale(this, ctx, v, f, pan, o); }
+
   // Draw the rooftop from the game's roof state (screen pixels). Returns the knight's feet.
   drawRoof(ctx, v, S) {
     const st = this.stage, c = ctx.canvas;
@@ -1333,3 +1339,6 @@ export class World {
     return { x: f.x, y: f.y, pose: { ...pose, lift: 0 }, in3d: true };
   }
 }
+
+// Shared with story.js (walk map, opening, finale).
+export { water, archDoor, brickTex, flagTex, ground };
