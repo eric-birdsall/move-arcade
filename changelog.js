@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-23T10:00:00-07:00',
+    title: 'Tiny Knight: star jumps and toe touches',
+    items: [
+      'Two new moves: star jumps and touching your toes.',
+      'New room: the star net. Each star jump shoots a glowing strand across a gap, and Tiny Knight walks over the net.',
+      'New room: the glowing pebble cave. Each toe touch lights a pebble on the dark path to the exit.',
+    ],
+  },
+  {
     time: '2026-12-22T20:00:00-07:00',
     title: 'Tiny Knight: the map, opening and finale in 3D',
     items: [

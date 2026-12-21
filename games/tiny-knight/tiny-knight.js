@@ -154,6 +154,8 @@ const LAND_SFX = {
   gong: () => sfx.gong(),
   stable: (i) => sfx.clop(i),
   ledge: () => sfx.tiptoe(),
+  net: (i) => { tone(523 * (1 + i * 0.25), 0.35, { type: 'triangle', vol: 0.06, slide: 1046 * (1 + i * 0.25) }); sfx.twinkle(i); },
+  pebbles: (i) => { sfx.chime(i); tone(330 + i * 60, 0.3, { vol: 0.05, delay: 0.05 }); },
 };
 // What the dragon says as each ring breaks (by how many were already gone).
 const DRAGON_SAYS = ['Hey! That was my shield!', 'Grr! Not another one!', 'Uh oh. Only the sun is left!'];
