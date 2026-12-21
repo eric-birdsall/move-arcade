@@ -837,6 +837,312 @@ export const ROOMS3D = {
       };
     },
   },
+
+  // The secret library: hop up to three glowing books; tipping all three swings the bookcase door open.
+  library: {
+    build(st) {
+      const R = R2.library, b = hall(st, 0x818cf8, { archX: R.door }), { scene, X } = b;
+      const books = [0xef4444, 0x3b82f6, 0x22c55e, 0xf59e0b, 0xa855f7, 0xec4899];
+      const sy = 1.62, bz = -0.75, wood = 0x78350f, dark = 0x451a03;
+      const shelfCase = (x0, x1, h, z, rows, g = scene) => {
+        const w = x1 - x0, cx = (x0 + x1) / 2;
+        g.add(box(w, h, 0.5, wood, { x: cx, y: h / 2, z, receive: true }));
+        rows.forEach((y) => g.add(box(w - 0.08, 0.34, 0.1, dark, { x: cx, y: y + 0.17, z: z + 0.21, shadow: false, r: 0.01 })));
+        rows.forEach((y, r) => { for (let q = 0; q * 0.09 < w - 0.14; q++) {
+          const hh = 0.24 + ((q * 13 + r) % 4) * 0.02;
+          g.add(box(0.075, hh, 0.22, books[(q * 7 + r * 3) % books.length], { x: x0 + 0.08 + q * 0.09, y: y + hh / 2, z: z + 0.16, r: 0.012 }));
+        } });
+      };
+      shelfCase(X(0.3), X(0.58), sy + 0.05, bz, [0.42, 0.02]);
+      scene.add(box(X(0.58) - X(0.3) - 0.08, 0.34, 0.1, dark, { x: (X(0.3) + X(0.58)) / 2, y: 1.39, z: bz + 0.21, shadow: false }));
+      const magic = R.B.map((f, j) => {
+        const piv = new THREE.Group(); piv.position.set(X(f) + 0.05, 1.24, bz + 0.12); scene.add(piv);
+        const mat = toy([0xf43f5e, 0x6366f1, 0x10b981][j], { emissive: 0xfde047, own: true });
+        piv.add(mesh(roundedBox(0.1, 0.32, 0.24, 0.015), mat, { x: -0.05, y: 0.16 }));
+        piv.add(box(0.102, 0.03, 0.242, 0xfde047, { x: -0.05, y: 0.22, shadow: false }));
+        return { piv, mat };
+      });
+      // the secret door: a bookcase hinged at its right edge
+      const dx = X(R.door), hinge = new THREE.Group(); hinge.position.set(dx + 0.5, 0, -0.38); scene.add(hinge);
+      const dc = new THREE.Group(); dc.position.set(-0.5, 0, 0); hinge.add(dc);
+      shelfCase(-0.5, 0.5, 1.5, 0, [0.06, 0.54, 1.02], dc);
+      return {
+        scene,
+        update(v) {
+          const { t, turn } = v;
+          magic.forEach(({ piv, mat }, j) => {
+            const tp = R.tipped(v, j);
+            piv.rotation.z = -tp * 0.6;
+            mat.emissiveIntensity = 0.6 * (phaseOf(v) === 'input' ? (turn.stars > j ? 1 : 0.5 + 0.5 * Math.sin(t * 4 + j)) : 1 - tp * 0.6);
+          });
+          const sw = R.swing(v);
+          hinge.rotation.y = sw * 1.75;
+          b.arch.userData.update(t, sw);
+          plantedFlag(b, v, X(R.B[2]), COLOUR.library);
+        },
+      };
+    },
+  },
+
+  // The drum room: bounce on a giant drum up to the balcony.
+  drum: {
+    build(st) {
+      const R = R2.drum, hk = st.size.H / st.size.kh, bal = 0.3 * hk;
+      const b = hall(st, 0xfb7185, { archY: bal, archH: 1.3 }), { scene, X } = b;
+      scene.add(box(b.R - X(0.6), 0.17, 1.9, 0x57534e, { x: (b.R + X(0.6)) / 2, y: bal - 0.085, z: -0.35, r: 0.03, receive: true }));
+      for (let x = X(0.6) + 0.12; x < b.R; x += 0.18) scene.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.33, 8), toy(0xa8a29e), { x, y: bal - 0.17 - 0.16, z: 0.55 }));
+      scene.add(box(b.R - X(0.6), 0.04, 0.06, 0xa8a29e, { x: (b.R + X(0.6)) / 2, y: bal - 0.5, z: 0.55 }));
+      for (let x = X(0.6) + 0.25; x < b.R; x += 1.4) scene.add(mesh(new THREE.CylinderGeometry(0.08, 0.1, bal, 12), toy(0x57534e), { x, y: bal / 2, z: -1.0 }));
+      const x = X(R.dx), top = 0.55, dw = 0.6;
+      scene.add(mesh(new THREE.CylinderGeometry(dw, dw, top - 0.06, 40), toy(0xb91c1c, { rough: 0.5 }), { x, y: (top - 0.06) / 2 + 0.06 }));
+      scene.add(mesh(new THREE.CylinderGeometry(dw + 0.02, dw + 0.02, 0.06, 40), toy(0x7f1d1d), { x, y: 0.03 }));
+      for (const y of [0.1, top - 0.02]) { const r = mesh(new THREE.TorusGeometry(dw + 0.01, 0.025, 8, 40), toy(0xfacc15, { metal: 0.5, rough: 0.4 }), { x, y }); r.rotation.x = Math.PI / 2; scene.add(r); }
+      for (let q = 0; q < 12; q++) {
+        const a0 = (q / 12) * TAU, a1 = a0 + TAU / 24, zig = rod(0.012, 0xfacc15, { metal: 0.4 }); scene.add(zig);
+        zig.userData.set({ x: x + Math.cos(a0) * (dw + 0.01), y: 0.12, z: Math.sin(a0) * (dw + 0.01) }, { x: x + Math.cos(a1) * (dw + 0.01), y: top - 0.04, z: Math.sin(a1) * (dw + 0.01) });
+      }
+      const skinMat = toy(0xfef3c7, { rough: 0.7, emissive: 0xfde047, own: true });
+      const skin = mesh(new THREE.CylinderGeometry(dw - 0.01, dw - 0.01, 0.03, 40), skinMat, { x, y: top, receive: true }); scene.add(skin);
+      const booms = [0, 1].map(() => { const r = new THREE.Mesh(new THREE.TorusGeometry(dw, 0.015, 6, 48), new THREE.MeshBasicMaterial({ color: 0xfecdd3, transparent: true })); r.rotation.x = Math.PI / 2; r.position.set(x, top + 0.02, 0); scene.add(r); return r; });
+      return {
+        scene,
+        update(v) {
+          const { t, turn } = v;
+          let wob = 0;
+          for (let j = 0; j < turn.landed; j++) { const age = v.landAge(j); if (age < 1.2) wob += Math.exp(-age * 4) * Math.sin(age * 30); }
+          skin.scale.y = 1 + wob * 3; skin.position.y = top - wob * 0.03;
+          skinMat.emissiveIntensity = phaseOf(v) === 'input' ? 0.25 + 0.25 * Math.sin(t * 3) : 0;
+          booms.forEach((r, j) => {
+            const age = j < turn.landed ? v.landAge(j) : 99;
+            r.visible = age < 0.8;
+            if (r.visible) { r.scale.setScalar(1 + age * 1.5); r.position.y = top + 0.02 + age * 0.3; r.material.opacity = 0.8 * (1 - age / 0.8); }
+          });
+          b.arch.userData.update(t, 1);
+          plantedFlag(b, v, X(R.bx), COLOUR.drum, bal);
+        },
+      };
+    },
+  },
+
+  // The armory: crouch to stack shield steps up to the high ledge.
+  armory: {
+    build(st) {
+      const R = R2.armory, bh = 0.26, ly = 3 * bh;
+      const b = hall(st, 0x94a3b8, { archY: ly, archH: 1.3 }), { scene, X } = b;
+      for (let q = 0; q < 4; q++) {
+        const x = X(0.08) + q * 0.25;
+        scene.add(mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.8, 8), toy(0x78716c), { x, y: 1.2, z: b.wallZ + 0.12 }));
+        scene.add(mesh(new THREE.ConeGeometry(0.05, 0.15, 10), toy(0xcbd5e1, { metal: 0.6, rough: 0.3 }), { x, y: 1.67, z: b.wallZ + 0.12 }));
+      }
+      scene.add(box(b.R - X(0.18), 0.06, 0.2, 0x78350f, { x: (b.R + X(0.18)) / 2 - 3, y: 0.85, z: b.wallZ + 0.1 }));
+      const lx = X(R.sx + 3 * R.sw);
+      scene.add(box(b.R - lx, ly, 1.9, 0x57534e, { x: (b.R + lx) / 2, y: ly / 2, z: -0.35, r: 0.03, receive: true }));
+      scene.add(box(b.R - lx, 0.03, 1.9, 0x78716c, { x: (b.R + lx) / 2, y: ly, z: -0.35, r: 0.01, shadow: false }));
+      const sShape = new THREE.Shape();
+      sShape.moveTo(0, 0.16); sShape.lineTo(0.14, 0.1); sShape.lineTo(0.11, -0.05); sShape.lineTo(0, -0.15); sShape.lineTo(-0.11, -0.05); sShape.lineTo(-0.14, 0.1); sShape.closePath();
+      const sGeo = new THREE.ExtrudeGeometry(sShape, { depth: 0.03, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2 });
+      const shieldM = () => {
+        const g = new THREE.Group(), mat = toy(0xcbd5e1, { metal: 0.6, rough: 0.3, emissive: 0xfde047, own: true });
+        g.add(mesh(sGeo, mat)); g.add(box(0.04, 0.22, 0.02, 0xfacc15, { y: 0.01, z: 0.05, shadow: false }));
+        g.userData.mat = mat; return g;
+      };
+      const steps = [0, 1, 2].map((j) => {
+        const x0 = X(R.sx + j * R.sw), w = X(R.sx + (j + 1) * R.sw) - x0, h = (j + 1) * bh;
+        const g = new THREE.Group(); scene.add(g);
+        g.add(box(w + 0.004, h, 1.9, j % 2 ? 0x94a3b8 : 0xa8b3c4, { x: x0 + w / 2, y: h / 2, z: -0.35, r: 0.02, receive: true }));
+        for (let q = 0; q <= j; q++) { const s = shieldM(); s.position.set(x0 + w / 2, bh * (q + 0.5), 0.62); s.scale.setScalar(0.75); g.add(s); }
+        const fly = shieldM(); scene.add(fly);
+        return { g, fly, from: { x: X(R.P[j]), y: 0.12, z: 0.3 }, to: { x: x0 + w / 2, y: h - bh * 0.5, z: 0.62 } };
+      });
+      return {
+        scene,
+        update(v) {
+          const { t, turn } = v;
+          steps.forEach(({ g, fly, from, to }, j) => {
+            const placed = turn.landed > j || after(v);
+            const k = turn.landed > j ? clamp(v.landAge(j) / 0.45) : placed ? 1 : 0;
+            g.visible = k >= 1; fly.visible = k < 1;
+            if (fly.visible) {
+              fly.position.set(lerp(from.x, to.x, ease(k)), lerp(from.y, to.y, ease(k)) + bump(k) * 0.5, lerp(from.z, to.z, k));
+              fly.rotation.x = k < 0.01 ? -1.2 : 0; fly.scale.setScalar(0.9);
+              fly.userData.mat.emissiveIntensity = phaseOf(v) === 'input' ? (turn.stars > j ? 0.7 : 0.15) : 0;
+            }
+          });
+          b.arch.userData.update(t, 1);
+          plantedFlag(b, v, X(0.7), COLOUR.armory, ly);
+        },
+      };
+    },
+  },
+
+  // The ice hall: lean to slide in front of or behind two ice pillars.
+  ice: {
+    place(v) {
+      const { i, k } = v.turn.play;
+      if (v.turn.phase !== 'watch' || i < 0) return {};
+      const dir = R2.ice.side(v, i), sw = bump(seg(k, 0.2, 0.8));
+      return { y: 0, z: dir * sw * 0.6 };
+    },
+    build(st) {
+      const R = R2.ice, b = hall(st, 0x7dd3fc, { archX: 0.9, archH: 1.3, floor: 0xbae6fd }), { scene, X } = b;
+      const flakes = Array.from({ length: 18 }, () => { const m = ball(0.025, 0xffffff, { shadow: false, emissive: 0xffffff, glow: 0.4 }); scene.add(m); return m; });
+      const pillars = R.C.map((f) => {
+        const mat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.78, emissive: 0xe0f2fe, emissiveIntensity: 0.1 });
+        const g = new THREE.Group(); g.position.set(X(f), 0, 0); scene.add(g);
+        g.add(mesh(new THREE.CylinderGeometry(0.15, 0.16, 1.5, 6), mat, { y: 0.75 }));
+        g.add(mesh(new THREE.ConeGeometry(0.15, 0.18, 6), mat, { y: 1.59 }));
+        g.add(box(0.03, 1.0, 0.02, 0xffffff, { x: -0.06, y: 0.75, z: 0.13, shadow: false, emissive: 0xffffff, glow: 0.5 }));
+        return { g, mat };
+      });
+      const arrowMat = toy(0xfde047, { emissive: 0xfbbf24, glow: 1, own: true });
+      const arrow = mesh(new THREE.ConeGeometry(0.12, 0.2, 16), arrowMat, { shadow: false }); scene.add(arrow);
+      return {
+        scene,
+        update(v) {
+          const { t, turn } = v;
+          flakes.forEach((m, q) => {
+            m.position.set(b.L + 3 + (((q * 0.137 + Math.sin(t * 0.3 + q) * 0.02) % 1) * (b.R - b.L - 6)), 3.4 - ((t * 0.04 + q * 0.21) % 1) * 3.4, -1 + (q % 4) * 0.5);
+          });
+          pillars.forEach(({ mat }, j) => { const lit = phaseOf(v) === 'input' && turn.stars > j; mat.emissiveIntensity = lit ? 0.6 : 0.1; });
+          const d = turn.nextSide;
+          arrow.visible = !!d;
+          if (d) { arrow.position.set(X(R.x0), 1.25, d * 0.35); arrow.rotation.set(d * Math.PI / 2, 0, 0); arrowMat.emissiveIntensity = 0.6 + 0.4 * Math.sin(t * 6); }
+          b.arch.userData.update(t, 1);
+          plantedFlag(b, v, X(R.x1), COLOUR.ice);
+        },
+      };
+    },
+  },
+
+  // The gong room: two punches ring the gong and shake the boards off the stuck door.
+  gong: {
+    build(st) {
+      const R = R2.gong, b = hall(st, 0xfbbf24), { scene, X } = b;
+      const boards = [0, 1].map(() => {
+        const g = new THREE.Group(); scene.add(g);
+        g.add(box(0.9, 0.14, 0.06, 0x92400e));
+        for (const d of [-0.35, 0.35]) g.add(ball(0.025, 0x44403c, { x: d, z: 0.035, shadow: false }));
+        return g;
+      });
+      const gx = X(R.gx), gc = 0.95, gr = 0.42, gz = -0.2, beam = gc + gr * 1.4;
+      for (const d of [-1, 1]) scene.add(box(0.08, beam + 0.05, 0.08, 0x78350f, { x: gx + d * gr * 1.35, y: (beam + 0.05) / 2, z: gz }));
+      scene.add(box(gr * 2.8, 0.08, 0.08, 0x78350f, { x: gx, y: beam, z: gz }));
+      const piv = new THREE.Group(); piv.position.set(gx, beam, gz); scene.add(piv);
+      for (const d of [-1, 1]) { const r = rod(0.008, 0xa8a29e); piv.add(r); r.userData.set({ x: d * gr * 0.5, y: 0 }, { x: d * gr * 0.3, y: -gr * 0.6 }); }
+      const gongMat = toy(0xfbbf24, { metal: 0.7, rough: 0.3, emissive: 0xfde047, own: true });
+      const disc = mesh(new THREE.CylinderGeometry(gr, gr, 0.05, 40), gongMat, { y: -gr * 1.4 }); disc.rotation.x = Math.PI / 2; piv.add(disc);
+      const ring = mesh(new THREE.TorusGeometry(gr * 0.55, 0.012, 6, 36), toy(0x92400e), { y: -gr * 1.4, z: 0.03, shadow: false }); piv.add(ring);
+      const boss = ball(0.08, 0xf59e0b, { y: -gr * 1.4, z: 0.02, metal: 0.6 }); boss.scale.z = 0.4; piv.add(boss);
+      const rings = Array.from({ length: 4 }, () => { const r = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 6, 48, 2), new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true })); r.position.set(gx, gc, gz); r.rotation.z = -1; scene.add(r); return r; });
+      return {
+        scene,
+        update(v) {
+          const { t, turn } = v, open = R.open(v), wob = R.wobble(v);
+          const dx = X(0.86) + (turn.landed ? Math.sin(t * 40) * 0.02 * clamp(1 - v.landAge(turn.landed - 1)) : 0);
+          boards.forEach((g, j) => {
+            const age = turn.landed > j ? v.landAge(j) : -1, fall = age < 0 ? (open > 0 ? 1 : 0) : clamp(age / 0.6);
+            g.visible = fall < 1;
+            const y0 = 0.45 + j * 0.45;
+            g.position.set(dx, y0 - fall * fall * y0, -0.3 + fall * 0.3); g.rotation.z = -((j ? -0.25 : 0.2) + fall * 1.2);
+          });
+          piv.rotation.z = -wob * 0.12;
+          gongMat.emissiveIntensity = 0.5 * (phaseOf(v) === 'input' ? 0.4 + 0.3 * Math.sin(t * 3) : Math.min(1, Math.abs(wob)));
+          rings.forEach((r, q) => {
+            const j = q >> 1, a = (j < turn.landed ? v.landAge(j) : 99) - (q % 2) * 0.2;
+            r.visible = a >= 0 && a < 1.2;
+            if (r.visible) { r.scale.setScalar(gr * (1.1 + a * 2.2)); r.material.opacity = 0.7 * (1 - a / 1.2); }
+          });
+          b.arch.userData.update(t, open);
+          plantedFlag(b, v, X(R.kx), COLOUR.gong);
+        },
+      };
+    },
+  },
+
+  // The stable yard: ride the hobby horse past the fence to the gate.
+  stable: {
+    build(st) {
+      const R = R2.stable, b = roomBase(st), { scene, X } = b, hk = b.hk;
+      ground(scene, b.L, b.R, { top: 0x9a6b3f, earth: 0x6b4423 });
+      castleWall(scene, X(0.8), b.R, 0.45 * hk, { color: 0x57534e });
+      b.arch.position.z = -0.48;
+      const fz = -0.9;
+      for (const y of [0.35, 0.65]) scene.add(box(X(0.8) - b.L, 0.05, 0.05, 0xa16207, { x: (X(0.8) + b.L) / 2, y, z: fz }));
+      for (let f = 0.02; f < 0.8; f += 0.08) scene.add(box(0.06, 0.8, 0.06, 0xa16207, { x: X(f), y: 0.4, z: fz }));
+      const hay = box(0.6, 0.35, 0.45, 0xfacc15, { x: X(0.05) + 0.3, y: 0.175, z: -0.55, r: 0.06 }); scene.add(hay);
+      for (const y of [0.12, 0.24]) scene.add(box(0.62, 0.02, 0.47, 0xca8a04, { x: X(0.05) + 0.3, y, z: -0.55, shadow: false }));
+      const shoes = [0, 1, 2, 3].map((j) => {
+        const m = mesh(new THREE.TorusGeometry(0.09, 0.022, 6, 20, Math.PI * 1.4), toy(0xffffff, { emissive: 0xfde047, own: true, opacity: 0.4 }), { x: X(lerp(R.x0, R.x1, (j + 1) / 4)), y: 0.02, z: 0.35, shadow: false });
+        m.rotation.set(-Math.PI / 2, 0, -Math.PI * 0.2); scene.add(m); return m;
+      });
+      // the hobby horse that rides along with the knight
+      const horse = new THREE.Group(); scene.add(horse);
+      const stick = rod(0.02, 0xa16207); horse.add(stick);
+      stick.userData.set({ x: -0.25, y: 0, z: 0.12 }, { x: 0.25, y: 0.62, z: 0.12 });
+      const head = new THREE.Group(); head.position.set(0.32, 0.64, 0.12); horse.add(head);
+      const hd = ball(1, 0xe7e5e4, { x: 0.04 }); hd.scale.set(0.13, 0.07, 0.07); hd.rotation.z = 0.4; head.add(hd);
+      head.add(box(0.06, 0.15, 0.04, 0x7c2d12, { x: -0.06, y: 0.02 }));
+      const ear = mesh(new THREE.ConeGeometry(0.025, 0.08, 8), toy(0x7c2d12), { x: -0.02, y: 0.1 }); head.add(ear);
+      for (const dz of [-0.06, 0.06]) head.add(ball(0.014, 0x1c1917, { x: 0.06, y: 0.03, z: dz, shadow: false }));
+      return {
+        scene,
+        update(v, ex) {
+          const { t, turn } = v, p = ex.knight, pose = ex.pose, sc = pose.scale ?? 1;
+          shoes.forEach((m, j) => {
+            const done = turn.landed > j || after(v), lit = phaseOf(v) === 'input' ? turn.stars > j : done;
+            m.material.color.setHex(lit ? 0xfde047 : 0xffffff); m.material.emissiveIntensity = lit ? 0.8 : 0; m.material.opacity = lit ? 1 : 0.3;
+          });
+          horse.visible = (pose.alpha ?? 1) > 0.05;
+          horse.position.set(p.x, p.y, p.z); horse.scale.setScalar(sc);
+          b.arch.userData.update(t, 1);
+          plantedFlag(b, v, X(R.x1), COLOUR.stable);
+        },
+      };
+    },
+  },
+
+  // The narrow ledge on the castle's outer wall, high above the clouds.
+  ledge: {
+    build(st) {
+      const R = R2.ledge, b = roomBase(st, { land: false, castle: false, archH: 1.3 }), { scene, X } = b;
+      const front = -0.32;
+      const wm = new THREE.MeshStandardMaterial({ map: brickTex(), color: 0xe4def0, roughness: 0.95 });
+      const wl = new THREE.PointLight(0xffd08a, 4, 6, 1.5); wl.position.set(X(0.42), 1.6, 0.8); scene.add(wl);
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(40, 12), wm); wall.position.set(0, 5.8, front); wall.receiveShadow = true; scene.add(wall);
+      scene.add(box(40, 12, 1, 0x57534e, { y: 5.8, z: front - 0.51, shadow: false }));
+      b.arch.position.z = front + 0.02;
+      for (const f of [0.3, 0.55]) {
+        const s = new THREE.Shape(); s.moveTo(-0.12, -0.3); s.lineTo(-0.12, 0); s.absarc(0, 0, 0.12, Math.PI, 0, true); s.lineTo(0.12, -0.3); s.closePath();
+        scene.add(mesh(new THREE.ShapeGeometry(s, 12), toy(0xfde68a, { emissive: 0xfbbf24, glow: 0.8 }), { x: X(f), y: 1.4, z: front + 0.01, shadow: false }));
+      }
+      const stones = [0, 1, 2, 3, 4].map((j) => {
+        const x0 = X(j * 0.18), x1 = j === 4 ? b.R : X(j * 0.18 + 0.18) - 0.02;
+        const mat = toy(0xa8a29e, { rough: 0.8, emissive: 0xfde68a, own: true });
+        const m = mesh(roundedBox(x1 - x0, 0.13, 0.55, 0.03), mat, { x: (x0 + x1) / 2, y: -0.065, z: front + 0.27, receive: true }); scene.add(m);
+        if (j === 0) { const ex = box(3, 0.13, 0.55, 0xa8a29e, { x: x0 - 1.5, y: -0.065, z: front + 0.27 }); scene.add(ex); }
+        return mat;
+      });
+      const clouds = Array.from({ length: 6 }, (_, q) => {
+        const c = new THREE.Group();
+        for (let p = 0; p < 3; p++) { const m = mesh(new THREE.SphereGeometry(0.35, 14, 10), toy(0xcbd5e1, { rough: 1, opacity: 0.75 }), { x: (p - 1) * 0.4, y: p === 1 ? 0.12 : 0, shadow: false }); m.scale.set(1.2, 0.5, 0.8); c.add(m); }
+        c.position.set(0, -0.9 - (q % 2) * 0.5, 0.2 + (q % 3) * 0.4); scene.add(c); return c;
+      });
+      return {
+        scene,
+        update(v) {
+          const { t, turn } = v;
+          clouds.forEach((c, q) => { c.position.x = b.L + ((q * 0.23 + t * 0.012) % 1.2) * (b.R - b.L); });
+          stones.forEach((mat, j) => {
+            const n = j - 1, done = n >= 0 && (turn.landed > n || after(v));
+            const lit = n >= 0 && n < 4 && (phaseOf(v) === 'input' ? turn.stars > n : done);
+            mat.color.setHex(lit ? 0xfde68a : 0xa8a29e); mat.emissiveIntensity = lit ? 0.35 : 0;
+          });
+          b.arch.userData.update(t, 1);
+          plantedFlag(b, v, X(R.x1), COLOUR.ledge);
+        },
+      };
+    },
+  },
 };
 
 // ---------- the bridge between the 2D game and the 3D rooms ----------
