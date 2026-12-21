@@ -13,7 +13,7 @@ plus a set of small mini-games. First game: **Fruit Swipe** (an original slicing
 | Players | `players[]` API from day one; v1 ships single-player lock-on (central/largest body, sticky by position + size). |
 | Navigation | Hover-and-hold (1.5 s ring) for menus, labels spoken on hover. Reserved in-game pause gesture: forearms crossed in an X for 1 s (games may not use it). Mouse/keyboard/touch always work. |
 | Tech | Plain static files: HTML + ES modules, no build step. MediaPipe Tasks Vision (Pose Landmarker), WASM + models stored in `vendor/`. Local dev server now; static hosting later for sharing. |
-| Rendering | Canvas 2D, layered canvases (a game may add three.js later). |
+| Rendering | **New scenes are 3D only** (three.js into its own WebGL canvas, copied onto the engine's 2D canvas each frame; see Backyard Derby 3D). The existing Canvas 2D scenes stay as they are and serve as fallbacks (e.g. when WebGL is unavailable); don't build new 2D scenes. |
 | Self view | Setting; default = filled pose silhouette + glowing hand blades; mirrored dimmed/bright feed and hidden modes are also available. |
 | Persistence | Local top-5 high scores per game (pick a picture, no typing). Games report `result {score, stars, duration}`. Storage designed for profiles later. |
 | Tracking loss | 3 s grace period (game keeps running, gentle spoken "come back!"), then auto-pause; resume with 3-2-1. Partial visibility → arrow hint + "step back a little". Low FPS (<20) → auto switch to lite model + light tip. |
