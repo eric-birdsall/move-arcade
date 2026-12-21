@@ -226,6 +226,14 @@ export const GAMES = [
     load: () => import('./animal-parade/animal-parade.js').then((m) => m.animalParade),
   },
   {
+    id: 'tiny-knight',
+    title: 'Tiny Knight',
+    thumb: 'games/tiny-knight/thumb.svg',
+    say: 'Tiny Knight and the Dragon\'s Castle',
+    howTo: 'Do the move and Tiny Knight does it too! Fill up the stars to get through each room.',
+    load: () => import('./tiny-knight/tiny-knight.js').then((m) => m.tinyKnight),
+  },
+  {
     id: 'playground', close: true,
     title: 'Bubble Playground',
     thumb: 'games/playground/thumb.jpg',

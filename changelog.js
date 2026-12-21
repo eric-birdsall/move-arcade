@@ -3,6 +3,98 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-23T10:00:00-07:00',
+    title: 'Tiny Knight: star jumps and toe touches',
+    items: [
+      'Two new moves: star jumps and touching your toes.',
+      'New room: the star net. Each star jump shoots a glowing strand across a gap, and Tiny Knight walks over the net.',
+      'New room: the glowing pebble cave. Each toe touch lights a pebble on the dark path to the exit.',
+    ],
+  },
+  {
+    time: '2026-12-22T20:00:00-07:00',
+    title: 'Tiny Knight: the map, opening and finale in 3D',
+    items: [
+      'The castle map is a 3D keep: Tiny Knight walks along stone floors and up the stairs outside, past framed pictures of the rooms.',
+      'The opening turns day into night as the dragon carries the sun to its tower.',
+      'In the finale, morning lights up the roof, the dragon lands in its nest, and the camera travels down the whole castle in daylight.',
+    ],
+  },
+  {
+    time: '2026-12-22T16:00:00-07:00',
+    title: 'Tiny Knight: every room in 3D',
+    items: [
+      'All twenty castle rooms and the rooftop are now little 3D toy dioramas, lit by torches and magic arches.',
+      'The ice hall has real depth: Tiny Knight slides in front of or behind the ice pillars.',
+      'The pictures on the castle map show the new 3D rooms.',
+    ],
+  },
+  {
+    time: '2026-12-22T10:00:00-07:00',
+    title: 'Tiny Knight: the knight moves when you do',
+    items: [
+      'Every move you make, Tiny Knight does straight away: jump once and he jumps once.',
+      'At the broken bridge, flap your arms like wings to fly. Each flap is one wing beat.',
+    ],
+  },
+  {
+    time: '2026-12-21T18:00:00-07:00',
+    title: 'Tiny Knight: a castle map between rooms',
+    items: [
+      'Between rooms, Tiny Knight walks along a winding path up the castle to the next room.',
+      'Every room on the path is a little picture of the real scene, so you can see what’s coming.',
+      'Finished rooms get their pennant, and the rooftop shows the shield rings waiting at the top.',
+    ],
+  },
+  {
+    time: '2026-12-21T15:00:00-07:00',
+    title: 'Tiny Knight: eleven new rooms and two new shield rings',
+    items: [
+      'Three new moves: pull a rope, make big arm circles, and step to the side.',
+      'New rooms: the drawbridge, the castle well, the crank tower, the cauldron kitchen, the secret library, the giant drum, the armory, the ice hall, the gong room, the stable and a narrow ledge outside the castle wall.',
+      'On the roof, unwind a shield ring like a spool or pull one off in a tug-of-war.',
+      'Every adventure now picks its rooms from twenty, so it’s different almost every time.',
+    ],
+  },
+  {
+    time: '2026-12-21T10:00:00-07:00',
+    title: 'Tiny Knight: shorter for little kids, and more fun to watch',
+    items: [
+      'Little kids mode climbs four castle rooms instead of seven, so the whole adventure fits a little attention span.',
+      'Every room has its own sounds: splashes, crumbling bricks, chimes, twinkles and tiptoes.',
+      'Tiny Knight hops for joy before leaving each room, and the dragon sometimes peeks in to see how close you are.',
+      'On the roof the dragon jumps and grumbles every time a shield ring breaks.',
+      'Fixed: the rooftop door on the map now opens as soon as you reach the roof.',
+    ],
+  },
+  {
+    time: '2026-12-20T16:00:00-07:00',
+    title: 'Tiny Knight: no getting stuck',
+    items: [
+      'The next star fills up as your move gets close, and wiggles when it almost counts, with a tip like "So close! Jump a little higher!"',
+      'Keep trying and the move counts anyway: "Great try! That counts!"',
+      'After a while without a star, grown-ups can tap a button to count a move.',
+    ],
+  },
+  {
+    time: '2026-12-20T14:00:00-07:00',
+    title: 'Tiny Knight: two new rooms',
+    items: [
+      'Firefly hall: clap three times to wake the fireflies and light the way.',
+      'Baby dragon nursery: freeze like a statue so Tiny Knight can tiptoe past without waking the baby.',
+      'Each adventure now visits seven of the nine rooms, mixing up the moves so the same one never comes twice in a row.',
+    ],
+  },
+  {
+    time: '2026-12-20T10:00:00-07:00',
+    title: 'New game: Tiny Knight and the Dragon\'s Castle',
+    items: [
+      'First you move, then the knight moves! Fill the stars with jumps, marches, squats, leans, punches, reaches or wings, then watch Tiny Knight use your moves.',
+      'Seven castle rooms in a different order every time, a pennant for each, then break the dragon\'s three shield rings and bring back the sun.',
+      'No clock and nothing to lose: if you stop, the knight waits and shows the move again.',
+    ],
+  },
+  {
     time: '2026-12-14T12:39:00-07:00',
     title: 'Robot Walker: see what the camera sees',
     items: [
