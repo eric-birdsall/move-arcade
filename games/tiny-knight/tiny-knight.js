@@ -221,9 +221,15 @@ export const tinyKnight = {
     ROUTE.newAdventure(null, { kid: this.kid });
     // Playtest shortcut: ?room=moat opens the first adventure in that room.
     const want = new URLSearchParams(location.search).get('room');
-    if (want && SCENES[want]?.kind === 'castle' && !this.roomForced) {
+    if (want && SCENES[want] && !this.roomForced) {
       this.roomForced = true;
-      for (let q = 0; q < 500 && ROUTE.castle[0] !== want; q++) ROUTE.newAdventure(null, { kid: this.kid });
+      const kind = SCENES[want].kind;
+      for (let q = 0; q < 500 && (kind === 'castle' ? ROUTE.castle[0] : kind === 'shield' ? ROUTE.shields[0] : want) !== want; q++) ROUTE.newAdventure(null, { kid: this.kid });
+      // a rooftop scene: start on the roof with the climb done (and the rings broken, for the sunbeam)
+      if (kind !== 'castle') {
+        ROUTE.pennants = ROUTE.pos = ROUTE.castle.length;
+        if (kind === 'final') { ROUTE.ringsBroken = ROUTE.shields.length; ROUTE.pos = ROUTE.stops.length - 1; }
+      }
     }
     this.route = ROUTE;
     this.engine.finish(null);
@@ -532,14 +538,14 @@ export const tinyKnight = {
 
   _drawStop(ctx, input) {
     const v = this._view(input), { W, H } = v, turn = this.turn, s = turn.s;
-    let kpos;
-    const in3d = s.kind === 'castle' && this.world?.has(turn.id);
+    let kpos, in3d = s.kind === 'castle' && this.world?.has(turn.id);
+    const peek = turn.phase === 'arrive' && this._peeks() ? this._peekState(v, turn.t / ARRIVE.castle) : null;
     if (in3d) {
       const art = ROOMS[turn.id];
       if (turn.phase === 'arrive' || turn.phase === 'done') kpos = arriveKnight(art, v, turn.phase === 'done' ? 1 : turn.t / ARRIVE.castle, COLOUR[turn.id]);
       else kpos = art.knight(v);
-      try { kpos = this.world.drawRoom(ctx, turn.id, v, kpos); } catch (err) {
-        console.warn('Tiny Knight: 3D room failed, using 2D', err); this.world = null; art.draw(ctx, v);
+      try { kpos = this.world.drawRoom(ctx, turn.id, v, kpos, { peek }); } catch (err) {
+        console.warn('Tiny Knight: 3D room failed, using 2D', err); this.world = null; in3d = false; art.draw(ctx, v);
       }
     } else if (s.kind === 'castle') {
       const art = ROOMS[turn.id];
@@ -553,6 +559,7 @@ export const tinyKnight = {
       } else kpos = art.knight(v);
     } else {
       kpos = this._drawRoof(ctx, v);
+      in3d = !!kpos.in3d;
     }
     this.knightAt = { x: kpos.x / W, y: kpos.y };
     if (!in3d) {
@@ -560,7 +567,7 @@ export const tinyKnight = {
       // things in a room that sit in front of the knight (pillars it slides behind, a hobby horse)
       if (s.kind === 'castle' && ROOMS[turn.id].front) ROOMS[turn.id].front(ctx, v, kpos);
     }
-    if (turn.phase === 'arrive' && this._peeks()) this._drawPeek(ctx, v, turn.t / ARRIVE.castle);
+    if (peek) this._drawPeek(ctx, v, peek, in3d);
     this._drawHud(ctx, v, kpos);
     // Fades: in at the start of each stop, out at the end of a castle room.
     let dark = 0;
@@ -572,12 +579,18 @@ export const tinyKnight = {
   },
 
   // The dragon peeks in from the left edge as the knight leaves a room, gasps, and ducks away.
-  _drawPeek(ctx, v, k) {
-    const { H, gy, t } = v, s = H * 0.26;
+  _peekState(v, k) {
+    const { H, gy } = v, s = H * 0.26;
     const p = ease(seg(k, PEEK[0], PEEK[0] + 0.1)) * (1 - ease(seg(k, PEEK[1] - 0.12, PEEK[1])));
-    if (p <= 0) return;
-    const x = lerp(-s * 0.55, s * 0.08, p), y = gy + s * 0.02;
-    dragon(ctx, x, y, s, { t, flip: true, look: -1, worried: true, blink: false, mouth: seg(k, PEEK[0] + 0.05, PEEK[0] + 0.12) * (1 - seg(k, PEEK[0] + 0.2, PEEK[0] + 0.3)) });
+    if (p <= 0) return null;
+    return {
+      k, s, x: lerp(-s * 0.55, s * 0.08, p), y: gy + s * 0.02,
+      mouth: seg(k, PEEK[0] + 0.05, PEEK[0] + 0.12) * (1 - seg(k, PEEK[0] + 0.2, PEEK[0] + 0.3)),
+    };
+  },
+  _drawPeek(ctx, v, P, in3d) {
+    const { t } = v, { k, s, x, y } = P;
+    if (!in3d) dragon(ctx, x, y, s, { t, flip: true, look: -1, worried: true, blink: false, mouth: P.mouth });
     const bang = seg(k, PEEK[0] + 0.06, PEEK[0] + 0.1) * (1 - seg(k, PEEK[0] + 0.3, PEEK[0] + 0.36));
     if (bang > 0) {
       ctx.save();
@@ -593,57 +606,47 @@ export const tinyKnight = {
 
   // ---------- rooftop ----------
   _drawRoof(ctx, v) {
+    const S = this._roofState(v);
+    if (this.world) {
+      try { return this.world.drawRoof(ctx, v, S); } catch (err) { console.warn('Tiny Knight: 3D roof failed, using 2D', err); this.world = null; }
+    }
+    this._drawRoof2d(ctx, v, S);
+    return S.knight;
+  },
+
+  // Everything happening on the roof this frame, in screen pixels, for the 2D or the 3D roof.
+  _roofState(v) {
     const { W, H, gy, kh, t } = v, turn = v.turn, R = ROOF, route = this.route;
-    R.back(ctx, v);
     const { i, k } = turn.play;
     const id = turn.id, ph = turn.phase;
+    const S = { id, sunX: R.sunX * W, sunR: H * 0.075, rings: R.rings(route, turn, v), ringsBroken: route.ringsBroken };
     // sun position and brightness
-    let sy = R.sunY * H, bright = 0.25 + route.ringsBroken * 0.15;
+    S.sy = R.sunY * H; S.bright = 0.25 + route.ringsBroken * 0.15;
     if (id === 'sunbeam') {
       const lifted = i > 0 || ph === 'outro' || ph === 'done' ? 1 : i === 0 ? ease(seg(k, 0.3, 0.9)) : 0;
-      sy = lerp(R.sunY * H, H * 0.27, lifted);
-      bright = lerp(0.7, 1, lifted);
+      S.sy = lerp(R.sunY * H, H * 0.27, lifted);
+      S.bright = lerp(0.7, 1, lifted);
     }
     // crystal switches
     if (id === 'crystal') {
-      R.switches.forEach((sx, j) => {
-        const lit = turn.landed > j || ph === 'arrive';
-        const x = sx * W;
-        const hint = ph === 'input' && turn.stars > j;
-        ctx.fillStyle = lit ? '#67e8f9' : hint ? '#a5f3fc' : '#155e75';
-        ctx.shadowColor = '#67e8f9'; ctx.shadowBlur = lit ? 25 : 0;
-        ctx.beginPath(); ctx.moveTo(x - kh * 0.16, gy); ctx.lineTo(x - kh * 0.1, gy - kh * 0.1); ctx.lineTo(x + kh * 0.1, gy - kh * 0.1); ctx.lineTo(x + kh * 0.16, gy); ctx.closePath(); ctx.fill();
-        ctx.shadowBlur = 0;
-        if (ph === 'outro' || (ph === 'arrive' && turn.t < 0.5)) {
-          ctx.strokeStyle = `rgba(165,243,252,${0.8 - (ph === 'arrive' ? turn.t : 0)})`; ctx.lineWidth = 6;
-          ctx.beginPath(); ctx.moveTo(x, gy - kh * 0.1); ctx.lineTo(R.sunX * W, sy + H * 0.09 * 2.55); ctx.stroke();
-        }
-      });
+      S.switches = R.switches.map((sx, j) => ({
+        x: sx * W, lit: turn.landed > j || ph === 'arrive', hint: ph === 'input' && turn.stars > j,
+        beam: ph === 'outro' ? 0.8 : ph === 'arrive' && turn.t < 0.5 ? 0.8 - turn.t : 0,
+      }));
     }
-    sun(ctx, R.sunX * W, sy, H * 0.075, { t, bright, rings: R.rings(route, turn, v), drawIcon: icon });
-
-    // the dragon waits patiently on its perch
+    // the dragon waits patiently on its perch; a broken ring makes it jump, flap, then grumble
     const sparkStep = id === 'sparks' && ph === 'watch' && i >= 0;
-    // A ring just broke: the dragon jumps, flaps, then grumbles about it.
     const hit = turn.s.kind === 'shield' && ph === 'arrive' ? turn.t : -1;
     const talking = hit >= DRAGON_SAY_S && hit < DRAGON_SAY_S + 1.4;
     let mouth = sparkStep ? bump(seg(k, 0, 0.25)) : 0;
     if (hit >= 0 && hit < 0.7) mouth = 1;
     if (talking) mouth = 0.5 + 0.5 * Math.sin(t * 18);
-    dragon(ctx, R.dragonX * W, gy - H * 0.13 - (hit >= 0 ? bump(seg(hit, 0, 0.7)) * H * 0.07 : 0), H * 0.28, {
-      t, blink: hit < 0 && (t % 4.2) < 0.15, mouth,
-      flap: hit >= 0 && hit < 1.5 ? t * 16 : undefined,
-      worried: route.ringsBroken >= 2 || id === 'sunbeam' || hit >= 0, look: -1,
-    });
-
+    S.dragon = {
+      x: R.dragonX * W, y: gy - H * 0.13 - (hit >= 0 ? bump(seg(hit, 0, 0.7)) * H * 0.07 : 0), size: H * 0.28,
+      o: { t, blink: hit < 0 && (t % 4.2) < 0.15, mouth, flap: hit >= 0 && hit < 1.5 ? t * 16 : undefined, worried: route.ringsBroken >= 2 || id === 'sunbeam' || hit >= 0, look: -1 },
+    };
     // the golden wave of the sunbeam
-    if (id === 'sunbeam' && (i === 1 || ph === 'outro' || ph === 'done')) {
-      const w = i === 1 ? seg(k, 0.35, 1) : 1;
-      const r = w * W * 1.3;
-      const g = ctx.createRadialGradient(R.sunX * W, sy, r * 0.7, R.sunX * W, sy, Math.max(1, r));
-      g.addColorStop(0, 'rgba(253,224,71,0)'); g.addColorStop(0.8, 'rgba(253,224,71,0.55)'); g.addColorStop(1, 'rgba(253,224,71,0)');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    }
+    S.wave = id === 'sunbeam' && (i === 1 || ph === 'outro' || ph === 'done') ? (i === 1 ? seg(k, 0.35, 1) : 1) : 0;
 
     // where the knight is
     const home = R.home * W;
@@ -660,7 +663,7 @@ export const tinyKnight = {
         const a = seg(k, 0, 0.8), j = Math.min(i, 1);
         x = lerp(P[j], P[j + 1], ease(a)) * W; y = gy - kh * 0.1 * seg(a, 0.6, 1) - bump(a) * H * 0.15;
         pose = { arm: 'cheer', armK: bump(a), air: bump(a), crouch: k > 0.8 ? bump(seg(k, 0.8, 1)) * 0.4 : 0 };
-      } else if (ph !== 'intro' && ph !== 'input' && ph !== 'lock' && !(ph === 'watch' && i < 0)) {
+      } else if (ph !== 'intro' && ph !== 'input' && !(ph === 'watch' && i < 0)) {
         x = P[2] * W; y = gy - kh * 0.1;
       }
     }
@@ -668,62 +671,93 @@ export const tinyKnight = {
       const dir = turn.actions[i]?.dir || 1;
       pose = { lean: dir * ease(seg(k, 0.2, 0.38)) * (1 - ease(seg(k, 0.55, 0.7))), arm: 'shield' };
       // the spark: dragon → past the knight → bounces off the wall → back up into the ring
-      const mouth = { x: R.dragonX * W - H * 0.13, y: gy - H * 0.32 };
+      const mouthP = { x: R.dragonX * W - H * 0.13, y: gy - H * 0.32 };
       const head = { x: home + dir * -kh * 0.05, y: gy - kh * 0.7 };
       const wall = { x: W * 0.04, y: gy - kh * 0.6 };
       const ring = { x: R.sunX * W - H * 0.13, y: R.sunY * H + H * 0.12 };
-      let sp = null;
-      if (k < 0.4) { const a = k / 0.4; sp = { x: lerp(mouth.x, head.x, a), y: lerp(mouth.y, head.y, a) - bump(a) * H * 0.08 }; }
-      else if (k < 0.5) { const a = (k - 0.4) / 0.1; sp = { x: lerp(head.x, wall.x, a), y: lerp(head.y, wall.y, a) }; }
-      else if (k < 0.75) { const a = (k - 0.5) / 0.25; sp = { x: lerp(wall.x, ring.x, a), y: lerp(wall.y, ring.y, a) - bump(a) * H * 0.25 }; }
-      if (sp) { star(ctx, sp.x, sp.y, H * 0.03, '#fb7185', '#fff', 2); star(ctx, sp.x, sp.y, H * 0.012, '#fff'); }
-    } else if (id === 'sparks' && (ph === 'watch' || ph === 'lock' || ph === 'outro')) pose = { arm: 'shield' };
+      if (k < 0.4) { const a = k / 0.4; S.spark = { x: lerp(mouthP.x, head.x, a), y: lerp(mouthP.y, head.y, a) - bump(a) * H * 0.08 }; }
+      else if (k < 0.5) { const a = (k - 0.4) / 0.1; S.spark = { x: lerp(head.x, wall.x, a), y: lerp(head.y, wall.y, a) }; }
+      else if (k < 0.75) { const a = (k - 0.5) / 0.25; S.spark = { x: lerp(wall.x, ring.x, a), y: lerp(wall.y, ring.y, a) - bump(a) * H * 0.25 }; }
+    } else if (id === 'sparks' && (ph === 'watch' || ph === 'outro')) pose = { arm: 'shield' };
     if (id === 'stars' && ph === 'watch' && i >= 0) {
       pose = { arm: 'punch', armK: bump(seg(k, 0.1, 0.6)), lean: bump(seg(k, 0.1, 0.6)) * 0.12 };
       if (k > 0.3 && k < 0.6) {
         const a = (k - 0.3) / 0.3;
         const from = { x: home + kh * 0.35, y: gy - kh * 0.45 }, to = { x: R.sunX * W - H * 0.12, y: R.sunY * H - H * 0.12 };
-        star(ctx, lerp(from.x, to.x, a), lerp(from.y, to.y, a), H * (0.025 + a * 0.02), '#fde047', '#fff', 2);
+        S.shot = { x: lerp(from.x, to.x, a), y: lerp(from.y, to.y, a), r: H * (0.025 + a * 0.02), a };
       }
     }
     if (id === 'spool' || id === 'tug') {
       // the ring being wound off onto a spool, or lassoed and pulled off the sun
-      const ring = route.ringsBroken, rad = H * 0.075 * [2.55, 2.1, 1.65][ring];
-      const col = ['#67e8f9', '#a78bfa', '#f0abfc'][ring];
+      const ring = route.ringsBroken;
+      S.ringRad = H * 0.075 * [2.55, 2.1, 1.65][ring];
+      S.ringCol = ['#67e8f9', '#a78bfa', '#f0abfc'][ring];
       const live = ph !== 'arrive' && ph !== 'done';
       if (id === 'spool') {
-        const un = R.progress(turn, 0.1, 0.9), sx = R.spoolX * W, sy2 = gy - kh * 0.3;
-        // the spool on its stand, fatter as the ring winds onto it
-        ctx.fillStyle = '#57534e'; ctx.fillRect(sx - kh * 0.03, sy2, kh * 0.06, gy - sy2);
-        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, sy2, kh * (0.05 + 0.1 * un), 0, TAU); ctx.fill();
-        ctx.save(); ctx.translate(sx, sy2); ctx.rotate(un * TAU * 4);
-        ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = kh * 0.03; ctx.beginPath(); ctx.arc(0, 0, kh * 0.17, 0, TAU); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(-kh * 0.17, 0); ctx.lineTo(kh * 0.17, 0); ctx.stroke();
-        ctx.restore();
-        if (live && un > 0 && un < 1) {
-          const a = Math.PI / 2 + un * TAU;
-          ctx.strokeStyle = col; ctx.lineWidth = H * 0.008;
-          ctx.beginPath(); ctx.moveTo(R.sunX * W + Math.cos(a) * rad, sy + Math.sin(a) * rad); ctx.lineTo(sx, sy2); ctx.stroke();
-        }
+        const un = R.progress(turn, 0.1, 0.9);
+        S.spool = { un, x: R.spoolX * W, y: gy - kh * 0.3, thread: live && un > 0 && un < 1 };
         if (ph === 'watch' && i >= 0) pose = { arm: 'crank', armK: un * turn.target };
       } else {
         const pk = R.pullK(turn), tug = R.progress(turn, 0.1, 0.6) * (ph === 'watch' ? 0.75 : 1);
         const hand = { x: home + kh * 0.14, y: gy - kh * 0.43 + lerp(-kh * 0.3, kh * 0.1, pk) };
-        const grab = { x: R.sunX * W - tug * H * 0.075 * 1.1 - rad, y: sy + tug * H * 0.075 * 0.5 };
-        const show = ph === 'lock' || (ph === 'watch' && (i >= 0 || k > 0.5)) || ph === 'outro';
-        if (show) {
-          ctx.strokeStyle = '#fdba74'; ctx.lineWidth = H * 0.008;
-          ctx.beginPath(); ctx.moveTo(hand.x, hand.y);
-          ctx.quadraticCurveTo((hand.x + grab.x) / 2, Math.max(hand.y, grab.y) + H * 0.05 * (1 - pk), grab.x, grab.y); ctx.stroke();
-          ctx.beginPath(); ctx.ellipse(grab.x, grab.y, H * 0.025, H * 0.04, 0, 0, TAU); ctx.stroke();
-        }
+        const grab = { x: R.sunX * W - tug * H * 0.075 * 1.1 - S.ringRad, y: S.sy + tug * H * 0.075 * 0.5 };
+        S.lasso = { hand, grab, pk, tug, show: (ph === 'watch' && (i >= 0 || k > 0.5)) || ph === 'outro' };
         if (ph === 'watch' && i < 0 && k > 0.2) pose = { arm: 'pull', armK: 0 };
         if (ph === 'watch' && i >= 0) pose = { arm: 'pull', armK: pk, lean: -pk * 0.2, crouch: pk * 0.15 };
       }
     }
     if (id === 'sunbeam' && ph === 'watch' && i >= 0) pose = { arm: 'reach', armK: ease(seg(k, 0.1, 0.35)) * (1 - ease(seg(k, 0.85, 1))) };
     if (id === 'sunbeam' && (ph === 'outro' || ph === 'done')) pose = { arm: 'cheer', armK: 1 };
-    return { x, y, pose };
+    S.knight = { x, y, pose };
+    return S;
+  },
+
+  _drawRoof2d(ctx, v, S) {
+    const { W, H, gy, kh, t } = v, R = ROOF;
+    R.back(ctx, v);
+    for (const sw of S.switches || []) {
+      const x = sw.x;
+      ctx.fillStyle = sw.lit ? '#67e8f9' : sw.hint ? '#a5f3fc' : '#155e75';
+      ctx.shadowColor = '#67e8f9'; ctx.shadowBlur = sw.lit ? 25 : 0;
+      ctx.beginPath(); ctx.moveTo(x - kh * 0.16, gy); ctx.lineTo(x - kh * 0.1, gy - kh * 0.1); ctx.lineTo(x + kh * 0.1, gy - kh * 0.1); ctx.lineTo(x + kh * 0.16, gy); ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0;
+      if (sw.beam > 0) {
+        ctx.strokeStyle = `rgba(165,243,252,${sw.beam})`; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(x, gy - kh * 0.1); ctx.lineTo(S.sunX, S.sy + H * 0.09 * 2.55); ctx.stroke();
+      }
+    }
+    sun(ctx, S.sunX, S.sy, S.sunR, { t, bright: S.bright, rings: S.rings, drawIcon: icon });
+    const D = S.dragon;
+    dragon(ctx, D.x, D.y, D.size, D.o);
+    if (S.wave > 0) {
+      const r = S.wave * W * 1.3;
+      const g = ctx.createRadialGradient(S.sunX, S.sy, r * 0.7, S.sunX, S.sy, Math.max(1, r));
+      g.addColorStop(0, 'rgba(253,224,71,0)'); g.addColorStop(0.8, 'rgba(253,224,71,0.55)'); g.addColorStop(1, 'rgba(253,224,71,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+    if (S.spark) { star(ctx, S.spark.x, S.spark.y, H * 0.03, '#fb7185', '#fff', 2); star(ctx, S.spark.x, S.spark.y, H * 0.012, '#fff'); }
+    if (S.shot) star(ctx, S.shot.x, S.shot.y, S.shot.r, '#fde047', '#fff', 2);
+    if (S.spool) {
+      const { un, x: sx, y: sy2 } = S.spool, col = S.ringCol;
+      ctx.fillStyle = '#57534e'; ctx.fillRect(sx - kh * 0.03, sy2, kh * 0.06, gy - sy2);
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, sy2, kh * (0.05 + 0.1 * un), 0, TAU); ctx.fill();
+      ctx.save(); ctx.translate(sx, sy2); ctx.rotate(un * TAU * 4);
+      ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = kh * 0.03; ctx.beginPath(); ctx.arc(0, 0, kh * 0.17, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-kh * 0.17, 0); ctx.lineTo(kh * 0.17, 0); ctx.stroke();
+      ctx.restore();
+      if (S.spool.thread) {
+        const a = Math.PI / 2 + un * TAU;
+        ctx.strokeStyle = col; ctx.lineWidth = H * 0.008;
+        ctx.beginPath(); ctx.moveTo(S.sunX + Math.cos(a) * S.ringRad, S.sy + Math.sin(a) * S.ringRad); ctx.lineTo(sx, sy2); ctx.stroke();
+      }
+    }
+    if (S.lasso?.show) {
+      const { hand, grab, pk } = S.lasso;
+      ctx.strokeStyle = '#fdba74'; ctx.lineWidth = H * 0.008;
+      ctx.beginPath(); ctx.moveTo(hand.x, hand.y);
+      ctx.quadraticCurveTo((hand.x + grab.x) / 2, Math.max(hand.y, grab.y) + H * 0.05 * (1 - pk), grab.x, grab.y); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(grab.x, grab.y, H * 0.025, H * 0.04, 0, 0, TAU); ctx.stroke();
+    }
   },
 
   // ---------- HUD: turn badge, castle map, stars, demonstration, cue ----------

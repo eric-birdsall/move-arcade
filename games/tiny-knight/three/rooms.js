@@ -5,9 +5,9 @@
 
 import {
   THREE, toy, roundedBox, mesh, box, ball, group, nightLights, nightSky, farCastle, magicArch,
-  pennant, torch, paint, makeDragon, clamp, lerp, ease, TAU,
+  pennant, torch, paint, makeDragon, makeSun as makeSunFn, clamp, lerp, ease, TAU,
 } from './kit.js';
-import { COLOUR, ROOMS as R2 } from '../draw.js';
+import { COLOUR, ROOMS as R2, ROOF, icon as drawIcon } from '../draw.js';
 
 const phaseOf = (v) => v.turn.phase;
 const after = (v) => ['outro', 'arrive', 'done'].includes(v.turn.phase);
@@ -1145,12 +1145,141 @@ export const ROOMS3D = {
   },
 };
 
+// ---------- the rooftop: the dragon, the shielded sun and the shield scenes ----------
+const RING_COLS = [0x67e8f9, 0xa78bfa, 0xf0abfc];
+const ICONS = {};
+function iconTex(id, col) {
+  const key = id + col;
+  ICONS[key] ||= paint(128, 128, (c, w) => {
+    c.fillStyle = '#fff'; c.strokeStyle = '#' + col.toString(16).padStart(6, '0'); c.lineWidth = 10;
+    c.beginPath(); c.arc(w / 2, w / 2, w / 2 - 7, 0, TAU); c.fill(); c.stroke();
+    drawIcon(c, id, w / 2, w / 2, w * 0.36);
+  });
+  return ICONS[key];
+}
+function buildRoof(st) {
+  const S0 = st.size, hk = S0.H / S0.kh, X = (f) => st.wx(f * S0.W);
+  const scene = new THREE.Scene();
+  nightSky(scene);
+  for (let q = 0; q < 9; q++) { const h = ball(2.4, 0x312e81, { x: -11 + q * 2.8, y: -1.4, z: -9.5, shadow: false, rough: 1 }); h.scale.set(1.3, 0.6, 1); scene.add(h); }
+  nightLights(scene, { warmAt: [X(0.35), 2.4, 2.4] });
+  scene.add(mesh(new THREE.BoxGeometry(40, 2, 4.5), new THREE.MeshStandardMaterial({ map: flagTex(), roughness: 0.9 }), { y: -1, z: -1.3, receive: true, shadow: false }));
+  scene.add(box(40, 0.4, 0.3, 0x57534e, { y: 0.2, z: -3.4, shadow: false }));
+  for (let x = -20; x < 20; x += 0.7) scene.add(box(0.35, 0.28, 0.3, 0x57534e, { x, y: 0.54, z: -3.4, shadow: false }));
+  // the dragon's perch
+  const DX = X(ROOF.dragonX), ph = 0.13 * hk, pw = 0.18 * hk;
+  scene.add(box(pw, ph, 0.8, 0x44403c, { x: DX, y: ph / 2, z: -0.3, receive: true }));
+  for (let q = 0; q < 3; q++) scene.add(box(0.04 * hk, 0.03 * hk, 0.8, 0x57534e, { x: DX - pw / 2 + q * 0.07 * hk + 0.02 * hk, y: ph + 0.015 * hk, z: -0.3 }));
+  const dragon = makeDragon(); scene.add(dragon);
+  const sunR = 0.075 * hk, sun = makeSunFn(sunR); scene.add(sun);
+  const pieces = [0, 1, 2].map((q) => {
+    const g = new THREE.Group(); scene.add(g);
+    const mat = new THREE.MeshBasicMaterial({ color: RING_COLS[q], transparent: true });
+    const bits = Array.from({ length: 14 }, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(sunR * 0.4, sunR * 0.12, sunR * 0.12), mat); g.add(m); return m; });
+    return { g, mat, bits };
+  });
+  const badgeS = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); badgeS.scale.setScalar(sunR * 0.95); scene.add(badgeS);
+  // crystal switches and their beams
+  const switches = ROOF.switches.map((f) => {
+    const mat = toy(0x155e75, { rough: 0.25, metal: 0.2, emissive: 0x67e8f9, own: true });
+    const pad = mesh(new THREE.CylinderGeometry(0.14, 0.21, 0.1, 6), mat, { x: X(f), y: 0.05, receive: true }); scene.add(pad);
+    const gem = mesh(new THREE.OctahedronGeometry(0.07), mat, { x: X(f), y: 0.16 }); gem.scale.y = 1.5; scene.add(gem);
+    const beam = rod(0.03, 0xa5f3fc, { emissive: 0x67e8f9, glow: 1.5, own: true, opacity: 0.8 }); beam.castShadow = false; scene.add(beam);
+    return { mat, gem, beam, x: X(f) };
+  });
+  const spark = starProp(0.09); spark.material.color.setHex(0xfb7185); scene.add(spark);
+  const shot = starProp(0.1); scene.add(shot);
+  // the spool for unwinding a ring
+  const spool = new THREE.Group(); scene.add(spool);
+  const sx = X(ROOF.spoolX), sy = 0.3;
+  spool.add(box(0.06, sy, 0.06, 0x57534e, { x: sx, y: sy / 2 }));
+  const wound = mesh(new THREE.CylinderGeometry(1, 1, 0.12, 24), toy(0x67e8f9, { own: true, emissive: 0x67e8f9, glow: 0.4 }), { x: sx, y: sy, z: 0.05 }); wound.rotation.x = Math.PI / 2; spool.add(wound);
+  const wheel = new THREE.Group(); wheel.position.set(sx, sy, 0.13); spool.add(wheel);
+  wheel.add(mesh(new THREE.TorusGeometry(0.17, 0.015, 8, 28), toy(0x7c3aed)));
+  wheel.add(box(0.34, 0.03, 0.02, 0x7c3aed));
+  const thread = rod(0.015, 0x67e8f9, { own: true, emissive: 0x67e8f9, glow: 0.5 }); scene.add(thread);
+  const lasso = rope(scene, 14, 0.014, 0xfdba74);
+  const loop = mesh(new THREE.TorusGeometry(0.1, 0.014, 6, 20), toy(0xfdba74)); loop.scale.set(0.6, 1, 1); scene.add(loop);
+  const wave = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 64), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  scene.add(wave);
+  const W = (p) => ({ x: st.wx(p.x), y: st.wy(p.y), z: 0 });
+  return {
+    scene,
+    update(v, S) {
+      const { t } = v;
+      // the sun and its rings
+      const sp = W({ x: S.sunX, y: S.sy });
+      sun.position.set(sp.x, sp.y, 0);
+      sun.userData.update(t, { bright: S.bright, rings: S.rings });
+      pieces.forEach(({ g, mat, bits }, q) => {
+        const sh = S.rings[q]?.shatter || 0;
+        g.visible = sh > 0 && !S.rings[q].gone;
+        if (!g.visible) return;
+        g.position.copy(sun.position); mat.opacity = 1 - sh;
+        const rad = sunR * [2.55, 2.1, 1.65][q];
+        bits.forEach((m, n) => { const a = (n / 14) * TAU + q, d = rad + sh * sunR * 2.2; m.position.set(Math.cos(a) * d, Math.sin(a) * d, 0); m.rotation.set(sh * 3, 0, a + sh * 5); });
+      });
+      const act = S.rings.findIndex((r) => r.icon);
+      badgeS.visible = act >= 0;
+      if (act >= 0) {
+        badgeS.material.map = iconTex(S.rings[act].icon, RING_COLS[act]); badgeS.material.needsUpdate = true;
+        const tug = S.rings[act].tug || 0;
+        badgeS.position.set(sp.x - tug * sunR * 1.1, sp.y + sunR * [2.55, 2.1, 1.65][act] - tug * sunR * 0.5, 0.35);
+      }
+      // the dragon
+      const D = S.dragon, dp = W(D);
+      dragon.position.set(dp.x, dp.y, -0.3); dragon.scale.setScalar((D.size / v.kh) * 0.85);
+      dragon.userData.update(t, { ...D.o, flip: true });
+      // crystal switches
+      switches.forEach((w, j) => {
+        const sw = S.switches?.[j];
+        w.mat.visible = !!sw; w.gem.visible = !!sw; w.beam.visible = !!sw && sw.beam > 0;
+        if (!sw) return;
+        w.mat.color.setHex(sw.lit ? 0x67e8f9 : sw.hint ? 0xa5f3fc : 0x2b8aa6);
+        w.mat.emissiveIntensity = sw.lit ? 0.9 : sw.hint ? 0.4 : 0;
+        w.gem.rotation.y = t * 1.5;
+        if (sw.beam > 0) { w.beam.userData.set({ x: w.x, y: 0.2, z: 0 }, { x: sp.x, y: sp.y - sunR * 2.55, z: 0 }); w.beam.material.opacity = sw.beam; }
+      });
+      // sparks and star punches
+      spark.visible = !!S.spark;
+      if (S.spark) { const p = W(S.spark); spark.position.set(p.x, p.y, 0.3); spark.rotation.z = t * 8; spark.material.emissive.setHex(0xfb7185); spark.material.emissiveIntensity = 1; spark.material.opacity = 1; }
+      shot.visible = !!S.shot;
+      if (S.shot) { const p = W(S.shot); shot.position.set(p.x, p.y, 0.3); shot.scale.setScalar(S.shot.r / v.kh * 1.6); shot.rotation.z = t * 6; shot.userData.set(1); }
+      // the spool
+      spool.visible = !!S.spool; thread.visible = !!S.spool?.thread;
+      if (S.spool) {
+        const col = RING_COLS[S.ringsBroken] ?? 0x67e8f9;
+        wound.material.color.setHex(col); wound.material.emissive.setHex(col);
+        wound.scale.set(0.05 + 0.1 * S.spool.un, 1, 0.05 + 0.1 * S.spool.un);
+        wheel.rotation.z = -S.spool.un * TAU * 4;
+        if (S.spool.thread) {
+          const a = -(Math.PI / 2 + S.spool.un * TAU), rad = sunR * [2.55, 2.1, 1.65][S.ringsBroken];
+          thread.material.color.setHex(col);
+          thread.userData.set({ x: sp.x + Math.cos(a) * rad, y: sp.y + Math.sin(a) * rad, z: 0 }, { x: sx, y: sy, z: 0.05 });
+        }
+      }
+      // the lasso
+      const L = S.lasso;
+      loop.visible = !!L?.show;
+      if (L?.show) {
+        const h = { ...W(L.hand), z: 0.12 }, g = W(L.grab);
+        lasso(qcurve(h, { x: (h.x + g.x) / 2, y: Math.min(h.y, g.y) - 0.2 * (1 - L.pk), z: 0.1 }, g, 12));
+        loop.position.set(g.x, g.y, 0);
+      } else lasso([]);
+      // the golden wave
+      wave.visible = S.wave > 0;
+      if (wave.visible) { const r = (S.wave * v.W * 1.3) / v.kh; wave.position.set(sp.x, sp.y, 0.5); wave.scale.setScalar(Math.max(0.01, r)); wave.material.opacity = 0.55 * (1 - S.wave * 0.5); }
+    },
+  };
+}
+
 // ---------- the bridge between the 2D game and the 3D rooms ----------
 export class World {
   constructor(kit) {
     this.kit = kit;
     this.stage = new kit.Stage();
     this.knight = kit.makeKnight();
+    this.peeker = kit.makeDragon();
     this.rooms = {};
   }
   has(id) { return !!ROOMS3D[id]; }
@@ -1169,10 +1298,38 @@ export class World {
     let p = { x: st.wx(kpos.x), y: st.wy(kpos.y) + (pose.lift || 0) / v.kh, z: 0 };
     if (def.place) p = { ...p, ...def.place(v, p, pose, st) };
     r.update(v, { ...extra, knight: p, pose });
+    // the dragon peeking in from the left edge as the knight leaves
+    const pk = extra.peek;
+    this.peeker.visible = !!pk;
+    if (pk) {
+      r.scene.add(this.peeker);
+      this.peeker.position.set(st.wx(pk.x), st.wy(pk.y), 0.4);
+      this.peeker.scale.setScalar((pk.s / v.kh) * 0.85);
+      this.peeker.userData.update(v.t, { flip: false, look: 1, worried: true, blink: false, mouth: pk.mouth });
+    }
     this.knight.root.position.set(p.x, p.y, p.z);
     this.knight.pose(pose, v.t);
     st.draw(ctx, r.scene);
     const f = st.project(p.x, p.y, p.z);
     return { x: f.x, y: f.y, pose: { ...pose, lift: 0 } };
+  }
+
+  // Draw the rooftop from the game's roof state (screen pixels). Returns the knight's feet.
+  drawRoof(ctx, v, S) {
+    const st = this.stage, c = ctx.canvas;
+    const scale = Math.min(1.5, c.width / v.W);
+    st.fit(Math.round(v.W * scale), Math.round(v.H * scale), v.W, v.H, v.gy, v.kh);
+    const key = `${v.W}x${v.H}`;
+    let r = this.roof;
+    if (!r || r.key !== key) { r = this.roof = buildRoof(st); r.key = key; }
+    r.scene.add(this.knight.root);
+    const pose = { ...(S.knight.pose || {}) };
+    const p = { x: st.wx(S.knight.x), y: st.wy(S.knight.y) + (pose.lift || 0) / v.kh, z: 0 };
+    r.update(v, S);
+    this.knight.root.position.set(p.x, p.y, p.z);
+    this.knight.pose(pose, v.t);
+    st.draw(ctx, r.scene);
+    const f = st.project(p.x, p.y, p.z);
+    return { x: f.x, y: f.y, pose: { ...pose, lift: 0 }, in3d: true };
   }
 }

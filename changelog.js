@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-22T16:00:00-07:00',
+    title: 'Tiny Knight: every room in 3D',
+    items: [
+      'All twenty castle rooms and the rooftop are now little 3D toy dioramas, lit by torches and magic arches.',
+      'The ice hall has real depth: Tiny Knight slides in front of or behind the ice pillars.',
+      'The pictures on the castle map show the new 3D rooms.',
+    ],
+  },
+  {
     time: '2026-12-22T10:00:00-07:00',
     title: 'Tiny Knight: the knight moves when you do',
     items: [

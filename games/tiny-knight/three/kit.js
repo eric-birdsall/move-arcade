@@ -594,7 +594,7 @@ export function makeSun(r = 0.32) {
   const cols = [0x67e8f9, 0xa78bfa, 0xf0abfc];
   const rings = cols.map((c, q) => {
     const m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.7, roughness: 0.3, transparent: true, opacity: 0.9 });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * (1.95 - q * 0.28), r * 0.1, 12, 48), m);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * [2.55, 2.1, 1.65][q], r * 0.11, 12, 56), m);
     const piv = new THREE.Group(); piv.add(ring); root.add(piv);
     return { piv, ring, m };
   });
@@ -606,12 +606,13 @@ export function makeSun(r = 0.32) {
     rays.scale.setScalar(0.85 + b * 0.2);
     (o.rings || []).forEach((R, q) => {
       const ring = rings[q]; if (!ring) return;
-      ring.piv.visible = !R.gone;
-      ring.piv.rotation.set(Math.sin(t * 0.7 + q) * 0.35 + q * 0.5, t * (0.4 + q * 0.15) * (q % 2 ? -1 : 1), 0);
+      ring.piv.visible = !R.gone && !(R.shatter > 0) && (R.unwind || 0) < 1;
+      // a gentle wobble: the rings stay facing the child so their pictures and cracks read
+      ring.piv.rotation.set(Math.sin(t * 0.7 + q) * 0.25, Math.sin(t * 0.5 + q * 2) * 0.3, 0);
       const crack = R.crack || 0;
       ring.m.opacity = 0.9 - crack * 0.4;
-      ring.piv.scale.setScalar(1 + (R.unwind || 0) * 0.4);
-      ring.piv.position.x = (R.tug || 0) * r * 3;
+      ring.piv.scale.setScalar(1 - (R.unwind || 0) * 0.35);
+      ring.piv.position.set(-(R.tug || 0) * r * 1.1, -(R.tug || 0) * r * 0.5, 0);
     });
     for (let q = (o.rings || []).length; q < rings.length; q++) rings[q].piv.visible = false;
   };
