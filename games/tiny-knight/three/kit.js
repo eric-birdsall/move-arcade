@@ -118,7 +118,8 @@ export class Stage {
 // ---------- cosy night: lights and backdrop ----------
 // Lights for a room: purple sky fill, a cool moon that casts the soft shadows, a warm key.
 export function nightLights(scene, { warm = 0xffb066, warmAt = [3, 2.2, 2.5] } = {}) {
-  scene.add(new THREE.HemisphereLight(0x9f8fe0, 0x2a2140, 1.25));
+  const hemi = new THREE.HemisphereLight(0x9f8fe0, 0x2a2140, 1.25);
+  scene.add(hemi);
   const moon = new THREE.DirectionalLight(0xc7d2fe, 1.6);
   moon.position.set(-3, 6, 5);
   moon.castShadow = true;
@@ -129,12 +130,12 @@ export function nightLights(scene, { warm = 0xffb066, warmAt = [3, 2.2, 2.5] } =
   const key = new THREE.PointLight(warm, 6, 9, 1.6);
   key.position.set(...warmAt);
   scene.add(key);
-  return { moon, key };
+  return { hemi, moon, key };
 }
 
 // A far night sky with twinkle-free stars and a soft glow low down. Big plane far behind.
 let SKY = null;
-export function nightSky(scene) {
+export function nightSky(scene, { land = true } = {}) {
   // The camera looks down 15°, so only a low band of the far sky shows: a wide strip, dark at the
   // top of the screen and warmer purple at the horizon.
   SKY ||= paint(2048, 256, (c, w, h) => {
@@ -152,9 +153,9 @@ export function nightSky(scene) {
   sky.rotation.x = 0.26;
   scene.add(sky);
   // the land beyond the room, fading into the night
-  const land = new THREE.Mesh(new THREE.PlaneGeometry(80, 20), toy(0x2f2a5a, { rough: 1 }));
-  land.rotation.x = -Math.PI / 2; land.position.set(0, -0.35, -13);
-  scene.add(land);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, land ? 20 : 40), toy(0x2f2a5a, { rough: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(0, land ? -0.35 : -7, land ? -13 : -10);
+  scene.add(ground);
   scene.background = new THREE.Color(0x0b1033);
   scene.fog = new THREE.Fog(0x2e2a55, 12, 30);
   return sky;
@@ -593,7 +594,7 @@ export function makeSun(r = 0.32) {
   const cols = [0x67e8f9, 0xa78bfa, 0xf0abfc];
   const rings = cols.map((c, q) => {
     const m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.7, roughness: 0.3, transparent: true, opacity: 0.9 });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * (1.95 - q * 0.28), r * 0.1, 12, 48), m);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * [2.55, 2.1, 1.65][q], r * 0.11, 12, 56), m);
     const piv = new THREE.Group(); piv.add(ring); root.add(piv);
     return { piv, ring, m };
   });
@@ -605,12 +606,13 @@ export function makeSun(r = 0.32) {
     rays.scale.setScalar(0.85 + b * 0.2);
     (o.rings || []).forEach((R, q) => {
       const ring = rings[q]; if (!ring) return;
-      ring.piv.visible = !R.gone;
-      ring.piv.rotation.set(Math.sin(t * 0.7 + q) * 0.35 + q * 0.5, t * (0.4 + q * 0.15) * (q % 2 ? -1 : 1), 0);
+      ring.piv.visible = !R.gone && !(R.shatter > 0) && (R.unwind || 0) < 1;
+      // a gentle wobble: the rings stay facing the child so their pictures and cracks read
+      ring.piv.rotation.set(Math.sin(t * 0.7 + q) * 0.25, Math.sin(t * 0.5 + q * 2) * 0.3, 0);
       const crack = R.crack || 0;
       ring.m.opacity = 0.9 - crack * 0.4;
-      ring.piv.scale.setScalar(1 + (R.unwind || 0) * 0.4);
-      ring.piv.position.x = (R.tug || 0) * r * 3;
+      ring.piv.scale.setScalar(1 - (R.unwind || 0) * 0.35);
+      ring.piv.position.set(-(R.tug || 0) * r * 1.1, -(R.tug || 0) * r * 0.5, 0);
     });
     for (let q = (o.rings || []).length; q < rings.length; q++) rings[q].piv.visible = false;
   };

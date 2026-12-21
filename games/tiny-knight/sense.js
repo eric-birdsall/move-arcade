@@ -40,6 +40,7 @@ const T = {
   punch: [1.0, 0.9], punchGain: [0.45, 0.38],
   kneeUp: [0.22, 0.18],
   wingsY: [0.6, 0.75], wingsX: [2.2, 1.9],
+  flapUp: [0.3, 0.2], flapDown: [0.2, 0.1], flapWide: [1.6, 1.3], // a flap: wide arms up above the shoulders, then down below
   clap: [0.45, 0.55], clapApart: [0.9, 0.8],
   pullDown: [0.4, 0.3], // a pull ends with the hand this far below the shoulder
   circleArc: [1.85, 1.7], // × π: how much of a turn makes a circle
@@ -75,6 +76,7 @@ export class Moves {
     this.jumpArmed = false;
     this.squatArmed = false;
     this.clapArmed = false;
+    this.flapUp = false; // flap: arms are up, ready to come down
     this.pullUp = [false, false]; // a hand is up on the rope, ready to pull down
     this.arcs = [null, null]; // circling arms: { angle, arc, gap }
     this.home = null; // side step: where the hips stand when at home (follows slow drift)
@@ -90,7 +92,7 @@ export class Moves {
     this.stillV = 9;
   }
 
-  // move: jump | march | squat | lean | punch | reach | clap | wings | freeze | pull | circle | step.  key: { rep, dir, holding } from the
+  // move: jump | march | squat | lean | punch | reach | clap | wings | flap | freeze | pull | circle | step.  key: { rep, dir, holding } from the
   // keyboard (simulator only). Returns { rep: true, dir } | { holding: true } | null.
   // dt: seconds since the last frame (freeze needs it).
   update(body, move, { kid = false, key = null, dt = 1 / 30 } = {}) {
@@ -110,6 +112,7 @@ export class Moves {
       case 'reach': out = this._reach(body); break;
       case 'march': out = this._march(body, kid); break;
       case 'wings': out = wingsOut(body, kid) ? { holding: true } : null; break;
+      case 'flap': out = this._flap(body, kid); break;
       case 'clap': out = this._clap(body, kid); break;
       case 'freeze': out = this._freeze(body, kid, dt) ? { holding: true } : null; break;
       case 'pull': out = this._pull(body, kid); break;
@@ -171,6 +174,14 @@ export class Moves {
         const sw = Math.hypot(ls.x - rs.x, ls.y - rs.y) || b.s, tol = pick('wingsY', kid) * sw;
         const level = 2 - Math.max(Math.abs(lw.y - ls.y), Math.abs(rw.y - rs.y)) / tol; // 1 in the band, 0 at twice its height
         n = Math.min(level, Math.abs(lw.x - rw.x) / (pick('wingsX', kid) * sw));
+        break;
+      }
+      case 'flap': {
+        const f = flapPose(b);
+        if (!f) break;
+        const up = pick('flapUp', kid), down = pick('flapDown', kid);
+        if (!this.flapUp) n = (f.h / up) * Math.min(1, f.wide / pick('flapWide', kid));
+        else n = 0.5 + 0.5 * clamp01((up - f.h) / (up + down));
         break;
       }
       case 'freeze': { const st = pick('still', kid); n = (3 * st - this.stillV) / (2 * st); break; }
@@ -356,6 +367,16 @@ export class Moves {
     return null;
   }
 
+  // A flap: both arms up and out wide, above the shoulders, then down below them. Counts on the
+  // way down, like a wing beat; the arms must go up again before the next one.
+  _flap(b, kid) {
+    const f = flapPose(b);
+    if (!f) return null;
+    if (!this.flapUp && f.h > pick('flapUp', kid) && f.wide > pick('flapWide', kid)) this.flapUp = true;
+    else if (this.flapUp && f.h < -pick('flapDown', kid)) { this.flapUp = false; return { rep: true, dir: 0 }; }
+    return null;
+  }
+
   // A reach: either hand up above the head, from hands down at the shoulders or lower.
   _reach(b) {
     const n = b.lm[NOSE];
@@ -401,6 +422,13 @@ export class Moves {
     if (!this.armUp[0] && !this.armUp[1]) this.kneeArmed = true;
     return step;
   }
+}
+
+// How high both wrists are above the shoulders (body units, average) and how far apart.
+function flapPose(b) {
+  if (!b.present || !b.seen(L_WR) || !b.seen(R_WR)) return null;
+  const ls = b.lm[L_SH], rs = b.lm[R_SH], lw = b.lm[L_WR], rw = b.lm[R_WR];
+  return { h: ((ls.y - lw.y) + (rs.y - rw.y)) / 2 / b.s, wide: Math.abs(lw.x - rw.x) / b.s };
 }
 
 // Both arms out to the sides at about shoulder height.

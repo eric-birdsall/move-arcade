@@ -561,6 +561,7 @@ export function child(ctx, x, y, s, m = 'stand', k = 0, { side = 0, colour = '#f
     case 'punch': punchL = Math.max(0, e); punchR = Math.max(0, -e); arms = 'punch'; break;
     case 'reach': arms = 'reach'; lift = 0; crouch = 0; break;
     case 'wings': arms = 'wings'; break;
+    case 'flap': arms = 'flap'; break;
     case 'clap': arms = 'clap'; break;
     case 'freeze': arms = 'statue'; break;
     case 'pull': arms = 'pull'; break;
@@ -597,6 +598,7 @@ export function child(ctx, x, y, s, m = 'stand', k = 0, { side = 0, colour = '#f
     } else if (arms === 'circle') { const a = k * TAU - Math.PI / 2; hx = d * (s * 0.06 + Math.cos(a) * s * 0.28); hy = sh + Math.sin(a) * s * 0.28; }
     else if (arms === 'statue') { hx = d * s * (d < 0 ? 0.3 : 0.2); hy = sh + (d < 0 ? s * 0.12 : -s * 0.22); }
     else if (arms === 'wings') { hx = d * s * 0.36; hy = sh + Math.sin(k * TAU) * s * 0.015; }
+    else if (arms === 'flap') { const a = Math.sin(k * TAU * 2) * 0.75; hx = d * s * 0.34 * Math.cos(a); hy = sh - Math.sin(a) * s * 0.3; }
     else if (arms === 'half') { hx = d * s * 0.22; hy = sh - s * 0.12; }
     else if (arms === 'front') { hx = d * s * 0.2; hy = sh + s * 0.05; }
     else if (arms === 'swing') { const up = d < 0 ? kneeR : kneeL; hx = d * s * 0.15; hy = sh + s * 0.22 - up * s * 0.22; }
@@ -1140,7 +1142,7 @@ export const ROOMS = {
     x0: 0.3, x1: 0.79,
     wingsOn(v) {
       const ph = v.turn.phase;
-      if (ph === 'watch') return v.turn.play.i < 0 ? seg(v.turn.play.k, 0.55, 1) : 1;
+      if (ph === 'watch') return v.turn.play.i <= 0 ? seg(v.turn.play.k, 0.15, 0.5) : 1;
       if (ph === 'outro') return 1 - seg(v.turn.t / 0.8, 0.3, 1);
       return 0;
     },
@@ -1172,7 +1174,7 @@ export const ROOMS = {
       const on = this.wingsOn(v);
       if (turn.phase === 'intro' || turn.phase === 'input' || turn.phase === 'lock' || (turn.phase === 'watch' && on < 1)) {
         // wings wait on the arch, then fly down to the knight
-        const k = turn.phase === 'watch' ? seg(turn.play.k, 0, 0.6) : 0;
+        const k = turn.phase === 'watch' ? seg(turn.play.k, 0, 0.45) : 0;
         const tx = lerp(ax, this.x0 * W, ease(k)), ty = lerp(gy - kh * 1.55, gy - kh * 0.55, ease(k));
         ctx.save(); ctx.globalAlpha *= 1 - on;
         const glow = SHOW(v) === 'input' ? 0.5 + 0.5 * Math.sin(t * 3) : 1;
