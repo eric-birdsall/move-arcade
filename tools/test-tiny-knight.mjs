@@ -4,7 +4,8 @@
 // adventures keep the variety rules. Turn: the child sets the
 // pace, playback lands exactly once per star, extra moves during playback earn nothing.
 // Sense: held punches and crouches don't repeat, either lean side can start, flight time keeps,
-// claps need the hands apart again, freeze needs real stillness.
+// claps need the hands apart again, freeze needs real stillness, star jumps and toe touches
+// need arms down / standing tall again.
 import { Route, shuffle, varietyOk, noRepeats } from '../games/tiny-knight/route.js';
 import { Turn } from '../games/tiny-knight/turn.js';
 import { Moves, wingsOut } from '../games/tiny-knight/sense.js';
@@ -202,7 +203,7 @@ const REP = { rep: true, dir: 0 };
 
 // ---------- sense ----------
 // A standing body in mirrored frame px, shoulder width 100. Options move the parts.
-function body({ lwp = null, rwp = null, height = 0, lean = 0, lw = 'down', rw = 'down', knee = [0, 0], legs = true, jumping = false, squatting = false, events = [], jitter = 0, dx = 0 } = {}) {
+function body({ ankles = null, bent = 0, lwp = null, rwp = null, height = 0, lean = 0, lw = 'down', rw = 'down', knee = [0, 0], legs = true, jumping = false, squatting = false, events = [], jitter = 0, dx = 0 } = {}) {
   const s = 100, sy = 300, cx = 640;
   const lm = Array.from({ length: 33 }, () => ({ x: cx, y: sy, z: 0, v: 0.99 }));
   lm[11] = { x: cx - 50, y: sy, z: 0, v: 0.99 }; lm[12] = { x: cx + 50, y: sy, z: 0, v: 0.99 };
@@ -223,6 +224,10 @@ function body({ lwp = null, rwp = null, height = 0, lean = 0, lw = 'down', rw = 
     if (kind === 'halfPunch') return { x: S.x + out * 70, y: S.y + 10, z: 0 };
     if (kind === 'cross') return { x: cx - out * 15, y: S.y + 20, z: 0 }; // wrists past each other
   };
+  // ankles: [left, right] x offsets from the middle (feet in view), else out of view
+  for (let i = 0; i < 2; i++) lm[27 + i] = ankles ? { x: cx + ankles[i], y: sy + 300, v: 0.99 } : { x: cx, y: sy, v: 0.1 };
+  // bent over: shoulders and head drop toward the hips (px)
+  if (bent) for (const i of [0, 11, 12]) lm[i] = { ...lm[i], y: lm[i].y + bent };
   lm[15] = { ...hand(11, lw, -1), v: 0.99 };
   lm[16] = { ...hand(12, rw, 1), v: 0.99 };
   // lwp / rwp: a wrist placed exactly, in px from its shoulder
@@ -503,6 +508,41 @@ const rep = (b, n) => Array(n).fill(b);
   let misses = 0;
   for (const b of [...rep(0, 15), ...rep(15, 3), ...rep(32, 8), ...rep(10, 4), ...rep(0, 10)].map((dx) => body({ dx }))) { tiny.update(b, 'step', opts); if (tiny.miss) misses++; }
   ok(misses === 1 && tiny.near < 0.3, `a little shuffle that isn't quite a step is a near miss (${misses})`);
+}
+
+{
+  // Star jumps: arms down, then up and wide (and the feet apart, when they're in view).
+  const star = body({ lwp: { x: -110, y: -60 }, rwp: { x: 110, y: -60 } });
+  const starFeet = (w) => body({ ankles: [-w, w], lwp: { x: -110, y: -60 }, rwp: { x: 110, y: -60 } });
+  const mv = new Moves();
+  ok(feed(mv, 'star', [body(), ...rep(star, 30)], {}).length === 1, 'a star jump held open counts once');
+  ok(feed(mv, 'star', [body(), star, body(), star], {}).length === 2, 'arms down between star jumps: one each');
+  ok(feed(new Moves(), 'star', [body(), body({ lw: 'up', rw: 'up' })], {}).length === 0, 'arms straight up (a reach) is not a star jump');
+  ok(feed(new Moves(), 'star', [body(), body({ lw: 'wing', rw: 'wing' })], {}).length === 0, 'arms out level (wings) is not a star jump');
+  ok(feed(new Moves(), 'star', [body({ ankles: [-30, 30] }), starFeet(30)], {}).length === 0, 'feet in view and still together: not yet');
+  ok(feed(new Moves(), 'star', [body({ ankles: [-30, 30] }), starFeet(70)], {}).length === 1, 'feet in view and apart: a star jump');
+  ok(feed(new Moves(), 'star', [body({ ankles: [-30, 30] }), starFeet(55)], { kid: true }).length === 1, 'little kids: feet a little less far apart is enough');
+  const m2 = new Moves();
+  let miss = 0;
+  for (const b of [body(), body({ lwp: { x: -70, y: 10 }, rwp: { x: 70, y: 10 } }), body({ lwp: { x: -100, y: -5 }, rwp: { x: 100, y: -5 } }), ...rep(body(), 3)]) { m2.update(b, 'star', {}); if (m2.miss) miss++; }
+  ok(miss === 1, `arms halfway up, then down again, is a near miss (${miss})`);
+}
+{
+  // Toe touches: from standing tall, a hand down below the knees; standing up again re-arms.
+  const touch = body({ bent: 110, lwp: { x: 20, y: 240 }, rwp: { x: -20, y: 245 } });
+  const mv = new Moves();
+  ok(feed(mv, 'toes', [body(), ...rep(touch, 30)], {}).length === 1, 'staying bent over counts once');
+  ok(feed(mv, 'toes', [...rep(body(), 3), touch, ...rep(body(), 3), touch], {}).length === 2, 'stand tall between toe touches: one each');
+  const oneHand = body({ bent: 110, rwp: { x: -20, y: 245 } });
+  ok(feed(new Moves(), 'toes', [body(), oneHand], {}).length === 1, 'one hand down to the toes counts');
+  const knees = body({ bent: 60, lwp: { x: 20, y: 150 }, rwp: { x: -20, y: 150 } });
+  ok(feed(new Moves(), 'toes', [body(), knees], {}).length === 0, 'hands only to the knees: not yet');
+  ok(feed(new Moves(), 'toes', [body(), body({ bent: 60, lwp: { x: 20, y: 160 }, rwp: { x: -20, y: 160 } })], { kid: true }).length === 1, 'little kids: just below the knees is enough');
+  ok(feed(new Moves(), 'toes', [body(), body({ squatting: true, height: -0.5 })], {}).length === 0, 'a squat with hands at the sides is not a toe touch');
+  const m2 = new Moves();
+  let miss = 0;
+  for (const b of [body(), knees, ...rep(body(), 3)]) { m2.update(b, 'toes', {}); if (m2.miss) miss++; }
+  ok(miss === 1, `down to the knees, then back up, is a near miss (${miss})`);
 }
 
 console.log(fails ? `\n${fails} FAILED, ${passes} passed` : `\nall ${passes} passed`);

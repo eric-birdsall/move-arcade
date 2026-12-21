@@ -5,7 +5,7 @@
 // back afterwards (step, land, outro). Scenes never pick what comes next: route.js does.
 //
 //   move    which detector counts it (sense.js): jump | march | squat | lean | punch | reach | clap
-//           | flap | freeze | pull | circle | step  (freeze is held: one star per second)
+//           | flap | freeze | pull | circle | step | star | toes  (freeze is held: one star per second)
 //   target  how many stars (repetitions, or seconds held)
 //   step    seconds of knight playback per accepted action
 //   land    fraction of a step at which it lands (a star flashes, a chime plays)
@@ -16,7 +16,7 @@
 
 // Every castle scene. Each adventure plays CLIMB of them (route.js picks which).
 export const CASTLE = ['moat', 'gatehouse', 'tunnel', 'clock', 'wall', 'wing', 'bridge', 'fireflies', 'nursery',
-  'drawbridge', 'well', 'crank', 'cauldron', 'library', 'drum', 'armory', 'ice', 'gong', 'stable', 'ledge'];
+  'drawbridge', 'well', 'crank', 'cauldron', 'library', 'drum', 'armory', 'ice', 'gong', 'stable', 'ledge', 'net', 'pebbles'];
 // What to say after near misses: the move almost counted. One line per move.
 export const ALMOST = {
   jump: 'So close! Jump a little higher!',
@@ -32,6 +32,8 @@ export const ALMOST = {
   pull: 'So close! Pull all the way down!',
   circle: 'So close! Make a big, round circle!',
   step: 'So close! Take a bigger step to the side!',
+  star: 'So close! Arms up high and feet out wide!',
+  toes: 'So close! Reach all the way down to your toes!',
 };
 
 export const CLIMB = 7; // castle rooms per adventure = pennant slots on the map
@@ -181,6 +183,20 @@ export const SCENES = {
     remind: { 1: 'One more step to the side!', 2: 'Two more steps to the side!', 3: 'Three more steps to the side!', 4: 'Step to the side four times!' },
     step: 0.9, land: 0.7, lead: 1.1, outro: 0.5,
     praise: 'Steady, steady! We made it!',
+  },
+  net: {
+    kind: 'castle', move: 'star', target: 3,
+    cue: 'Do three star jumps!',
+    remind: { 1: 'One more star jump!', 2: 'Two more star jumps!', 3: 'Do three star jumps!' },
+    step: 1.0, land: 0.5, lead: 1.1, outro: 1.6,
+    praise: 'Boing! The star net held me!',
+  },
+  pebbles: {
+    kind: 'castle', move: 'toes', target: 3,
+    cue: 'Touch your toes three times!',
+    remind: { 1: 'One more toe touch!', 2: 'Two more toe touches!', 3: 'Touch your toes three times!' },
+    step: 1.5, land: 0.35, lead: 1.1, outro: 0.5,
+    praise: 'The glowing pebbles lit the way!',
   },
 
   // ---------- the rooftop: three shield rings, then the sunbeam ----------

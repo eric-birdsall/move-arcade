@@ -2,7 +2,7 @@
 
 The spec for five new moves and fifteen new scenes. Each scene works like the existing ones: **you move, the knight moves** (each counted move plays its step straight away). No clock, lives or score, and earned stars are never cleared.
 
-**Everything here is built:** all five moves and all fifteen scenes are in the game. Only Clap and Freeze have been tuned beyond the simulator; the thresholds for Pull, Arm circles and Side step are starting points for a webcam playtest.
+**Everything here is built:** all five moves and all fifteen scenes are in the game, plus two more moves (Star jump, Touch your toes) with a room each, specified at the end. Only Clap and Freeze have been tuned beyond the simulator; the thresholds for Pull, Arm circles and Side step are starting points for a webcam playtest.
 
 Body units (`s`) are the shoulder width from `readBody()`. Where a threshold has two values, the first is for big kids and the second for little kids, as in `sense.js`.
 
@@ -26,11 +26,11 @@ fireflies: {
 
 ## Route with more than seven rooms
 
-- Each adventure plays **7 rooms** (4 in little-kids mode) picked from the 20-room castle pool, then three of the five shield rings, then the sunbeam.
+- Each adventure plays **7 rooms** (4 in little-kids mode) picked from the 22-room castle pool, then three of the five shield rings, then the sunbeam.
 - **Variety rule** (`varietyOk` in `route.js`): never the same move twice in a row, and no move more than twice per run.
 - **Shield rings** (`noRepeats`): three of the five, shuffled, never the same move twice in a row from the last castle room through the sunbeam.
 - A replay still opens in a different room from the previous run.
-- There are about 299 million castle orders (about 100,000 for little kids), each followed by one of up to 60 ring orders. `tools/test-tiny-knight.mjs` samples thousands of climbs against every ring order, and checks that every room and ring appears and that the replay opener changes.
+- There are about 692 million castle orders (about 158,000 for little kids), each followed by one of up to 60 ring orders. `tools/test-tiny-knight.mjs` samples thousands of climbs against every ring order, and checks that every room and ring appears and that the replay opener changes.
 
 ---
 
@@ -200,3 +200,39 @@ All done: Clap and Freeze with their two rooms; picking 7 rooms from the pool; P
 - Detector unit tests in `tools/test-tiny-knight.mjs`: a clean rep counts; holding the end pose doesn't repeat; tracking jitter alone earns nothing; a tracking drop needs a neutral pose again.
 - Screenshot the room at the start, mid-landing and arrival, including a pause in the middle of a landing.
 - Add new spoken lines, run `node tools/voice-lines.mjs`, and regenerate the tiny-knight voice clips.
+
+---
+
+## Two more moves: Star jump and Touch your toes (built)
+
+### Star jump
+
+- **Cue:** "Do three star jumps!" **Demo:** a child jumps with arms and legs spread wide.
+- **Detector (`_star`):** both wrists above the shoulders (0.15 / 0.05 `s`) and wide apart (1.9 / 1.6 `s`).
+  - When the ankles are in view below the knees, the feet must also be apart (1.2 / 1.0 `s`).
+  - The jump itself isn't needed: a little child's jump may barely leave the floor.
+- **Reset:** arms back down below the shoulders (−0.6 / −0.5 `s`). Holding the star open counts once.
+- **Not confused with:** a reach (arms straight up, not wide), wings (arms level, not above the shoulders).
+- **Webcam risk:** low for the arms. The feet are only checked when the camera sees them.
+
+### Touch your toes
+
+- **Cue:** "Touch your toes three times!" **Demo:** a child folds down with hands to the feet.
+- **Detector (`_toes`):** a wrist (either one) goes below the knees by 0.15 / 0 `s`. With the knees out of view, 1.35 / 1.2 `s` below the hips.
+- **Reset:** stand tall again: shoulders a body unit or more above the hips, hands up from the floor. Staying bent over counts once.
+- **Webcam risk:** medium. Bending toward the camera can blur the hands near the floor, and the floor must be in frame (Far view).
+
+### Star net (castle room, built)
+
+- **Move:** Star jump ×3. **Cue:** "Do three star jumps!"
+- **Scene:** two grassy cliffs with a misty gap. Three dashed strands twinkle across the gap while it's the child's turn.
+- **Playback:** the knight turns to face the child and does a star jump. Each one shoots a glowing pink strand across with a star knot in the middle. After the third, he walks across the net as it sags under him.
+
+### Glowing pebble cave (castle room, built)
+
+- **Move:** Touch your toes ×3. **Cue:** "Touch your toes three times!"
+- **Scene:** a dark cave with stalactites and glowing mushrooms. Three dim pebbles lie on the path to the exit.
+- **Playback:** the knight bends to touch his toes; the next pebble lights up green and lights the stretch of path to it. He walks to it. The third reaches the exit.
+
+**Before release, check at a webcam:** that a star jump counts with feet in view (and not with only the arms), and that a toe touch counts for a small child whose hands reach their shins.
+

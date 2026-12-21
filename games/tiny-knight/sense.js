@@ -14,7 +14,7 @@
 // uses both to accept a move that a trying child can't quite get counted.
 
 const L_SH = 11, R_SH = 12, L_WR = 15, R_WR = 16, NOSE = 0;
-const L_HIP = 23, R_HIP = 24, L_KN = 25, R_KN = 26;
+const L_HIP = 23, R_HIP = 24, L_KN = 25, R_KN = 26, L_AN = 27, R_AN = 28;
 
 export function readBody(input) {
   const p = input.player;
@@ -48,6 +48,11 @@ const T = {
   sideStep: [0.5, 0.4], // a side step moves the hips this far from home ...
   sideBack: [0.2, 0.22], // ... and back within this counts as home again
   still: [0.25, 0.35], // body units a still child may drift within the window
+  starUp: [0.15, 0.05], starWide: [1.9, 1.6], // a star jump: wrists this far above the shoulders, this far apart ...
+  starFeet: [1.2, 1.0], // ... and (when the ankles are in view) the feet this far apart
+  starDown: [-0.6, -0.5], // arms back down below the shoulders re-arms
+  toes: [0.15, 0.0], // a toe touch: a wrist this far below the knees (body units) ...
+  toesNoKnee: [1.35, 1.2], // ... or, knees out of view, this far below the hips
 };
 // Moves that fill stars by holding a pose (one star per second) rather than by repetitions.
 export const HOLD_MOVES = new Set(['wings', 'freeze']);
@@ -82,6 +87,8 @@ export class Moves {
     this.home = null; // side step: where the hips stand when at home (follows slow drift)
     this.stepArmed = false;
     this.awayT = 0;
+    this.starArmed = false;
+    this.toesArmed = false;
     this.hist = []; // recent landmark positions, for freeze
     this.clock = 0;
     this.stillT = 0;
@@ -92,7 +99,8 @@ export class Moves {
     this.stillV = 9;
   }
 
-  // move: jump | march | squat | lean | punch | reach | clap | wings | flap | freeze | pull | circle | step.  key: { rep, dir, holding } from the
+  // move: jump | march | squat | lean | punch | reach | clap | wings | flap | freeze | pull | circle | step
+  // | star | toes.  key: { rep, dir, holding } from the
   // keyboard (simulator only). Returns { rep: true, dir } | { holding: true } | null.
   // dt: seconds since the last frame (freeze needs it).
   update(body, move, { kid = false, key = null, dt = 1 / 30 } = {}) {
@@ -118,6 +126,8 @@ export class Moves {
       case 'pull': out = this._pull(body, kid); break;
       case 'circle': out = this._circle(body, kid, dt); break;
       case 'step': out = this._step(body, kid, dt); break;
+      case 'star': out = this._star(body, kid); break;
+      case 'toes': out = this._toes(body, kid); break;
     }
     this._nearFor(body, move, kid);
     if (!HOLD_MOVES.has(move)) this._trackTry(!!out);
@@ -195,6 +205,19 @@ export class Moves {
       case 'circle':
         for (const a of this.arcs) if (a) n = Math.max(n, Math.abs(a.arc) / (pick('circleArc', kid) * Math.PI));
         break;
+      case 'star': {
+        const f = this.starArmed && starPose(b);
+        if (!f) break;
+        const up = pick('starUp', kid), down = pick('starDown', kid);
+        n = Math.min(clamp01((f.h - down) / (up - down)), f.wide / pick('starWide', kid));
+        if (f.feet !== null) n = Math.min(n, 0.4 + 0.6 * clamp01(f.feet / pick('starFeet', kid)));
+        break;
+      }
+      case 'toes': {
+        const g = this.toesArmed && toesPose(b, kid);
+        if (g) n = (g.low - 0.5) / (g.need - 0.5);
+        break;
+      }
       case 'step':
         if (this.stepArmed && this.home !== null && b.seen(L_HIP) && b.seen(R_HIP)) n = Math.abs((b.lm[L_HIP].x + b.lm[R_HIP].x) / 2 - this.home) / b.s / pick('sideStep', kid);
         break;
@@ -367,6 +390,32 @@ export class Moves {
     return null;
   }
 
+  // A star jump: from arms down, both arms go up and out wide above the shoulders, with the
+  // feet apart when the ankles are in view (a little child's jump may barely leave the floor,
+  // so the jump itself isn't needed). Counts as the star opens; arms down again re-arms.
+  _star(b, kid) {
+    const f = starPose(b);
+    if (!f) return null;
+    if (f.h < pick('starDown', kid)) this.starArmed = true;
+    const feetOk = f.feet === null || f.feet > pick('starFeet', kid);
+    if (this.starArmed && f.h > pick('starUp', kid) && f.wide > pick('starWide', kid) && feetOk) {
+      this.starArmed = false;
+      return { rep: true, dir: 0 };
+    }
+    return null;
+  }
+
+  // A toe touch: from standing tall, bend down until a hand is below the knees (either hand).
+  // Standing back up (shoulders well above the hips, hands up from the floor) re-arms, so
+  // staying bent over counts once.
+  _toes(b, kid) {
+    const g = toesPose(b, kid);
+    if (!g) return null;
+    if (g.upright && g.low < 0.5) this.toesArmed = true;
+    if (this.toesArmed && g.low > g.need) { this.toesArmed = false; return { rep: true, dir: 0 }; }
+    return null;
+  }
+
   // A flap: both arms up and out wide, above the shoulders, then down below them. Counts on the
   // way down, like a wing beat; the arms must go up again before the next one.
   _flap(b, kid) {
@@ -429,6 +478,27 @@ function flapPose(b) {
   if (!b.present || !b.seen(L_WR) || !b.seen(R_WR)) return null;
   const ls = b.lm[L_SH], rs = b.lm[R_SH], lw = b.lm[L_WR], rw = b.lm[R_WR];
   return { h: ((ls.y - lw.y) + (rs.y - rw.y)) / 2 / b.s, wide: Math.abs(lw.x - rw.x) / b.s };
+}
+
+// A star jump's shape: wrists' height above the shoulders and spread (as flapPose), and the
+// feet's spread in body units, or null when the ankles aren't in view below the knees.
+function starPose(b) {
+  const f = flapPose(b);
+  if (!f) return null;
+  const an = [L_AN, R_AN].every((i) => b.seen(i)) && b.legs && b.lm[L_AN].y > b.lm[L_KN].y && b.lm[R_AN].y > b.lm[R_KN].y;
+  return { ...f, feet: an ? Math.abs(b.lm[L_AN].x - b.lm[R_AN].x) / b.s : null };
+}
+
+// A toe touch's shape: how low the lower hand is below the hips (body units), how low counts,
+// and whether the child is standing tall (shoulders a body unit or more above the hips).
+function toesPose(b, kid) {
+  if (!b.seen(L_HIP) || !b.seen(R_HIP)) return null;
+  const hipY = (b.lm[L_HIP].y + b.lm[R_HIP].y) / 2, shY = (b.lm[L_SH].y + b.lm[R_SH].y) / 2;
+  let low = -9;
+  for (let i = 0; i < 2; i++) if (b.seen(L_WR + i)) low = Math.max(low, (b.lm[L_WR + i].y - hipY) / b.s);
+  if (low === -9) return null;
+  const need = b.legs ? ((b.lm[L_KN].y + b.lm[R_KN].y) / 2 - hipY) / b.s + pick('toes', kid) : pick('toesNoKnee', kid);
+  return { low, need: Math.max(0.9, need), upright: (hipY - shY) / b.s > 1.0 };
 }
 
 // Both arms out to the sides at about shoulder height.

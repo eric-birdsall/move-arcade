@@ -390,6 +390,7 @@ export function makeKnight() {
     if (p.arm === 'balance') return side ? [0.24, -0.02 + Math.sin(p.armK * 5) * 0.03] : [-0.22, -Math.sin(p.armK * 5) * 0.03];
     if (p.arm === 'statue') return side ? [0.16, -0.16] : [-0.17, 0.02];
     if (p.arm === 'reach' || p.arm === 'cheer') return [side ? 0.06 : -0.04, lerp(0.12, -0.33, kk)];
+    if (p.arm === 'star') return [side ? 0.02 : 0.02, lerp(0.17, -0.3, kk)];
     if (p.arm === 'plant' && side) return [0.22, 0.08];
     if (p.arm === 'wave' && side) return [0.14, -(0.18 + Math.sin(p.armK * 12) * 0.06)];
     if (p.arm === 'shield' && side) return [0.2, 0.02];
@@ -398,18 +399,21 @@ export function makeKnight() {
   };
 
   const yaw = 0.42; // turn toward the camera (a little past side-on)
-  const ABDUCT = { reach: 0.3, cheer: 0.38, wave: 0.42, punch: 0.04, clap: 0, pull: 0.22, statue: 0.35, balance: 0.25, crank: 0.05, plant: 0.12, shield: 0.1 };
+  const ABDUCT = { reach: 0.3, cheer: 0.38, wave: 0.42, punch: 0.04, clap: 0, pull: 0.22, statue: 0.35, balance: 0.25, crank: 0.05, plant: 0.12, shield: 0.1, star: 0.95, toes: 0.08 };
   k.pose = (pose = {}, t = 0) => {
     const p = { lean: 0, crouch: 0, arm: 'rest', armK: 0, walk: null, wings: 0, flap: 0, scale: 1, alpha: 1, step: 0, face: 1, ...pose };
     root.scale.setScalar(p.scale);
     leanG.rotation.z = -p.lean * 0.45;
-    yawG.rotation.y = p.face >= 0 ? -yaw : Math.PI + yaw;
+    // front: 0..1 turns him to face the camera (a star jump reads best face on)
+    const yw = lerp(yaw, Math.PI / 2, clamp(p.front || 0));
+    yawG.rotation.y = p.face >= 0 ? -yw : Math.PI + yw;
     // crouch: drop the body, feet stay on the floor
     const c = clamp(p.crouch, 0, 1.2);
     const still = p.walk == null && !p.air && !c;
     const breathe = still ? Math.sin(t * 2.2) * 0.008 : 0;
     body.position.y = -c * 0.17;
-    torso.rotation.z = -c * 0.15 + (p.air ? 0.05 : 0);
+    const bend = clamp(p.bend || 0);
+    torso.rotation.z = -c * 0.15 + (p.air ? 0.05 : 0) - bend * 1.25;
     torso.scale.set(1, 1 + breathe, 1);
     for (const L of legs) {
       // foot target relative to the hip, in the side plane
@@ -418,14 +422,22 @@ export function makeKnight() {
       if (p.step && L.d === (p.stepSide || 1)) { fy += p.step * 0.14; fx += p.step * 0.08; }
       if (p.air) { fy += p.air * 0.08; fx -= L.d * p.air * 0.03; }
       ik(L.hip, L.knee, L1, L2, fx, fy, 1);
-      L.hip.rotation.x = -L.d * (0.06 + c * 0.3); // knees apart, more when crouching
+      L.hip.rotation.x = -L.d * (0.06 + c * 0.3 + (p.spread || 0) * 0.42); // knees apart, more when crouching or star jumping
       L.foot.rotation.z = -(L.hip.rotation.z + L.knee.rotation.z); // keep boots level
     }
     // arms (side 1 = right, the one nearer the camera)
     for (const A of arms) {
       const side = A.d > 0 ? 1 : 0;
       const [hx, hy] = armTo(p, side);
-      ik(A.sh, A.el, A1, A2, hx * AS, -hy * AS, -1);
+      let tx = hx * AS, ty = -hy * AS;
+      if (p.arm === 'toes') {
+        // hands down to the toes: a point by the feet, in the bent torso's frame
+        const th = torso.rotation.z, bx = side ? 0.13 : 0.09, by = 0.07 - HIP + c * 0.17;
+        const lx = bx * Math.cos(th) + by * Math.sin(th), ly = -bx * Math.sin(th) + by * Math.cos(th) - 0.27;
+        const kk = ease(p.armK);
+        tx = lerp(tx, lx, kk); ty = lerp(ty, ly, kk);
+      }
+      ik(A.sh, A.el, A1, A2, tx, ty, -1);
       // swing the arm out to the side so raised hands don't cover the visor (rotating about the
       // forward axis: which way is "out" depends on whether the hand is up or down), and bring
       // clapping hands together in front

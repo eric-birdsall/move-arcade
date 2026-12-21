@@ -19,7 +19,7 @@ export const COLOUR = {
   moat: '#38bdf8', gatehouse: '#fb923c', tunnel: '#4ade80', clock: '#c084fc',
   wall: '#f87171', wing: '#facc15', bridge: '#67e8f9', fireflies: '#a3e635', nursery: '#f9a8d4',
   drawbridge: '#d97706', well: '#2dd4bf', crank: '#a8a29e', cauldron: '#34d399',
-  library: '#818cf8', drum: '#fb7185', armory: '#94a3b8', ice: '#7dd3fc', gong: '#fbbf24', stable: '#a16207', ledge: '#e879f9',
+  library: '#818cf8', drum: '#fb7185', armory: '#94a3b8', ice: '#7dd3fc', gong: '#fbbf24', stable: '#a16207', ledge: '#e879f9', net: '#f472b6', pebbles: '#86efac',
   crystal: '#a5f3fc', sparks: '#fb7185', stars: '#fde047', spool: '#c4b5fd', tug: '#fdba74', sunbeam: '#fde68a',
 };
 
@@ -146,6 +146,8 @@ function nightSky(ctx, v, { castle = true } = {}) {
 // (x, y) = feet, s = height. pose: { lean, crouch, arm, armK, walk, wings, flap, scale, alpha, face }
 //   arm: 'rest' | 'punch' | 'reach' | 'plant' | 'wave' | 'cheer' | 'clap' | 'statue' | 'shield'
 //        | 'pull' (armK 0 = hands up on the rope, 1 = pulled down) | 'crank' (armK = turns so far)
+//        | 'star' (armK 0..1 = arms down to up and wide) | 'toes' (armK 0..1 = hands down to the toes)
+//   spread: 0..1 feet apart (star jump); bend: 0..1 bent over at the hips (toe touch)
 export function knight(ctx, x, y, s, pose = {}) {
   const p = { lean: 0, crouch: 0, arm: 'rest', armK: 0, walk: null, wings: 0, flap: 0, scale: 1, alpha: 1, step: 0, face: 1, ...pose };
   if (p.alpha <= 0) return;
@@ -188,16 +190,28 @@ export function knight(ctx, x, y, s, pose = {}) {
     if (p.walk !== null) { const sw = Math.sin(p.walk + (d > 0 ? Math.PI : 0)); fx += sw * s * 0.08; fy = -Math.max(0, sw) * s * 0.04; kx += sw * s * 0.05; }
     if (p.step && d === (p.stepSide || 1)) { fy -= p.step * s * 0.12; ky -= p.step * s * 0.1; kx += p.step * s * 0.08; fx += p.step * s * 0.05; }
     if (p.air) { fy -= p.air * s * 0.05; fx -= d * p.air * s * 0.02; }
+    if (p.spread) { fx += d * p.spread * s * 0.12; kx += d * p.spread * s * 0.07; }
     ctx.beginPath(); ctx.moveTo(d * s * 0.04, hipY); ctx.lineTo(kx, ky + drop * 0.3); ctx.lineTo(fx, fy); ctx.stroke();
     ctx.fillStyle = '#1e293b';
     ctx.beginPath(); ctx.ellipse(fx + s * 0.03, fy - s * 0.015, s * 0.06, s * 0.035, 0, 0, TAU); ctx.fill();
   }
   ctx.translate(0, drop);
+  // bending over at the hips (a toe touch): the upper body turns forward about the hip
+  const bend = (p.bend || 0) * 1.3;
+  if (bend) { ctx.translate(0, hipY); ctx.rotate(bend); ctx.translate(0, -hipY); }
 
   // back arm
   const sh = { x: -s * 0.02, y: -s * 0.43 };
   const armTo = (side) => {
     const k = ease(p.armK);
+    if (p.arm === 'star') return { x: sh.x + (side ? lerp(s * 0.07, s * 0.4, k) : lerp(-s * 0.04, -s * 0.36, k)), y: sh.y + lerp(s * 0.17, -s * 0.3, k) };
+    if (p.arm === 'toes') {
+      // hands hang straight down in the world, toward the toes: undo the bend
+      const wx = side ? s * 0.12 : s * 0.06, wy = -s * 0.03 - drop, c = Math.cos(bend), sn = Math.sin(bend);
+      const lx = wx * c + (wy - hipY) * sn, ly = -wx * sn + (wy - hipY) * c + hipY;
+      const rest = { x: sh.x + (side ? s * 0.07 : -s * 0.04), y: sh.y + s * 0.17 };
+      return { x: lerp(rest.x, lx, k), y: lerp(rest.y, ly, k) };
+    }
     if (p.arm === 'punch' && side) return { x: sh.x + lerp(s * 0.12, s * 0.34, k), y: sh.y + lerp(s * 0.12, -s * 0.01, k) };
     if (p.arm === 'clap') return { x: sh.x + lerp(side ? s * 0.07 : -s * 0.04, s * 0.2, k), y: sh.y + lerp(s * 0.17, s * 0.04, k) };
     if (p.arm === 'pull') return { x: sh.x + s * (side ? 0.15 : 0.11) + ease(p.armK) * s * 0.03, y: sh.y + lerp(-s * 0.3, s * 0.1, p.armK) + (side ? 0 : s * 0.05) };
@@ -538,6 +552,19 @@ export function icon(ctx, id, x, y, r) {
       ctx.fillStyle = '#a8a29e'; ctx.fillRect(-r * 0.95, r * 0.3, r * 1.9, r * 0.2);
       ctx.fillStyle = '#c4b5fd'; ctx.beginPath(); ctx.arc(r * 0.45, -r * 0.25, r * 0.22, Math.PI, 0); ctx.lineTo(r * 0.67, r * 0.3); ctx.lineTo(r * 0.23, r * 0.3); ctx.closePath(); ctx.fill();
       break;
+    case 'net':
+      ctx.strokeStyle = '#f9a8d4'; ctx.lineWidth = r * 0.08;
+      for (let q = 0; q < 3; q++) { ctx.beginPath(); ctx.moveTo(-r * 0.85, -r * 0.1 + q * r * 0.25); ctx.quadraticCurveTo(0, r * 0.15 + q * r * 0.25, r * 0.85, -r * 0.1 + q * r * 0.25); ctx.stroke(); }
+      star(ctx, 0, -r * 0.35, r * 0.4, '#fde047', '#f59e0b', r * 0.06);
+      break;
+    case 'pebbles':
+      ctx.fillStyle = '#44403c'; ctx.fillRect(-r * 0.9, r * 0.35, r * 1.8, r * 0.3);
+      [[-0.5, 0.3, 0.2], [0.05, 0.22, 0.24], [0.55, 0.3, 0.2]].forEach(([px, py, pr]) => {
+        ctx.fillStyle = '#bbf7d0'; ctx.beginPath(); ctx.ellipse(px * r, py * r, pr * r, pr * r * 0.75, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.ellipse(px * r, py * r + pr * r * 0.2, pr * r * 0.7, pr * r * 0.45, 0, 0, TAU); ctx.fill();
+      });
+      ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(-r * 0.1, -r * 0.4, r * 0.12, 0, TAU); ctx.fill();
+      break;
     case 'tug':
       ctx.strokeStyle = '#d97706'; ctx.lineWidth = r * 0.12;
       ctx.beginPath(); ctx.ellipse(r * 0.25, -r * 0.2, r * 0.45, r * 0.35, 0, 0, TAU); ctx.stroke();
@@ -567,21 +594,27 @@ export function child(ctx, x, y, s, m = 'stand', k = 0, { side = 0, colour = '#f
     case 'pull': arms = 'pull'; break;
     case 'circle': arms = 'circle'; break;
     case 'step': arms = 'wings'; break;
+    case 'star': lift = Math.max(0, e) * 0.12; arms = 'star'; break;
+    case 'toes': arms = 'toes'; break;
   }
   ctx.save();
   // a side step: out to one side and back, then the other
   const stepX = m === 'step' ? Math.sin(k * TAU) * s * 0.18 : 0;
+  // a star jump opens arms and legs together; a toe touch bends right over
+  const open = m === 'star' ? Math.max(0, e) : m === 'toes' ? 0.45 : 0, bend = m === 'toes' ? (1 - Math.cos(k * TAU)) / 2 : 0;
   ctx.translate(x + stepX, y - lift * s);
   ctx.strokeStyle = colour; ctx.fillStyle = colour; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.lineWidth = s * 0.075;
   const hipY = -s * (0.42 - crouch * 0.16);
   // legs
   for (const [d, kn] of [[-1, kneeL], [1, kneeR]]) {
-    const kneeY = lerp(hipY, 0, 0.5) - kn * s * 0.14, kneeX = d * s * 0.07 + crouch * d * s * 0.1;
-    ctx.beginPath(); ctx.moveTo(d * s * 0.05, hipY); ctx.lineTo(kneeX, kneeY); ctx.lineTo(d * s * 0.08, -kn * s * 0.08); ctx.stroke();
+    const kneeY = lerp(hipY, 0, 0.5) - kn * s * 0.14, kneeX = d * s * 0.07 + crouch * d * s * 0.1 + d * open * s * 0.07;
+    ctx.beginPath(); ctx.moveTo(d * s * 0.05, hipY); ctx.lineTo(kneeX, kneeY); ctx.lineTo(d * s * (0.08 + open * 0.14), -kn * s * 0.08); ctx.stroke();
   }
   ctx.translate(0, hipY);
   ctx.rotate(lean * 0.4);
+  // bending over: seen from the front, the body folds down toward the camera, so it shortens
+  if (bend) ctx.scale(1, 1 - bend * 0.6);
   const neck = -s * 0.36, sh = -s * 0.3;
   ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, neck); ctx.stroke();
   ctx.beginPath(); ctx.arc(0, neck - s * 0.1, s * 0.1, 0, TAU); ctx.fill();
@@ -596,6 +629,13 @@ export function child(ctx, x, y, s, m = 'stand', k = 0, { side = 0, colour = '#f
       const kk = (k + (d < 0 ? 0 : 0.5)) % 1, down = kk < 0.5 ? ease(kk * 2) : 1 - ease((kk - 0.5) * 2);
       hx = d * s * 0.08; hy = sh + lerp(-s * 0.36, s * 0.12, down);
     } else if (arms === 'circle') { const a = k * TAU - Math.PI / 2; hx = d * (s * 0.06 + Math.cos(a) * s * 0.28); hy = sh + Math.sin(a) * s * 0.28; }
+    else if (arms === 'star') { hx = d * s * lerp(0.2, 0.34, open); hy = sh + lerp(s * 0.12, -s * 0.3, open); }
+    else if (arms === 'toes') {
+      hx = d * s * lerp(0.13, 0.2, bend); hy = lerp(sh + s * 0.25, (-hipY * 0.95) / (1 - bend * 0.6), bend);
+      ctx.beginPath(); ctx.moveTo(d * s * 0.06, sh); ctx.lineTo(hx, hy); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(hx, hy, s * 0.045, s * 0.045 / (1 - bend * 0.6), 0, 0, TAU); ctx.fill();
+      continue;
+    }
     else if (arms === 'statue') { hx = d * s * (d < 0 ? 0.3 : 0.2); hy = sh + (d < 0 ? s * 0.12 : -s * 0.22); }
     else if (arms === 'wings') { hx = d * s * 0.36; hy = sh + Math.sin(k * TAU) * s * 0.015; }
     else if (arms === 'flap') { const a = Math.sin(k * TAU * 2) * 0.75; hx = d * s * 0.34 * Math.cos(a); hy = sh - Math.sin(a) * s * 0.3; }
@@ -1963,6 +2003,122 @@ export const ROOMS = {
       return { x: lerp(this.x0, this.x1, g) * W, y: gy - bump(a) * kh * 0.03, pose: { arm: 'balance', armK: v.t, step: bump(a), stepSide: i % 2 ? -1 : 1 } };
     },
     end(v) { return { x: this.x1 * v.W, y: v.gy }; },
+    arch(v) { return { x: 0.9 * v.W, y: v.gy }; },
+  },
+
+  // The star net: a deep gap between two cliffs. Each star jump shoots a glowing strand across
+  // with a star knot in the middle; three strands make a net the knight bounces over.
+  net: {
+    x0: 0.18, gap: [0.3, 0.68], x1: 0.8,
+    // how far strand j has shot across, 0..1
+    strand(v, j) {
+      const { turn } = v, { i, k } = turn.play;
+      if (turn.landed > j || ['outro', 'arrive', 'done'].includes(turn.phase)) return 1;
+      return i === j ? ease(seg(k, 0.45, 0.8)) : 0;
+    },
+    // how far the net sags under the knight as he crosses (0..1 across, and the dip)
+    cross(v) {
+      const { turn } = v;
+      if (turn.phase === 'outro') return seg(turn.t / turn.s.outro, 0.05, 0.95);
+      return ['arrive', 'done'].includes(turn.phase) ? 1 : 0;
+    },
+    draw(ctx, v) {
+      const { W, H, gy, t, kh, turn } = v, [g0, g1] = this.gap;
+      nightSky(ctx, v);
+      // the gap: misty, far down
+      const mg = ctx.createLinearGradient(0, gy, 0, H);
+      mg.addColorStop(0, '#312e81'); mg.addColorStop(1, '#0f0a2e');
+      ctx.fillStyle = mg; ctx.fillRect(g0 * W, gy, (g1 - g0) * W, H - gy);
+      ctx.fillStyle = 'rgba(196,181,253,0.18)';
+      for (let q = 0; q < 4; q++) { const x = (g0 + ((q * 0.29 + t * 0.02) % 1) * (g1 - g0)) * W; ctx.beginPath(); ctx.ellipse(x, gy + H * (0.1 + (q % 2) * 0.05), H * 0.08, H * 0.02, 0, 0, TAU); ctx.fill(); }
+      // the cliffs
+      for (const [a, b] of [[0, g0], [g1, 1]]) {
+        ctx.fillStyle = '#57534e'; ctx.fillRect(a * W, gy, (b - a) * W, H - gy);
+        ctx.fillStyle = '#4d7c0f'; ctx.fillRect(a * W, gy, (b - a) * W, H * 0.02);
+      }
+      arch(ctx, 0.9 * W, gy, kh * 0.75, kh * 1.35, t);
+      // the strands: pale hooks waiting while it's the child's turn, glowing once shot across
+      const cross = this.cross(v), kx = lerp(this.x0, this.x1, ease(cross));
+      for (let j = 0; j < 3; j++) {
+        const f = this.strand(v, j), y0 = gy + H * (0.004 + j * 0.012);
+        const hint = SHOW(v) === 'input' && turn.stars <= j ? 0.35 + 0.25 * Math.sin(t * 4 + j) : 0;
+        ctx.fillStyle = '#a8a29e';
+        for (const x of [g0, g1]) { ctx.beginPath(); ctx.arc(x * W, y0, H * 0.012, 0, TAU); ctx.fill(); }
+        if (hint) { ctx.strokeStyle = `rgba(244,114,182,${hint})`; ctx.setLineDash([6, 8]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(g0 * W, y0); ctx.lineTo(g1 * W, y0); ctx.stroke(); ctx.setLineDash([]); }
+        if (f <= 0) continue;
+        const dip = cross > 0 && cross < 1 && kx > g0 && kx < g1 ? Math.sin(Math.PI * (kx - g0) / (g1 - g0)) * H * 0.04 : 0;
+        const end = lerp(g0, g1, f) * W, mid = (g0 * W + end) / 2;
+        ctx.strokeStyle = '#f9a8d4'; ctx.lineWidth = H * 0.008; ctx.shadowColor = '#f472b6'; ctx.shadowBlur = H * 0.02;
+        ctx.beginPath(); ctx.moveTo(g0 * W, y0); ctx.quadraticCurveTo(mid, y0 + H * 0.025 * f + dip, end, y0); ctx.stroke();
+        ctx.shadowBlur = 0;
+        if (f >= 1) star(ctx, (g0 + g1) / 2 * W, y0 + H * 0.012 + dip / 2, H * 0.018, '#fde047', '#f59e0b', 2);
+      }
+    },
+    knight(v) {
+      const { W, gy, kh, turn } = v, { i, k } = turn.play;
+      if (['outro', 'arrive', 'done'].includes(turn.phase)) {
+        const c = this.cross(v), x = lerp(this.x0, this.x1, ease(c));
+        const [g0, g1] = this.gap, dip = x > g0 && x < g1 ? Math.sin(Math.PI * (x - g0) / (g1 - g0)) * v.H * 0.04 : 0;
+        return { x: x * W, y: gy + dip, pose: { walk: c > 0 && c < 1 ? v.t * 11 : null, arm: 'balance', armK: v.t } };
+      }
+      if (i < 0 || k >= 1) return { x: this.x0 * W, y: gy, pose: still(v) };
+      const a = seg(k, 0.1, 0.85), open = bump(a);
+      return { x: this.x0 * W, y: gy - open * kh * 0.22, pose: { arm: 'star', armK: open, spread: open, air: open * 0.4, front: bump(seg(k, 0, 0.95)) } };
+    },
+    end(v) { return { x: this.x1 * v.W, y: v.gy }; },
+    arch(v) { return { x: 0.9 * v.W, y: v.gy }; },
+  },
+
+  // The glowing pebble cave: a dark path. Each toe touch scoops up a glowing pebble that lights
+  // the next stretch of path, and the knight walks along it.
+  pebbles: {
+    P: [0.14, 0.34, 0.54, 0.74],
+    // how bright pebble j glows, 0..1
+    glow(v, j) {
+      const { turn } = v;
+      if (turn.landed > j) return clamp(v.landAge(j) / 0.4);
+      return ['outro', 'arrive', 'done'].includes(turn.phase) ? 1 : 0;
+    },
+    draw(ctx, v) {
+      const { W, H, gy, t, kh, turn } = v, P = this.P;
+      // the cave: dark rock, stalactites, a few glowing mushrooms
+      ctx.fillStyle = '#1c1917'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#292524';
+      for (let q = 0; q < 14; q++) { const x = (q / 13) * W, w = H * (0.04 + (q % 3) * 0.015); ctx.beginPath(); ctx.moveTo(x - w, 0); ctx.lineTo(x, H * (0.12 + (q % 4) * 0.04)); ctx.lineTo(x + w, 0); ctx.fill(); }
+      ctx.fillStyle = '#292524'; ctx.fillRect(0, gy - kh * 2.6, W, kh * 0.08);
+      for (const [mx, c] of [[0.06, '#a78bfa'], [0.46, '#22d3ee'], [0.97, '#f472b6']]) {
+        ctx.fillStyle = '#e7e5e4'; ctx.fillRect(mx * W - 2, gy - kh * 0.12, 4, kh * 0.12);
+        ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(mx * W, gy - kh * 0.12, kh * 0.07, kh * 0.04, 0, Math.PI, 0); ctx.fill();
+      }
+      arch(ctx, 0.9 * W, gy, kh * 0.75, kh * 1.35, t);
+      // the path: dark until a pebble lights the stretch ahead of it
+      ctx.fillStyle = '#44403c'; ctx.fillRect(0, gy, W, H - gy);
+      for (let j = 0; j < 3; j++) {
+        const g = this.glow(v, j), x0 = P[j] * W, x1 = P[j + 1] * W;
+        if (g > 0) {
+          const lg = ctx.createRadialGradient(x1, gy, 2, x1, gy, (x1 - x0) * 1.1);
+          lg.addColorStop(0, `rgba(134,239,172,${0.55 * g})`); lg.addColorStop(1, 'rgba(134,239,172,0)');
+          const r = (x1 - x0) * 1.1;
+          ctx.fillStyle = lg; ctx.fillRect(x1 - r, gy - r, r * 2, Math.min(r * 2, H - gy + r));
+        }
+        // the pebble, waiting in the dark (it twinkles while it's the child's turn)
+        const hint = SHOW(v) === 'input' && turn.stars <= j ? 0.3 + 0.2 * Math.sin(t * 4 + j) : 0;
+        ctx.fillStyle = g > 0 ? '#bbf7d0' : `rgba(187,247,208,${0.15 + hint})`;
+        ctx.beginPath(); ctx.ellipse(x1, gy + H * 0.012, H * 0.022, H * 0.014, 0, 0, TAU); ctx.fill();
+      }
+    },
+    knight(v) {
+      const { W, gy, turn } = v, { i, k } = turn.play, P = this.P;
+      if (i < 0) return { x: P[0] * W, y: gy, pose: still(v) };
+      if (i >= 3) return { x: P[3] * W, y: gy, pose: {} };
+      if (k < 0.5) {
+        const b = bump(seg(k, 0, 0.5));
+        return { x: P[i] * W, y: gy, pose: { arm: 'toes', armK: b, bend: b } };
+      }
+      const w = seg(k, 0.5, 1);
+      return { x: lerp(P[i], P[i + 1], ease(w)) * W, y: gy, pose: { walk: w < 1 ? v.t * 11 : null } };
+    },
+    end(v) { return { x: this.P[3] * v.W, y: v.gy }; },
     arch(v) { return { x: 0.9 * v.W, y: v.gy }; },
   },
 };

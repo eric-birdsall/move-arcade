@@ -1143,6 +1143,97 @@ export const ROOMS3D = {
       };
     },
   },
+
+  // The star net: two grassy cliffs with a misty gap. Each star jump shoots a glowing strand
+  // across (front, middle, back); three make a net the knight walks over, sagging under him.
+  net: {
+    build(st) {
+      const R = R2.net, b = roomBase(st), { scene, X, hk } = b;
+      const [g0, g1] = R.gap.map(X);
+      ground(scene, b.L, g0, { top: 0x4d7c0f, earth: 0x57534e });
+      ground(scene, g1, b.R, { top: 0x4d7c0f, earth: 0x57534e });
+      // the gap: dark and misty far below
+      scene.add(mesh(new THREE.PlaneGeometry(g1 - g0, 4.2), toy(0x0f0a2e, { rough: 1 }), { x: (g0 + g1) / 2, y: -2.2, z: -1.1, shadow: false }));
+      const fog = Array.from({ length: 5 }, (_, q) => {
+        const m = mesh(new THREE.SphereGeometry(0.3, 14, 10), toy(0xc4b5fd, { rough: 1, opacity: 0.25 }), { y: -0.7 - (q % 2) * 0.35, z: -0.6 + (q % 3) * 0.5, shadow: false });
+        m.scale.set(1.6, 0.4, 1); scene.add(m); return m;
+      });
+      // three strands, each with hooks on both edges and a star knot in the middle
+      const zs = [0.3, 0, -0.3], N = 12;
+      const strands = zs.map((z) => {
+        for (const x of [g0, g1]) scene.add(ball(0.05, 0xa8a29e, { x, y: -0.02, z }));
+        const line = rope(scene, N, 0.02, 0xf9a8d4);
+        const mat = toy(0xf9a8d4, { emissive: 0xf472b6, glow: 0.8, own: true });
+        const knot = starProp(0.08); knot.rotation.x = -0.4; scene.add(knot);
+        const ghost = rod(0.008, 0xf472b6, { own: true, opacity: 0.4, shadow: false }); ghost.userData.set({ x: g0, y: -0.02, z }, { x: g1, y: -0.02, z }); scene.add(ghost);
+        return { z, line, mat, knot, ghost };
+      });
+      const sagAt = (x, kx, crossing) => (crossing && kx > g0 && kx < g1 ? Math.sin(Math.PI * (kx - g0) / (g1 - g0)) * 0.167 : 0) * Math.max(0, 1 - Math.abs(x - kx) / (g1 - g0));
+      return {
+        scene,
+        update(v, { knight: kp }) {
+          const { t, turn } = v, c = R.cross(v), crossing = c > 0 && c < 1;
+          fog.forEach((m, q) => { m.position.x = g0 + ((q * 0.29 + t * 0.02) % 1) * (g1 - g0); });
+          strands.forEach((S, j) => {
+            const f = R.strand(v, j), end = lerp(g0, g1, f);
+            const pts = Array.from({ length: N + 1 }, (_, q) => {
+              const x = lerp(g0, end, q / N), u = (x - g0) / Math.max(1e-3, g1 - g0);
+              const sag = Math.sin(Math.PI * clamp(u)) * 0.06 * f + sagAt(x, kp.x, crossing) * 1.6;
+              return { x, y: -0.02 - sag, z: S.z };
+            });
+            S.line(f > 0.01 ? pts : []);
+            S.knot.visible = f >= 1;
+            if (S.knot.visible) { S.knot.position.set((g0 + g1) / 2, -0.02 - 0.06 - sagAt((g0 + g1) / 2, kp.x, crossing) * 1.6 + 0.05, S.z); S.knot.userData.set(1); }
+            const hint = phaseOf(v) === 'input' && turn.stars <= j ? 0.25 + 0.2 * Math.sin(t * 4 + j) : 0;
+            S.ghost.visible = hint > 0; S.ghost.material.opacity = hint;
+          });
+          b.arch.userData.update(t, 1);
+          plantedFlag(b, v, X(R.x1), COLOUR.net);
+        },
+      };
+    },
+  },
+
+  // The glowing pebble cave: a dark rocky path. Each toe touch lights a pebble on the path ahead.
+  pebbles: {
+    build(st) {
+      const R = R2.pebbles, b = hall(st, 0x86efac, { dark: true, archX: 0.9 }), { scene, X } = b;
+      scene.background = new THREE.Color(0x0c0a09);
+      // rough cave rock over the brick: lumpy boulders along the back and stalactites above
+      const rock = toy(0x292524, { rough: 1 });
+      for (let q = 0; q < 16; q++) { const m = mesh(new THREE.SphereGeometry(0.7 + (q % 3) * 0.25, 12, 9), rock, { x: -9 + q * 1.2, y: 0.4 + (q % 2) * 0.5, z: -1.25, shadow: false }); m.scale.set(1, 1.3, 0.5); scene.add(m); }
+      for (let q = 0; q < 14; q++) { const c = mesh(new THREE.ConeGeometry(0.12 + (q % 3) * 0.05, 0.5 + (q % 4) * 0.25, 7), rock, { x: -7 + q * 1.05, y: 3.3, z: -0.6 + (q % 3) * 0.3, shadow: false }); c.rotation.x = Math.PI; scene.add(c); }
+      scene.add(mesh(new THREE.BoxGeometry(40, 0.3, 3), rock, { y: 3.6, z: -0.3, shadow: false }));
+      // glowing mushrooms
+      for (const [f, col] of [[0.06, 0xa78bfa], [0.46, 0x22d3ee], [0.97, 0xf472b6]]) {
+        scene.add(mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.2, 8), toy(0xe7e5e4), { x: X(f), y: 0.1, z: -0.5 }));
+        const cap = mesh(new THREE.SphereGeometry(0.09, 14, 8, 0, TAU, 0, Math.PI / 2), toy(col, { emissive: col, glow: 0.9 }), { x: X(f), y: 0.19, z: -0.5, shadow: false }); scene.add(cap);
+        const pl = new THREE.PointLight(col, 0.8, 1.6, 1.6); pl.position.set(X(f), 0.35, -0.3); scene.add(pl);
+      }
+      b.lights.hemi.intensity = 0.8; b.lights.moon.intensity = 0.5; b.lights.key.intensity = 2.5;
+      // the path's pebbles, each with its own green light
+      const pebbles = [1, 2, 3].map((n) => {
+        const mat = toy(0x57534e, { rough: 0.5, emissive: 0x86efac, own: true });
+        const m = mesh(new THREE.SphereGeometry(0.07, 14, 10), mat, { x: X(R.P[n]), y: 0.03, z: 0.15 }); m.scale.y = 0.6; scene.add(m);
+        const pl = new THREE.PointLight(0x86efac, 0, 2.2, 1.4); pl.position.set(X(R.P[n]), 0.25, 0.3); scene.add(pl);
+        return { mat, pl };
+      });
+      return {
+        scene,
+        update(v) {
+          const { t, turn } = v;
+          pebbles.forEach(({ mat, pl }, j) => {
+            const g = R.glow(v, j), hint = phaseOf(v) === 'input' && turn.stars <= j ? 0.25 + 0.2 * Math.sin(t * 4 + j) : 0;
+            mat.color.setHex(g > 0 ? 0xbbf7d0 : 0x57534e);
+            mat.emissiveIntensity = Math.max(g * 1.2, hint);
+            pl.intensity = g * 3.2;
+          });
+          b.arch.userData.update(t, 1);
+          plantedFlag(b, v, X(R.P[3]), COLOUR.pebbles);
+        },
+      };
+    },
+  },
 };
 
 // ---------- the rooftop: the dragon, the shielded sun and the shield scenes ----------
