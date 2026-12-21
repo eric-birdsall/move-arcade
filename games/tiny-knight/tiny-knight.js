@@ -37,6 +37,16 @@ const WALK = { fade: 0.35, pop: [0.35, 0.9], walk: 0.9, stairs: 2.3, flat: 1.6, 
 const ROOF_ENTRY_S = 2.8;
 const FINALE_S = 11;
 const bump = (k) => Math.sin(Math.PI * clamp(k));
+// How long the opening waits for the 3D rooms before it plays in 2D.
+const WORLD_WAIT_S = 4;
+
+// three.js (~680 KB) starts loading as soon as this module does, i.e. while the How to play card
+// is up, so the opening is usually 3D from its first frame. Not with ?flat=1 (2D on purpose).
+let threeLoad = null;
+const loadThree = () => threeLoad ??= /[?&]flat=1/.test(location.search)
+  ? Promise.reject(new Error('?flat=1'))
+  : Promise.all([import('./three/kit.js'), import('./three/rooms.js')]);
+loadThree().catch(() => {}); // reported when the game starts
 
 // The route lives for the whole page, so a replay (or picking the game again) opens in a
 // different room from the last adventure.
@@ -189,14 +199,15 @@ export const tinyKnight = {
       if (this.mode === 'stop' && this.turn?.helpOpen) this.turn.help();
     });
     engine.ui.gameLayer.appendChild(this.helpBtn);
-    // The 3D rooms load in the background; until they're ready (or if this computer can't do
-    // WebGL, or ?flat=1) the 2D drawings are used.
+    // The 3D rooms (loading since the module loaded). The opening waits up to WORLD_WAIT_S for
+    // them; if this computer can't do WebGL, or with ?flat=1, the 2D drawings are used.
     this.world = null;
-    if (!/[?&]flat=1/.test(location.search)) {
-      Promise.all([import('./three/kit.js'), import('./three/rooms.js')])
-        .then(([kit, rooms]) => { this.world = new rooms.World(kit); })
-        .catch((err) => console.warn('Tiny Knight: 3D unavailable, using 2D', err));
-    }
+    this.worldPending = true;
+    this.worldWait = 0;
+    loadThree()
+      .then(([kit, rooms]) => { this.world = new rooms.World(kit); })
+      .catch((err) => { if (!/flat=1/.test(err?.message)) console.warn('Tiny Knight: 3D unavailable, using 2D', err); })
+      .finally(() => { this.worldPending = false; });
     this._onKey = (e) => this._key(e);
     addEventListener('keydown', this._onKey);
     addEventListener('keyup', this._onKey);
@@ -288,6 +299,9 @@ export const tinyKnight = {
     this._updateParts(dt);
 
     if (this.mode === 'opening') {
+      // Hold the opening on a night sky until the 3D rooms are ready (a slow connection), so it
+      // doesn't start in 2D and switch to 3D halfway through.
+      if (this.worldPending && this.worldWait < WORLD_WAIT_S) { this.worldWait += dt; return; }
       this.openT += dt;
       const at = (s, fn) => { if (this.openT >= s && !this.saidOpen[s]) { this.saidOpen[s] = true; fn(); } };
       at(0.2, () => say('Oh no! The dragon took the sun!', { force: true }));
@@ -888,6 +902,7 @@ export const tinyKnight = {
     const { W, H } = input, t = this.time, o = this.openT, gy = H * 0.82;
     const night = seg(o, 2.2, 4.0);
     const v = { W, H, gy, kh: H * 0.24, t };
+    if (this.worldPending && o === 0) { ctx.fillStyle = '#0b1033'; ctx.fillRect(0, 0, W, H); return; }
     if (this.world) {
       try {
         this.world.drawOpening(ctx, v, o);
