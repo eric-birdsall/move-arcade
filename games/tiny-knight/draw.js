@@ -673,6 +673,130 @@ export function castleMap(ctx, x0, x1, y, r, { castle, pennants, onRoof, t, hide
   return { slots: pos, door: { x: door, y } };
 }
 
+// ---------- the walk map between rooms ----------
+// One winding path up the castle and no forks: the gate (point 0), this adventure's rooms in
+// order (points 1..n), then the rooftop (n + 1). Rows of three run back and forth, one castle
+// floor each, joined by stairs round the outside. Each room hangs on the wall above its point
+// as a picture of the scene (thumbs/<id>.webp, made by tools/tiny-knight-thumbs.mjs).
+export const THUMB = {};
+export function loadThumbs(ids) {
+  for (const id of ids) {
+    if (THUMB[id]) continue;
+    const img = new Image();
+    img.src = new URL(`./thumbs/${id}.webp`, import.meta.url).href;
+    THUMB[id] = img;
+  }
+}
+const thumbReady = (id) => THUMB[id]?.complete && THUMB[id].naturalWidth > 0;
+
+export function mapPoints(W, H, n) {
+  const total = n + 2, per = 3, rows = Math.ceil(total / per);
+  const top = rows > 2 ? 0.43 : 0.5, pts = [];
+  for (let i = 0; i < total; i++) {
+    const r = Math.floor(i / per), c = i % per, col = r % 2 ? per - 1 - c : c;
+    pts.push({ x: lerp(0.22, 0.78, col / (per - 1)) * W, y: lerp(0.86, top, rows > 1 ? r / (rows - 1) : 0) * H, row: r });
+  }
+  return pts;
+}
+
+// The point k (0..1) of the way along the path from point i to point i + 1.
+export function mapSeg(pts, i, k, W, H) {
+  const a = pts[i], b = pts[i + 1];
+  let cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+  if (a.row !== b.row) cx = a.x + (a.x > W / 2 ? 1 : -1) * W * 0.14;
+  const u = 1 - k;
+  return { x: u * u * a.x + 2 * u * k * cx + k * k * b.x, y: u * u * a.y + 2 * u * k * cy + k * k * b.y };
+}
+
+// A scene's picture in a frame; bottom centre at (x, y).
+function card(ctx, id, x, y, w, { frame = '#a16207', dim = 0, glow = 0, rot = 0 } = {}) {
+  const h = w * 0.45;
+  ctx.save(); ctx.translate(x, y - h / 2); ctx.rotate(rot);
+  if (glow > 0) { ctx.shadowColor = `rgba(253,224,71,${glow})`; ctx.shadowBlur = w * 0.12; }
+  ctx.fillStyle = frame; ctx.beginPath(); ctx.roundRect(-w / 2 - w * 0.035, -h / 2 - w * 0.035, w + w * 0.07, h + w * 0.07, w * 0.04); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.save(); ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, w * 0.02); ctx.clip();
+  if (thumbReady(id)) ctx.drawImage(THUMB[id], -w / 2, -h / 2, w, h);
+  else { ctx.fillStyle = '#1e1b4b'; ctx.fillRect(-w / 2, -h / 2, w, h); icon(ctx, id, 0, 0, h * 0.35); }
+  if (dim > 0) { ctx.fillStyle = `rgba(15,12,40,${dim})`; ctx.fillRect(-w / 2, -h / 2, w, h); }
+  ctx.restore();
+  ctx.restore();
+}
+
+// o: { castle: room ids, shields: ring ids, final, at: the point the knight left, k: how far
+//      along to at + 1 (0..1), done: rooms with a pennant, pop: 0..1 growth of the newest
+//      pennant, t, hop: 0..1 }
+export function walkMap(ctx, W, H, o) {
+  const { castle, shields = [], final = 'sunbeam', at, k, done, pop = 1, t, hop = 0 } = o;
+  const n = castle.length, pts = mapPoints(W, H, n);
+  const cw = W * 0.19, ch = cw * 0.45, lift = H * 0.025; // picture size, gap above the floor
+  nightSky(ctx, { W, H, gy: H, t }, { castle: false });
+  // the castle keep, with a floor under each row
+  const topY = pts[n + 1].y - lift - ch - H * 0.06;
+  ctx.fillStyle = '#3f3b63'; ctx.fillRect(W * 0.05, topY, W * 0.9, H - topY);
+  for (let x = W * 0.05; x < W * 0.95; x += H * 0.08) ctx.fillRect(x, topY - H * 0.035, H * 0.045, H * 0.035);
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 2;
+  for (let q = 0, y = H; y > topY; q++, y -= H * 0.06) {
+    ctx.beginPath(); ctx.moveTo(W * 0.05, y); ctx.lineTo(W * 0.95, y); ctx.stroke();
+    for (let x = W * 0.05 + (q % 2) * H * 0.07; x < W * 0.95; x += H * 0.14) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - H * 0.06); ctx.stroke(); }
+  }
+  const rows = pts.at(-1).row + 1;
+  for (let q = 0; q < rows; q++) { ctx.fillStyle = '#57534e'; ctx.fillRect(W * 0.1, pts[q * 3].y, W * 0.8, H * 0.02); }
+  // the moat along the bottom
+  ctx.fillStyle = '#0c4a6e'; ctx.fillRect(0, H * 0.93, W, H * 0.07);
+  ctx.fillStyle = 'rgba(125,211,252,0.35)';
+  for (let x = 0; x < W; x += H * 0.08) ctx.fillRect(x + Math.sin(t * 2 + x) * 4, H * 0.95, H * 0.03, 3);
+  // the path along the floors: gold where the knight has been, pale ahead
+  for (let i = 0; i < n + 1; i++) {
+    const walked = i < at || (i === at && k >= 1);
+    for (let q = 1; q < 12; q++) {
+      const p = mapSeg(pts, i, q / 12, W, H);
+      const lit = walked || (i === at && q / 12 <= k);
+      ctx.fillStyle = lit ? '#fde047' : 'rgba(255,255,255,0.3)';
+      ctx.beginPath(); ctx.arc(p.x, p.y, H * (lit ? 0.008 : 0.006), 0, TAU); ctx.fill();
+    }
+  }
+  const target = at + 1;
+  // the gate
+  const g = pts[0], gr = H * 0.06;
+  ctx.fillStyle = '#78350f';
+  ctx.beginPath(); ctx.moveTo(g.x - gr * 0.8, g.y); ctx.lineTo(g.x - gr * 0.8, g.y - gr * 1.2); ctx.arc(g.x, g.y - gr * 1.2, gr * 0.8, Math.PI, 0); ctx.lineTo(g.x + gr * 0.8, g.y); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#451a03'; ctx.lineWidth = gr * 0.1; ctx.stroke();
+  for (const d of [-0.35, 0, 0.35]) { ctx.beginPath(); ctx.moveTo(g.x + d * gr, g.y - gr * 1.8); ctx.lineTo(g.x + d * gr, g.y); ctx.stroke(); }
+  // the rooms: done ones bright with their pennant, the next one glowing, the rest dim
+  const glow = 0.6 + 0.4 * Math.sin(t * 6);
+  for (let j = 0; j < n; j++) {
+    const p = pts[j + 1], id = castle[j], isDone = j < done, next = j + 1 === target;
+    card(ctx, id, p.x, p.y - lift, cw, { frame: isDone ? COLOUR[id] : next ? '#fde047' : '#57534e', dim: isDone || next ? 0 : 0.45, glow: next ? glow : 0 });
+    if (isDone) {
+      const grow = j === done - 1 ? ease(pop) : 1;
+      if (grow > 0) pennant(ctx, p.x + cw * 0.44, p.y, H * 0.09 * grow, COLOUR[id], t * 3 + j);
+    }
+  }
+  // the rooftop: this adventure's three rings and the sunbeam, fanned out under the sun
+  const R = pts[n + 1], roofNext = target === n + 1;
+  const stack = [...shields, final];
+  stack.forEach((id, q) => {
+    const f = q - (stack.length - 1) / 2;
+    card(ctx, id, R.x + f * cw * 0.12, R.y - lift - Math.abs(f) * H * 0.006, cw * 0.92, {
+      rot: f * 0.07, frame: roofNext ? '#fde047' : '#57534e', dim: roofNext ? 0 : 0.45, glow: roofNext && q === stack.length - 1 ? glow : 0,
+    });
+  });
+  const sy = Math.max(H * 0.1, topY - H * 0.11);
+  sun(ctx, W / 2, sy, H * 0.045, { t, bright: 0.35, rings: [0, 1, 2].map(() => ({})) });
+  dragon(ctx, W / 2 - H * 0.16, sy + H * 0.06 + Math.sin(t * 2) * H * 0.008, H * 0.12, { t, flap: t * 6, look: 1 });
+  // the knight walking along the floor
+  const kp = k <= 0 ? pts[at] : k >= 1 ? pts[at + 1] : mapSeg(pts, at, k, W, H);
+  const ahead = mapSeg(pts, Math.min(at, n), Math.min(1, k + 0.05), W, H);
+  const face = ahead.x < kp.x - 0.5 ? -1 : 1;
+  const walking = k > 0 && k < 1;
+  knight(ctx, kp.x, kp.y, H * 0.12, {
+    face, walk: walking ? t * 12 : null, lift: Math.sin(Math.PI * hop) * H * 0.05 + (walking ? Math.abs(Math.sin(t * 12)) * H * 0.008 : 0),
+    arm: k <= 0 ? 'wave' : hop > 0 ? 'cheer' : 'rest', armK: k <= 0 ? t : 1,
+  });
+  return { pts, cardH: ch, lift };
+}
+
 // ---------- rooms ----------
 const SHOW = (v) => v.turn.phase;
 

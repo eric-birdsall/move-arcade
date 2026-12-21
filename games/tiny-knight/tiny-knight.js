@@ -24,13 +24,16 @@ import { Turn } from './turn.js';
 import { Moves, readBody } from './sense.js';
 import { SCENES, ARRIVE, KID_CLIMB } from './scenes.js';
 import {
-  ROOMS, ROOF, COLOUR, arriveKnight, knight, dragon, sun, icon, star, badge, child, castleMap, arch, pennant,
+  ROOMS, ROOF, COLOUR, arriveKnight, walkMap, mapPoints, loadThumbs, knight, dragon, sun, icon, star, badge, child, castleMap, arch, pennant,
   clamp, lerp, ease, seg,
 } from './draw.js';
 
 const NUM = ['zero', 'one', 'two', 'three', 'four', 'five'];
 const TAU = Math.PI * 2;
-const OPEN_S = 9.5;
+const OPEN_S = 5.6;
+// The walk map between rooms: fade in, the new pennant pops up, the knight walks to the next
+// point, hops on it, then the view closes in on it.
+const WALK = { fade: 0.35, pop: [0.35, 0.9], walk: 0.9, stairs: 2.3, flat: 1.6, hop: 0.45, close: 0.55 };
 const ROOF_ENTRY_S = 2.8;
 const FINALE_S = 11;
 const bump = (k) => Math.sin(Math.PI * clamp(k));
@@ -205,6 +208,7 @@ export const tinyKnight = {
 
   // A new adventure: fresh shuffle, no pennants, every ring back.
   reset() {
+    loadThumbs(Object.keys(SCENES));
     this.kid = !!this.engine.input?.kidMode || !!settings.kidMode;
     ROUTE.newAdventure(null, { kid: this.kid });
     this.route = ROUTE;
@@ -267,8 +271,7 @@ export const tinyKnight = {
       at(0.2, () => say('Oh no! The dragon took the sun!', { force: true }));
       at(1.6, () => sfx.whoosh());
       at(4.4, () => say('Help Tiny Knight climb the castle, and bring back the sun!', { force: true }));
-      at(7.4, () => sfx.fanfare());
-      if (this.openT >= OPEN_S) this._startStop(this.route.current);
+      if (this.openT >= OPEN_S) this._startWalk(0);
       return;
     }
 
@@ -293,6 +296,8 @@ export const tinyKnight = {
       for (const e of ev) this._event(e);
       return;
     }
+
+    if (this.mode === 'walk') { this._updateWalk(dt); return; }
 
     if (this.mode === 'finale') {
       this.finT += dt;
@@ -392,9 +397,60 @@ export const tinyKnight = {
         this.flyPennant = null;
         const next = this.route.complete(e.id);
         if (s.kind === 'final' || next === 'end') this._startFinale();
+        else if (next && s.kind === 'castle') this._startWalk(this.route.pennants);
         else if (next) this._startStop(next);
         break;
       }
+    }
+  },
+
+  // Walk from map point `from` (0 = the gate, j = the j-th room) to the next one.
+  _startWalk(from) {
+    const pts = mapPoints(this.W || 1280, this.H || 720, this.route.castle.length);
+    const stairs = pts[from].row !== pts[from + 1].row;
+    const walk = stairs ? WALK.stairs : WALK.flat;
+    const start = from === 0 ? WALK.walk + 0.6 : WALK.walk;
+    this.walk = { from, t: 0, start, end: start + walk, steps: 0, sounds: {} };
+    this.walk.total = this.walk.end + WALK.hop + WALK.close;
+    this.turn = null;
+    this.keyRep = null;
+    this.mode = 'walk';
+  },
+
+  _updateWalk(dt) {
+    const w = this.walk;
+    w.t += dt;
+    const once = (key, at, fn) => { if (w.t >= at && !w.sounds[key]) { w.sounds[key] = true; fn(); } };
+    if (w.from > 0) once('pop', WALK.pop[0], () => sfx.pop());
+    // footsteps while walking
+    if (w.t > w.start && w.t < w.end) {
+      const n = Math.floor((w.t - w.start) / 0.26);
+      if (n >= w.steps) { w.steps = n + 1; tone(n % 2 ? 620 : 540, 0.05, { type: 'triangle', vol: 0.05 }); }
+    }
+    once('arrive', w.end, () => sfx.chime(0));
+    once('close', w.end + WALK.hop, () => sfx.whoosh());
+    if (w.t >= w.total) this._startStop(this.route.current);
+  },
+
+  _drawWalk(ctx, input) {
+    const { W, H } = input, w = this.walk, t = this.time;
+    const k = ease(seg(w.t, w.start, w.end));
+    const hop = w.t > w.end ? seg(w.t, w.end, w.end + WALK.hop) : 0;
+    const { pts, cardH, lift } = walkMap(ctx, W, H, {
+      castle: this.route.castle, shields: this.route.shields, at: w.from, k, done: this.route.pennants,
+      pop: seg(w.t, WALK.pop[0], WALK.pop[1]), t, hop: hop < 1 ? hop : 0,
+    });
+    if (w.from > 0 && w.t > WALK.pop[0] + 0.3 && !w.sparkled) { w.sparkled = true; this._sparkle({ x: pts[w.from].x, y: pts[w.from].y - lift - cardH / 2 }, 14); }
+    // the helmet: it's the knight's turn to move
+    const br = H * 0.075;
+    badge(ctx, br + H * 0.04, br + H * 0.025, br, 'knight', t, 0);
+    // fade in, and at the end close in on the next point like a spyglass
+    if (w.t < WALK.fade) { ctx.fillStyle = `rgba(5,7,13,${1 - w.t / WALK.fade})`; ctx.fillRect(0, 0, W, H); }
+    const c = seg(w.t, w.end + WALK.hop, w.total);
+    if (c > 0) {
+      const p = { x: pts[w.from + 1].x, y: pts[w.from + 1].y - lift - cardH / 2 }, rad = lerp(Math.hypot(W, H), 0, ease(c));
+      ctx.fillStyle = '#05070d';
+      ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(p.x, p.y, Math.max(0.1, rad), 0, TAU, true); ctx.fill();
     }
   },
 
@@ -445,6 +501,7 @@ export const tinyKnight = {
     ctx.save();
     if (this.mode === 'opening') this._drawOpening(ctx, input);
     else if (this.mode === 'stop') this._drawStop(ctx, input);
+    else if (this.mode === 'walk') this._drawWalk(ctx, input);
     else this._drawFinale(ctx, input);
     for (const p of this.parts) {
       ctx.globalAlpha = Math.max(0, 1 - p.t / p.life);
@@ -776,24 +833,7 @@ export const tinyKnight = {
     if (o > 2.4) { dx = sp.x + H * 0.12; dy = sp.y + H * 0.12; }
     if (o > 4.0) { const a = seg(o, 4.0, 5.0); dx += a * W * 0.6; dy -= a * H * 0.4; }
     if (o < 5.2) dragon(ctx, dx, dy, H * 0.22, { t, flap: t * 9, look: -1 });
-    // map: seven empty pennant slots leading to the rooftop door, then the magic archway opens
-    if (o > 4.2) {
-      const a = ease(seg(o, 4.2, 5.0)) * (1 - ease(seg(o, 7.6, 8.2)));
-      ctx.save(); ctx.globalAlpha = a;
-      ctx.fillStyle = 'rgba(5,7,13,0.5)'; ctx.fillRect(0, 0, W, H);
-      const sr = H * 0.05;
-      const map = castleMap(ctx, W * 0.14, W * 0.86, H * 0.45, sr, { castle: this.route.castle, pennants: 0, onRoof: false, t, current: 0 });
-      knight(ctx, map.slots[0].x, H * 0.45 - sr * 1.6, H * 0.14, { arm: 'wave', armK: t });
-      ctx.restore();
-    }
-    if (o > 7.4) {
-      const a = ease(seg(o, 7.4, 9.3));
-      const s = lerp(0.2, 4.5, a);
-      ctx.save(); ctx.globalAlpha = clamp(seg(o, 7.4, 7.8));
-      arch(ctx, W / 2, H * 0.5 + H * 0.35 * s, H * 0.35 * s, H * 0.7 * s, t, 1);
-      ctx.restore();
-      if (o > 9.0) { ctx.fillStyle = `rgba(5,7,13,${seg(o, 9.0, 9.5)})`; ctx.fillRect(0, 0, W, H); }
-    }
+    if (o > 5.0) { ctx.fillStyle = `rgba(5,7,13,${seg(o, 5.0, OPEN_S)})`; ctx.fillRect(0, 0, W, H); }
   },
 
   // ---------- finale: the dragon tumbles, morning returns, pan down the castle ----------

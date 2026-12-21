@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-21T18:00:00-07:00',
+    title: 'Tiny Knight: a castle map between rooms',
+    items: [
+      'Between rooms, Tiny Knight walks along a winding path up the castle to the next room.',
+      'Every room on the path is a little picture of the real scene, so you can see what’s coming.',
+      'Finished rooms get their pennant, and the rooftop shows the shield rings waiting at the top.',
+    ],
+  },
+  {
     time: '2026-12-21T15:00:00-07:00',
     title: 'Tiny Knight: eleven new rooms and two new shield rings',
     items: [
