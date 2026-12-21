@@ -9,6 +9,7 @@
 
 import { say } from '../../engine/voice.js';
 import { settings } from '../../engine/settings.js';
+import { drawCameraPreview, cameraPreviewHeight } from '../../engine/camera-preview.js';
 import { BodyFollower, bodyZones } from '../../engine/body-space.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -503,6 +504,20 @@ export const numberHop = {
       else {
         ctx.fillStyle = 'rgba(255,255,255,0.22)';
         ctx.beginPath(); ctx.arc(x, y, fs * 0.55, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // A small camera picture in a corner: green when you're in view, amber when the camera has
+    // lost you (hopped out of the picture). Bottom left, clear of the pads; up close the low pad
+    // can move down there, and then the picture goes to the top left instead.
+    if (this.phase !== 'done') {
+      const pw = Math.min(W * 0.2, H * 0.3), ph = cameraPreviewHeight(this.engine, input, pw), m = H * 0.03;
+      if (ph) {
+        let py = H - ph - m;
+        const b = L.pad.back;
+        if (b.x - L.r * 1.25 < m + pw && b.y + L.r > py) py = m;
+        const ok = this.touch ? !!input.player?.present : this.sense.seen;
+        drawCameraPreview(ctx, this.engine, input, m, py, pw, { ok });
       }
     }
 

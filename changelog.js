@@ -95,6 +95,15 @@ export const CHANGELOG = [
     ],
   },
   {
+    time: '2026-12-14T12:42:00-07:00',
+    title: 'Number Hop: see what the camera sees',
+    items: [
+      'A small camera picture sits in the bottom-left corner, so you can see if you\'ve hopped out of view.',
+      'Its border is green while the camera can see you and turns amber when it loses you.',
+      'Up close, when a lily pad sits in that corner, the picture moves to the top-left instead.',
+    ],
+  },
+  {
     time: '2026-12-14T12:39:00-07:00',
     title: 'Robot Walker: see what the camera sees',
     items: [
