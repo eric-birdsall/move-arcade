@@ -187,6 +187,14 @@ export const tinyKnight = {
       if (this.mode === 'stop' && this.turn?.helpOpen) this.turn.help();
     });
     engine.ui.gameLayer.appendChild(this.helpBtn);
+    // The 3D rooms load in the background; until they're ready (or if this computer can't do
+    // WebGL, or ?flat=1) the 2D drawings are used.
+    this.world = null;
+    if (!/[?&]flat=1/.test(location.search)) {
+      Promise.all([import('./three/kit.js'), import('./three/rooms.js')])
+        .then(([kit, rooms]) => { this.world = new rooms.World(kit); })
+        .catch((err) => console.warn('Tiny Knight: 3D unavailable, using 2D', err));
+    }
     this._onKey = (e) => this._key(e);
     addEventListener('keydown', this._onKey);
     addEventListener('keyup', this._onKey);
@@ -516,7 +524,15 @@ export const tinyKnight = {
   _drawStop(ctx, input) {
     const v = this._view(input), { W, H } = v, turn = this.turn, s = turn.s;
     let kpos;
-    if (s.kind === 'castle') {
+    const in3d = s.kind === 'castle' && this.world?.has(turn.id);
+    if (in3d) {
+      const art = ROOMS[turn.id];
+      if (turn.phase === 'arrive' || turn.phase === 'done') kpos = arriveKnight(art, v, turn.phase === 'done' ? 1 : turn.t / ARRIVE.castle, COLOUR[turn.id]);
+      else kpos = art.knight(v);
+      try { kpos = this.world.drawRoom(ctx, turn.id, v, kpos); } catch (err) {
+        console.warn('Tiny Knight: 3D room failed, using 2D', err); this.world = null; art.draw(ctx, v);
+      }
+    } else if (s.kind === 'castle') {
       const art = ROOMS[turn.id];
       art.draw(ctx, v);
       if (turn.phase === 'arrive' || turn.phase === 'done') {
@@ -530,9 +546,11 @@ export const tinyKnight = {
       kpos = this._drawRoof(ctx, v);
     }
     this.knightAt = { x: kpos.x / W, y: kpos.y };
-    knight(ctx, kpos.x, kpos.y, v.kh, kpos.pose);
-    // things in a room that sit in front of the knight (pillars it slides behind, a hobby horse)
-    if (s.kind === 'castle' && ROOMS[turn.id].front) ROOMS[turn.id].front(ctx, v, kpos);
+    if (!in3d) {
+      knight(ctx, kpos.x, kpos.y, v.kh, kpos.pose);
+      // things in a room that sit in front of the knight (pillars it slides behind, a hobby horse)
+      if (s.kind === 'castle' && ROOMS[turn.id].front) ROOMS[turn.id].front(ctx, v, kpos);
+    }
     if (turn.phase === 'arrive' && this._peeks()) this._drawPeek(ctx, v, turn.t / ARRIVE.castle);
     this._drawHud(ctx, v, kpos);
     // Fades: in at the start of each stop, out at the end of a castle room.
