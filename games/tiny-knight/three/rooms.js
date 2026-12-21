@@ -549,6 +549,294 @@ export const ROOMS3D = {
       };
     },
   },
+
+  // The firefly hall: dark until each clap wakes a cluster of fireflies that lights the way.
+  fireflies: {
+    build(st) {
+      const R = R2.fireflies, b = hall(st, 0xa3e635, { archX: 0.9, archH: 1.3, dark: true }), { scene, X } = b;
+      const start = new THREE.PointLight(0x9d8fd0, 2.5, 3.5, 1.6); start.position.set(X(R.X[0]), 0.7, 0.8); scene.add(start);
+      const C = R.C.map((f) => {
+        const x = X(f);
+        const pl = new THREE.PointLight(0xbef264, 0, 4.5, 1.4); pl.position.set(x, 0.8, 0.6); scene.add(pl);
+        const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.21 * (b.R - b.L - 6), 0.9), new THREE.MeshBasicMaterial({ color: 0xd9f99d, transparent: true, opacity: 0.1, depthWrite: false }));
+        strip.rotation.x = -Math.PI / 2; strip.position.set(x, 0.006, 0); scene.add(strip);
+        const flies = Array.from({ length: 9 }, () => {
+          const core = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), new THREE.MeshBasicMaterial({ color: 0xecfccb, transparent: true }));
+          const halo = glowBall(0.065, 0xd9f99d); core.add(halo); scene.add(core);
+          return { core, halo };
+        });
+        return { x, pl, strip, flies };
+      });
+      return {
+        scene,
+        update(v) {
+          const { t, turn } = v;
+          C.forEach(({ x, pl, strip, flies }, j) => {
+            const w = R.woke(v, j), hint = phaseOf(v) === 'input' && turn.stars > j;
+            pl.intensity = 6 * w;
+            strip.material.opacity = 0.08 + 0.4 * w;
+            flies.forEach(({ core, halo }, q) => {
+              const sx = x + (q - 4) * 0.05, sy = 0.04 + (q % 3) * 0.03, a = t * (1.2 + q * 0.1) + q * 2.1;
+              const fy = lerp(sy, 0.55 + 0.12 * ((q * 5) % 7) + 0.18 * Math.sin(a * 0.7 + q * 1.3), ease(w));
+              core.position.set(sx + Math.cos(a) * (0.2 + 0.07 * (q % 4)) * w, fy, Math.sin(a) * 0.3 * w);
+              const glow = w > 0 ? 0.7 + 0.3 * Math.sin(t * 6 + q) : hint ? 0.6 : 0.18 + 0.12 * Math.sin(t * 1.5 + q);
+              core.material.opacity = glow; halo.material.opacity = glow * 0.35;
+            });
+          });
+          const out = R.woke(v, 2);
+          b.arch.userData.update(t, 0.3 + 0.7 * out);
+          plantedFlag(b, v, X(R.X[3]), COLOUR.fireflies);
+        },
+      };
+    },
+  },
+
+  // The nursery: a baby dragon asleep in a crib; the knight tiptoes past and freezes when it stirs.
+  nursery: {
+    build(st) {
+      const R = R2.nursery, b = hall(st, 0xf9a8d4, { archX: 0.9, archH: 1.3 }), { scene, X } = b;
+      const cx = X(R.crib), cz = -0.75, wood = 0xa16207;
+      const lamp = ball(0.12, 0xfde68a, { x: X(0.5), y: 2.1, z: b.wallZ + 0.15, emissive: 0xfde68a, glow: 1.2, shadow: false }); scene.add(lamp);
+      const ll = new THREE.PointLight(0xfde68a, 2, 4, 1.6); ll.position.set(X(0.5), 2, b.wallZ + 0.6); scene.add(ll);
+      const rug = mesh(new THREE.CylinderGeometry(1, 1, 0.02, 48), toy(0xbe185d, { rough: 1 }), { x: X(0.5), y: 0.01, z: 0.15, shadow: false, receive: true });
+      rug.scale.set(0.38 * (b.R - b.L - 6), 1, 0.55); scene.add(rug);
+      // crib: mattress, blanket, rails and bars
+      scene.add(box(1.2, 0.27, 0.5, 0xfce7f3, { x: cx, y: 0.185, z: cz }));
+      for (const [y, h] of [[0.65, 0.04], [0.17, 0.04]]) for (const dz of [-0.25, 0.25]) scene.add(box(1.24, h, 0.04, wood, { x: cx, y, z: cz + dz }));
+      for (let q = 0; q <= 8; q++) for (const dz of [-0.25, 0.25]) scene.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.48, 6), toy(wood), { x: cx - 0.6 + q * 0.15, y: 0.41, z: cz + dz }));
+      for (const dx of [-0.62, 0.62]) for (const dz of [-0.25, 0.25]) scene.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 8), toy(wood), { x: cx + dx, y: 0.36, z: cz + dz }));
+      const baby = makeDragon(); baby.scale.setScalar(0.62); scene.add(baby);
+      const blanket = box(1.16, 0.1, 0.46, 0xf9a8d4, { x: cx + 0.18, y: 0.36, z: cz, r: 0.04 }); blanket.scale.x = 0.6; scene.add(blanket);
+      const zs = [0, 1, 2].map(() => { const s = letter('z', '#e9d5ff', 0.18); scene.add(s); return s; });
+      const q = letter('?', '#fde047', 0.26); scene.add(q);
+      const stars = [0, 1, 2].map((j) => { const s = starProp(0.07, { flat: true }); s.position.set(X(lerp(R.x0, R.x1, (j + 0.7) / 3)), 0.04, 0.4); scene.add(s); return s; });
+      return {
+        scene,
+        update(v) {
+          const { t, turn } = v, stir = R.stir(v);
+          baby.position.set(cx - 0.05, 0.32 + stir * 0.08, cz);
+          baby.userData.update(t, { blink: stir < 0.5, flip: true, look: 1, flap: -1.2, mouth: 0.05 });
+          q.visible = stir > 0.3; q.position.set(cx + 0.1, 1.0, cz); q.material.opacity = stir;
+          zs.forEach((s, i) => {
+            const a = (t * 0.5 + i / 3) % 1;
+            s.visible = stir <= 0.3; s.position.set(cx + 0.1 + a * 0.3, 0.68 + a * 0.5, cz); s.material.opacity = bump(a);
+          });
+          stars.forEach((s, j) => s.userData.set(phaseOf(v) === 'input' ? (turn.stars > j ? 1 : 0) : turn.landed > j || after(v) ? 1 : 0));
+          b.arch.userData.update(t, 1);
+          plantedFlag(b, v, X(R.x1), COLOUR.nursery);
+        },
+      };
+    },
+  },
+
+  // The drawbridge: each pull winches the bridge down a notch over the moat.
+  drawbridge: {
+    build(st) {
+      const R = R2.drawbridge, b = roomBase(st, { archX: 0.86 }), { scene, X } = b, hk = b.hk;
+      const hx = X(R.hinge), wx0 = X(R.hinge - R.len), L = R.len * st.size.W / st.size.kh, th = 0.035 * hk;
+      ground(scene, b.L, wx0); ground(scene, hx, b.R);
+      const wave = water(scene, wx0, hx);
+      castleWall(scene, hx, b.R, 0.52 * hk);
+      b.arch.position.z = -0.48;
+      const torches = [X(0.86) - 0.6, X(0.86) + 0.6].map((x) => { const tc = torch(); tc.position.set(x, 1.15, -0.45); scene.add(tc); return tc; });
+      // the bridge, hinged at the gate
+      const br = new THREE.Group(); br.position.set(hx, 0.02, 0.05); scene.add(br);
+      br.add(box(L, th, 0.8, 0xb45309, { x: -L / 2, y: th / 2, r: 0.02, receive: true }));
+      for (let x = 0.17; x < L; x += 0.17) br.add(box(0.015, th + 0.004, 0.802, 0x78350f, { x: -x, y: th / 2, shadow: false, r: 0.004 }));
+      br.add(box(0.08, th * 1.4, 0.82, 0x44403c, { x: -L + 0.04, y: th / 2 }));
+      const notches = Array.from({ length: 3 }, () => { const s = starProp(0.05); scene.add(s); return s; });
+      // winch post and rope
+      const px = X(R.kx) + 0.3;
+      scene.add(mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.75, 10), toy(0x78350f), { x: px, y: 0.375, z: -0.15 }));
+      scene.add(ball(0.08, 0xa16207, { x: px, y: 0.75, z: -0.15 }));
+      const line = rope(scene, 30);
+      const splash = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.015, 6, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }));
+      splash.rotation.x = -Math.PI / 2; scene.add(splash);
+      return {
+        scene,
+        update(v) {
+          const { t, turn } = v, down = R.down(v), a = lerp(1.35, 0, down);
+          wave(t);
+          br.rotation.z = -a;
+          const tip = { x: hx - Math.cos(a) * L, y: Math.sin(a) * L, z: 0.05 };
+          notches.forEach((s, n) => {
+            const na = lerp(1.35, 0, ((n + 1) / turn.target) * 0.8);
+            s.visible = n < turn.target;
+            s.position.set(hx - Math.cos(na) * L * 1.06, Math.sin(na) * L * 1.06, 0.1);
+            s.userData.set(phaseOf(v) === 'input' ? (turn.stars > n ? 1 : 0) : turn.landed > n ? 1 : 0);
+          });
+          const pk = R.pullK(v), hand = { x: X(R.kx) + 0.14, y: 0.43 - lerp(-0.3, 0.1, pk), z: 0.12 };
+          const post = { x: px, y: 0.78, z: -0.15 };
+          line([...qcurve(tip, { x: (tip.x + px) / 2, y: Math.min(tip.y, 0.75) - 0.1, z: 0 }, post, 14), ...qcurve(post, { x: post.x, y: post.y, z: 0 }, hand, 3).slice(1), ...qcurve(hand, { x: hand.x - 0.1, y: 0.1, z: 0.1 }, { x: hand.x - 0.3, y: 0, z: 0.1 }, 6).slice(1)]);
+          const sa = phaseOf(v) === 'outro' ? seg(turn.t / turn.s.outro, 0.3, 1) : 0;
+          splash.visible = sa > 0 && sa < 1;
+          if (splash.visible) { splash.position.set(wx0 + 0.15, -0.12, 0.05); splash.scale.set(1 + sa * 2.5, 1 + sa * 2.5, 1); splash.material.opacity = 0.8 * (1 - sa); }
+          for (const tc of torches) tc.userData.update(t);
+          b.arch.userData.update(t, 1);
+          plantedFlag(b, v, X(R.kx), COLOUR.drawbridge);
+        },
+      };
+    },
+  },
+
+  // The well: pulls wind the bucket up; the key in it flies to the locked door.
+  well: {
+    build(st) {
+      const R = R2.well, b = hall(st, 0x2dd4bf), { scene, X } = b;
+      const door = archDoor(scene, X(0.86), 0);
+      const lock = new THREE.Group(); lock.position.set(X(0.86), 0.66, -0.3); scene.add(lock);
+      const lockMat = toy(0xa16207, { metal: 0.5, rough: 0.4, own: true });
+      lock.add(mesh(roundedBox(0.2, 0.18, 0.06, 0.03), lockMat));
+      const sh = mesh(new THREE.TorusGeometry(0.06, 0.015, 8, 20, Math.PI), lockMat, { y: 0.09 }); lock.add(sh);
+      lock.add(ball(0.025, 0x1c1917, { y: -0.02, z: 0.03, shadow: false }));
+      const cx = X(R.wx), cz = -0.4, rw = 0.55, rim = 0.45, top = 1.45;
+      const wellMat = toy(0x78716c, { rough: 0.85, own: true }); wellMat.side = THREE.DoubleSide;
+      scene.add(mesh(new THREE.CylinderGeometry(rw, rw, rim, 32, 1, true), wellMat, { x: cx, y: rim / 2, z: cz, receive: true }));
+      const ring = (r, tube, y, color) => { const m = mesh(new THREE.TorusGeometry(r, tube, 8, 36), toy(color, { rough: 0.8 }), { x: cx, y, z: cz, shadow: false }); m.rotation.x = Math.PI / 2; scene.add(m); };
+      ring(rw, 0.06, rim, 0xa8a29e);
+      for (let r = 1; r < 3; r++) ring(rw + 0.005, 0.01, (rim * r) / 3, 0x57534e);
+      const inner = mesh(new THREE.CircleGeometry(rw - 0.02, 32), toy(0x0f172a), { x: cx, y: 0.06, z: cz, shadow: false }); inner.rotation.x = -Math.PI / 2; scene.add(inner);
+      for (const d of [-1, 1]) scene.add(box(0.07, top - rim + 0.05, 0.07, 0x78350f, { x: cx + d * rw * 0.9, y: (top + rim) / 2, z: cz }));
+      scene.add(box(rw * 1.9, 0.07, 0.07, 0x78350f, { x: cx, y: top, z: cz }));
+      const roof = mesh(new THREE.CylinderGeometry(0.01, rw * 1.25, 0.3, 4, 1), toy(0x92400e), { x: cx, y: top + 0.18, z: cz }); roof.rotation.y = Math.PI / 4; roof.scale.z = 0.6; scene.add(roof);
+      const pulley = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.08, 16), toy(0xa16207), { x: cx, y: top - 0.06, z: cz }); pulley.rotation.x = Math.PI / 2; scene.add(pulley);
+      const bucket = mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.2, 16), toy(0x78716c, { metal: 0.3 }), { z: cz }); scene.add(bucket);
+      const key = new THREE.Group(); scene.add(key);
+      const km = gold({ emissive: 0xfde047, glow: 0.8 });
+      key.add(mesh(new THREE.TorusGeometry(0.045, 0.014, 8, 20), km, { x: -0.06 }));
+      key.add(mesh(new THREE.BoxGeometry(0.13, 0.025, 0.025), km, { x: 0.04 }));
+      key.add(mesh(new THREE.BoxGeometry(0.025, 0.05, 0.025), km, { x: 0.08, y: -0.03 }));
+      const line = rope(scene, 12);
+      const stars = [0, 1, 2].map(() => { const s = starProp(0.06); scene.add(s); return s; });
+      return {
+        scene,
+        update(v) {
+          const { t, turn } = v, up = R.up(v);
+          const open = phaseOf(v) === 'outro' ? seg(turn.t / turn.s.outro, 0.6, 1) : ['arrive', 'done'].includes(phaseOf(v)) ? 1 : 0;
+          door.userData.set(open); lock.visible = open < 1; lockMat.transparent = open > 0; lockMat.opacity = 1 - open;
+          pulley.rotation.z = -up * 9;
+          const by = lerp(rim - 0.5, top - 0.38, up);
+          bucket.position.set(cx + 0.07, by, cz);
+          const kf = R.keyFly(v);
+          key.visible = up > 0.6 && kf < 1;
+          if (key.visible) {
+            const from = { x: cx + 0.07, y: by + 0.2, z: cz }, to = { x: X(0.86), y: 0.7, z: -0.25 };
+            key.position.set(lerp(from.x, to.x, kf), lerp(from.y, to.y, kf) + bump(kf) * 0.5, lerp(from.z, to.z, kf)); key.rotation.z = -kf * 6;
+          }
+          const pk = R.pullK(v), hand = { x: X(R.kx) + 0.14, y: 0.43 - lerp(-0.3, 0.1, pk), z: 0.12 };
+          const pulleyL = { x: cx - 0.07, y: top - 0.06, z: cz };
+          line([pulleyL, hand, ...qcurve(hand, { x: hand.x - 0.05, y: 0.1, z: 0.1 }, { x: hand.x - 0.25, y: 0, z: 0.1 }, 6).slice(1)]);
+          stars.forEach((s, n) => {
+            s.visible = n < turn.target;
+            s.position.set(cx + (n - (turn.target - 1) / 2) * 0.22, rim * 0.5, cz + rw + 0.02);
+            s.userData.set(phaseOf(v) === 'input' ? (turn.stars > n ? 1 : 0) : turn.landed > n || after(v) ? 1 : 0);
+          });
+          b.arch.userData.update(t, open);
+          plantedFlag(b, v, X(R.kx), COLOUR.well);
+        },
+      };
+    },
+  },
+
+  // The crank lift: each arm circle winds the lift up one floor.
+  crank: {
+    build(st) {
+      const R = R2.crank, hk = st.size.H / st.size.kh, L = [0, 1, 2, 3].map((j) => j * 0.14 * hk);
+      const b = hall(st, 0xa8a29e, { archY: L[3], archH: 1.3 }), { scene, X } = b, cx = X(R.cx);
+      const T = [1, 2, 3].map((j) => {
+        scene.add(box(0.06 * hk, 0.08, 0.6, 0x57534e, { x: cx - 0.17 * hk, y: L[j] - 0.04, z: -0.6 }));
+        const tc = torch(); tc.position.set(cx - 0.22 * hk, L[j] + 0.13, -0.6); scene.add(tc);
+        return tc;
+      });
+      scene.add(box(b.R - (cx + 0.12 * hk), 0.16, 1.9, 0x57534e, { x: (b.R + cx + 0.12 * hk) / 2, y: L[3] - 0.08, z: -0.35, r: 0.03, receive: true }));
+      for (const d of [-1, 1]) scene.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, L[3] + 1.8, 8), toy(0xa8a29e, { metal: 0.4 }), { x: cx + d * 0.12 * hk, y: (L[3] + 1.8) / 2, z: -0.35 }));
+      const gy = L[3] + 1.75;
+      const gear = new THREE.Group(); gear.position.set(cx, gy, -0.35); scene.add(gear);
+      const gm = toy(0x78716c, { metal: 0.3 });
+      const gd = mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 24), gm); gd.rotation.x = Math.PI / 2; gear.add(gd);
+      for (let q = 0; q < 10; q++) { const a = (q / 10) * TAU, tt = mesh(new THREE.BoxGeometry(0.06, 0.07, 0.08), gm, { x: Math.cos(a) * 0.18, y: Math.sin(a) * 0.18 }); tt.rotation.z = a; gear.add(tt); }
+      const cable = rod(0.01, 0x78716c); scene.add(cable);
+      const lift = new THREE.Group(); scene.add(lift);
+      lift.add(box(0.24 * hk, 0.12, 0.7, 0xa16207, { y: -0.06, receive: true }));
+      for (const d of [-1, 1]) { const r = rod(0.01, 0x78716c); lift.add(r); r.userData.set({ x: d * 0.11 * hk, y: 0, z: -0.3 }, { x: 0, y: 1.45, z: -0.3 }); }
+      const wheel = new THREE.Group(); wheel.position.set(0.3, 0.38, 0.22); lift.add(wheel);
+      lift.add(box(0.05, 0.38, 0.05, 0x57534e, { x: 0.3, y: 0.19, z: 0.22 }));
+      wheel.add(mesh(new THREE.TorusGeometry(0.1, 0.018, 8, 24), toy(0xa8a29e, { metal: 0.4 })));
+      const spoke = box(0.1, 0.02, 0.02, 0xa8a29e, { x: 0.05 }); wheel.add(spoke);
+      wheel.add(ball(0.035, 0xfbbf24, { x: 0.1, z: 0.03 }));
+      return {
+        scene,
+        update(v) {
+          const { t, turn } = v, ly = st.wy(R.lift(v)), turns = R.turns(v);
+          lift.position.set(cx, ly, 0);
+          wheel.rotation.z = -turns * TAU;
+          gear.rotation.z = -turns * Math.PI;
+          cable.userData.set({ x: cx, y: gy, z: -0.3 }, { x: cx, y: ly + 1.45, z: -0.3 });
+          T.forEach((tc, i) => tc.userData.update(t, (phaseOf(v) === 'input' ? turn.stars > i : turn.landed > i || after(v)) ? 1 : 0));
+          b.arch.userData.update(t, 1);
+          plantedFlag(b, v, cx, COLOUR.crank, L[3]);
+        },
+      };
+    },
+  },
+
+  // The cauldron: stir three circles until the potion turns gold; a golden drop opens the door.
+  cauldron: {
+    build(st) {
+      const R = R2.cauldron, b = hall(st, 0x34d399), { scene, X } = b;
+      const door = archDoor(scene, X(0.86), 0);
+      const hole = new THREE.Group(); hole.position.set(X(0.86), 0.62, -0.32); scene.add(hole);
+      const hm = toy(0xfde68a, { own: true });
+      hole.add(mesh(new THREE.CircleGeometry(0.08, 20), hm), mesh(new THREE.PlaneGeometry(0.06, 0.1), hm, { y: 0.11 }));
+      const px = X(R.px), pr = 0.42, rimY = 0.12 + pr * 0.75, pz = 0;
+      const prof = [[0.001, 0.06], [0.25, 0.07], [0.42, 0.2], [0.46, 0.33], [0.42, 0.43], [0.4, rimY]].map(([x, y]) => new THREE.Vector2(x, y));
+      scene.add(mesh(new THREE.LatheGeometry(prof, 32), toy(0x1c1917, { rough: 0.5 }), { x: px, z: pz }));
+      const rimR = mesh(new THREE.TorusGeometry(0.4, 0.035, 10, 36), toy(0x44403c, { rough: 0.5 }), { x: px, y: rimY, z: pz }); rimR.rotation.x = Math.PI / 2; scene.add(rimR);
+      const liquidMat = toy(0x34d399, { rough: 0.3, emissive: 0x34d399, glow: 0.35, own: true });
+      const liquid = mesh(new THREE.CircleGeometry(0.39, 32), liquidMat, { x: px, y: rimY - 0.03, z: pz, shadow: false }); liquid.rotation.x = -Math.PI / 2; scene.add(liquid);
+      const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.012, 6, 32, 3.5), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
+      swirl.rotation.x = -Math.PI / 2; swirl.position.set(px, rimY - 0.02, pz); scene.add(swirl);
+      const flames = Array.from({ length: 5 }, (_, q) => { const f = mesh(new THREE.ConeGeometry(0.07, 0.25, 10), toy(q % 2 ? 0xf97316 : 0xfacc15, { emissive: q % 2 ? 0xf97316 : 0xfacc15, glow: 1.2 }), { x: px + (q - 2) * 0.13, y: 0.07, z: pz + 0.2, shadow: false }); f.scale.setScalar(0.7); scene.add(f); return f; });
+      const fire = new THREE.PointLight(0xff9a3c, 3, 3, 1.6); fire.position.set(px, 0.3, 0.7); scene.add(fire);
+      const bubbles = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xa7f3d0, transparent: true })); scene.add(m); return m; });
+      const spoon = rod(0.02, 0xa16207); scene.add(spoon);
+      const drop = ball(0.05, 0xfde047, { emissive: 0xfde047, glow: 1.5, shadow: false }); scene.add(drop);
+      const stars = [0, 1, 2].map(() => { const s = starProp(0.06); scene.add(s); return s; });
+      const c0 = new THREE.Color(0x34d399), c1 = new THREE.Color(0xfde047);
+      return {
+        scene,
+        update(v) {
+          const { t, turn } = v, st_ = R.stirred(v);
+          const open = phaseOf(v) === 'outro' ? seg(turn.t / turn.s.outro, 0.6, 1) : ['arrive', 'done'].includes(phaseOf(v)) ? 1 : 0;
+          door.userData.set(open); hole.visible = open < 1;
+          liquidMat.color.copy(c0).lerp(c1, st_); liquidMat.emissive.copy(liquidMat.color);
+          swirl.visible = st_ > 0; swirl.rotation.z = -st_ * 20;
+          flames.forEach((f, q) => { f.scale.y = 0.55 + 0.25 * Math.sin(t * 9 + q * 1.7); });
+          fire.intensity = 3 + Math.sin(t * 11) * 0.4;
+          bubbles.forEach((m, q) => {
+            const a = (t * 0.6 + q / 6) % 1;
+            m.position.set(px + Math.sin(q * 2.3) * 0.25, rimY + a * 0.6, pz + Math.cos(q * 1.7) * 0.15);
+            m.scale.setScalar(0.02 + 0.015 * (q % 2));
+            m.material.color.setHex(st_ > 0.5 ? 0xfde047 : 0xa7f3d0); m.material.opacity = 0.9 * (1 - a);
+          });
+          const a = st_ * turn.target * TAU;
+          const tip = { x: px + Math.cos(a) * 0.19, y: rimY - 0.05, z: pz + Math.sin(a) * 0.19 };
+          const hand = { x: X(R.kx) + 0.15 + Math.cos(a) * 0.09, y: 0.36 + Math.sin(a) * 0.09, z: 0.12 };
+          spoon.userData.set(hand, tip);
+          const d = R.drop(v);
+          drop.visible = d > 0 && d < 1;
+          if (drop.visible) drop.position.set(lerp(px, X(0.86), ease(d)), lerp(rimY + 0.1, 0.65, ease(d)) + bump(d) * 0.7, lerp(pz, -0.3, d));
+          stars.forEach((s, n) => {
+            s.visible = n < turn.target;
+            s.position.set(px + (n - (turn.target - 1) / 2) * 0.22, 0.34, pz + 0.47);
+            s.userData.set(phaseOf(v) === 'input' ? (turn.stars > n ? 1 : 0) : turn.landed > n || after(v) ? 1 : 0);
+          });
+          b.arch.userData.update(t, open);
+          plantedFlag(b, v, X(R.kx), COLOUR.cauldron);
+        },
+      };
+    },
+  },
 };
 
 // ---------- the bridge between the 2D game and the 3D rooms ----------
