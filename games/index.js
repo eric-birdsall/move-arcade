@@ -230,7 +230,7 @@ export const GAMES = [
     title: 'Tiny Knight',
     thumb: 'games/tiny-knight/thumb.svg',
     say: 'Tiny Knight and the Dragon\'s Castle',
-    howTo: 'First you move, then the knight moves! Copy the move until the stars fill up. Then watch Tiny Knight go!',
+    howTo: 'Do the move and Tiny Knight does it too! Fill up the stars to get through each room.',
     load: () => import('./tiny-knight/tiny-knight.js').then((m) => m.tinyKnight),
   },
   {

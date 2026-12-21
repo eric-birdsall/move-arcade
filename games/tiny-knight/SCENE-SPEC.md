@@ -1,6 +1,6 @@
 # Tiny Knight: new moves and scenes
 
-The spec for five new moves and fifteen new scenes. Each scene works like the existing ones: **first you move, then the knight moves.** No clock, lives or score, and earned stars are never cleared.
+The spec for five new moves and fifteen new scenes. Each scene works like the existing ones: **you move, the knight moves** (each counted move plays its step straight away). No clock, lives or score, and earned stars are never cleared.
 
 **Everything here is built:** all five moves and all fifteen scenes are in the game. Only Clap and Freeze have been tuned beyond the simulator; the thresholds for Pull, Arm circles and Side step are starting points for a webcam playtest.
 
@@ -20,7 +20,7 @@ fireflies: {
 },
 ```
 
-- **`step`**: seconds per playback landing. **`land`**: where in the step the landing happens (0–1). **`lead`**: seconds after "Watch me!" before the first step. **`outro`**: seconds after the last landing.
+- **`step`**: seconds per playback landing. **`land`**: where in the step the landing happens (0–1). **`lead`**: no longer used (the knight starts with the first move). **`outro`**: seconds after the last landing.
 - **Hold moves** (`hold: true`) fill one star per second of holding. Letting go pauses progress and never clears it. These moves are listed in `HOLD_MOVES` in `sense.js`.
 - The room's draw function gets `(ctx, W, H, t, play)`, where `play = { i, k }` is the landing in progress and its progress (0–1). It must look right at every `play` value, because a pause can stop it anywhere.
 

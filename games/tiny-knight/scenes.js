@@ -5,11 +5,11 @@
 // back afterwards (step, land, outro). Scenes never pick what comes next: route.js does.
 //
 //   move    which detector counts it (sense.js): jump | march | squat | lean | punch | reach | clap
-//           | wings | freeze | pull | circle | step  (wings and freeze are held: one star per second)
+//           | flap | freeze | pull | circle | step  (freeze is held: one star per second)
 //   target  how many stars (repetitions, or seconds held)
 //   step    seconds of knight playback per accepted action
 //   land    fraction of a step at which it lands (a star flashes, a chime plays)
-//   lead    seconds of "Watch me!" before the first playback step
+//   lead    (unused since the knight moves as the child does)
 //   outro   seconds after the last step for the scene's own finish (passage opens, ring pops ...)
 //   remind  what is said when the child stops for a while, by how many moves are left
 //   praise  what the knight says once playback is done
@@ -27,6 +27,7 @@ export const ALMOST = {
   reach: 'So close! Reach a little higher!',
   clap: 'So close! Bring your hands all the way together!',
   wings: 'So close! Arms out wide, like wings!',
+  flap: 'So close! Flap your arms all the way up and down!',
   freeze: 'So close! Stay very, very still!',
   pull: 'So close! Pull all the way down!',
   circle: 'So close! Make a big, round circle!',
@@ -84,9 +85,9 @@ export const SCENES = {
     praise: 'The golden bird opened its wings!',
   },
   bridge: {
-    kind: 'castle', move: 'wings', target: 3, hold: true,
-    cue: 'Arms out like wings. Hold for three!',
-    remind: { 1: 'Keep your arms out like wings!', 2: 'Keep your arms out like wings!', 3: 'Arms out like wings. Hold for three!' },
+    kind: 'castle', move: 'flap', target: 3,
+    cue: 'Flap your wings three times!',
+    remind: { 1: 'One more flap!', 2: 'Two more flaps!', 3: 'Flap your wings three times!' },
     step: 1.0, land: 0.9, lead: 1.6, outro: 0.8,
     praise: 'Wheee! I can fly!',
   },

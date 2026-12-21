@@ -1,17 +1,17 @@
-// Tiny Knight turn controller: "First you move. Then the knight moves."
+// Tiny Knight turn controller: "You move, the knight moves."
 //
 // One Turn runs one stop (a castle scene, a shield ring or the sunbeam):
 //   intro   the scene fades in; nothing counts yet
-//   input   the child's turn: each accepted move fills a star; there is no clock
-//   lock    the set is full; a short beat before the knight moves
-//   watch   "Watch me!", then the knight plays back each saved move, one landing per star
+//   input   the child's turn: each accepted move fills a star and the knight plays that step
+//           right away (moves made while he's still moving queue up and play in order)
+//   watch   the stars are full: no more input; the knight finishes any queued steps
 //   outro   the scene's own finish (passage opens, ring pops)
 //   arrive  pennant + walk through the arch, or the ring breaking apart
 //   done    reported once
 //
 // Pure logic, no DOM: update(dt, act) takes this frame's accepted move (if any) and returns
-// events for the game to show and say. Moves only count in `input`, so anything done during
-// playback or a transition is dropped, and a new Turn starts with empty stars.
+// events for the game to show and say. Moves only count in `input`, so anything done after the
+// set is full or during a transition is dropped, and a new Turn starts with empty stars.
 // Time only moves when update() is called, so a pause can't skip or repeat a landing.
 //
 // A safety net, so tracking trouble never strands a child in a room: during input the game also
@@ -22,7 +22,6 @@
 
 import { SCENES, ARRIVE, INTRO_S, ALMOST } from './scenes.js';
 
-const LOCK_S = 0.7;
 const OTHER_GAP_S = 3; // "the other way" is said at most this often
 // Safety net. [big kids, little kids]
 const GIVE_MISSES = [4, 3]; // near misses without a star, then the move counts anyway
@@ -51,7 +50,10 @@ export class Turn {
     this.idle = 0; // seconds of input with no progress
     this.reminds = 0;
     this.otherAt = -99;
-    this.landed = 0; // playback landings so far
+    this.landed = 0; // landings so far (the moment in each step where it counts)
+    this.played = 0; // steps the knight has finished
+    this.cur = -1; // the step he's doing now, or -1
+    this.st = 0; // seconds into that step
     this.reported = false;
     this.clock = 0;
     this.misses = 0; // near misses since the last star
@@ -65,7 +67,7 @@ export class Turn {
   get target() { return this.s.target; }
   get left() { return this.target - this.stars; }
   get inputOpen() { return this.phase === 'input'; }
-  get playing() { return this.phase === 'lock' || this.phase === 'watch' || this.phase === 'outro'; }
+  get playing() { return this.cur >= 0 || this.phase === 'watch' || this.phase === 'outro'; }
   // Whose turn the screen should show: 'child' while input is open, 'knight' otherwise.
   get whose() { return this.phase === 'input' ? 'child' : 'knight'; }
   // The lean side the next lean must use (0 = either), for highlighting.
@@ -74,15 +76,33 @@ export class Turn {
     return -this.actions[this.actions.length - 1].dir;
   }
 
-  // Playback position: { i, k } = step index and 0..1 through it; i = -1 during the lead,
-  // i = target once all steps are played.
+  // Playback position: { i, k } = the step the knight is on and 0..1 through it. i = -1 before
+  // his first step; between steps he rests at the end of the last one (k = 1); i = target once
+  // the scene is finishing.
   get play() {
     if (this.phase === 'outro' || this.phase === 'arrive' || this.phase === 'done') return { i: this.target, k: 1 };
-    if (this.phase !== 'watch') return { i: -1, k: 0 };
-    const x = this.t - this.s.lead;
-    if (x < 0) return { i: -1, k: this.t / this.s.lead };
-    const i = Math.min(this.target - 1, Math.floor(x / this.s.step));
-    return { i, k: Math.min(1, (x - i * this.s.step) / this.s.step) };
+    if (this.cur >= 0) return { i: this.cur, k: Math.min(1, this.st / this.s.step) };
+    if (this.played > 0) return { i: this.played - 1, k: 1 };
+    return { i: -1, k: 0 };
+  }
+
+  // The knight's steps: start the next earned one, land it, finish it. Runs while the child is
+  // moving and after the set is full.
+  _steps(dt, ev) {
+    const s = this.s;
+    if (this.cur < 0 && this.played < this.stars) { this.cur = this.played; this.st = 0; ev.push({ type: 'step', i: this.cur }); }
+    if (this.cur < 0) return;
+    this.st += dt;
+    if (this.landed <= this.cur && this.st >= s.land * s.step) {
+      ev.push({ type: 'land', i: this.landed, dir: this.actions[this.landed]?.dir || 0 });
+      this.landed++;
+    }
+    if (this.st >= s.step) {
+      this.played++;
+      this.cur = -1;
+      const extra = this.st - s.step;
+      if (this.played < this.stars) { this.cur = this.played; this.st = extra; ev.push({ type: 'step', i: this.cur }); }
+    }
   }
 
   _go(phase, ev, extra = {}) {
@@ -112,11 +132,12 @@ export class Turn {
   // engine's "Come back!"); playback and transitions carry on.
   // near / miss: from Moves, how close the attempt is and a near miss this frame (input only).
   update(dt, act = null, { away = false, near = 0, miss = 0 } = {}) {
-    if (away && this.phase === 'input' && !this.helpAsk) return [];
     const ev = [];
     this.t += dt;
     this.clock += dt;
     const s = this.s;
+    if (this.phase === 'input' || this.phase === 'watch') this._steps(dt, ev);
+    if (away && this.phase === 'input' && !this.helpAsk) return ev;
     switch (this.phase) {
       case 'intro':
         if (this.t >= INTRO_S) this._go('input', ev, { text: s.cue });
@@ -182,8 +203,8 @@ export class Turn {
         }
         this.helpAsk = false;
         if (ev.some((e) => e.type === 'star')) { this.misses = 0; this.trying = 0; this.almostTry = 0; this.stall = 0; } else this.stall += dt;
-        if (progress) { this.idle = 0; this.reminds = 0; } else this.idle += dt;
-        if (this.stars >= this.target) { this._go('lock', ev); break; }
+        if (progress || this.cur >= 0) { this.idle = 0; this.reminds = 0; } else this.idle += dt;
+        if (this.stars >= this.target) { this._go('watch', ev); break; }
         const due = this.reminds === 0 ? this.firstRemind : this.nextRemind;
         if (this.idle >= due) {
           this.idle = 0;
@@ -193,19 +214,10 @@ export class Turn {
         break;
       }
 
-      case 'lock':
-        if (this.t >= LOCK_S) this._go('watch', ev);
+      case 'watch':
+        // The knight finishes the steps he's earned, then the scene finishes.
+        if (this.played >= this.target) this._go('outro', ev);
         break;
-
-      case 'watch': {
-        // One landing per saved move, in order.
-        while (this.landed < this.target && this.t >= s.lead + (this.landed + s.land) * s.step) {
-          ev.push({ type: 'land', i: this.landed, dir: this.actions[this.landed]?.dir || 0 });
-          this.landed++;
-        }
-        if (this.t >= s.lead + this.target * s.step) this._go('outro', ev);
-        break;
-      }
 
       case 'outro':
         if (this.t >= s.outro) {

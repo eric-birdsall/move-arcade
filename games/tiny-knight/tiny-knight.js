@@ -2,8 +2,8 @@
 // the castle roof. The child helps a tiny knight through seven rooms (shuffled every adventure),
 // then breaks three shield rings and sends a sunbeam to bring the morning back.
 //
-// "First you move. Then the knight moves." Every stop asks for a few small moves (jump, march,
-// squat, lean, punch, reach, clap, arms out like wings, freeze like a statue). Each move fills a star; there is no clock, no
+// "You move, the knight moves." Every stop asks for a few small moves (jump, march,
+// squat, lean, punch, reach, clap, flap like wings, freeze like a statue). Each move fills a star; there is no clock, no
 // lives, no score. When the stars are full the knight plays the moves back to get past the room.
 // A child icon shows it's the child's turn, a helmet shows it's the knight's turn.
 //
@@ -381,12 +381,10 @@ export const tinyKnight = {
         this.demoPulse = 2;
         say(e.text, { force: true });
         break;
-      case 'lock':
-        sfx.full();
-        break;
       case 'watch':
+        // the set is full: the knight finishes his steps
+        sfx.full();
         this.badgePop = 1;
-        say('Watch me!', { force: true });
         break;
       case 'land':
         this.landT[e.i] = this.time;
@@ -504,7 +502,12 @@ export const tinyKnight = {
   // ---------- drawing ----------
   _view(input) {
     const { W, H } = input;
-    const v = { W, H, gy: H * 0.82, kh: H * 0.24, t: this.time, turn: this.turn };
+    // The rooms see the knight's side of the turn: once he's started moving, the room shows his
+    // steps (landings lit, the path he's taken), even while the child is still earning the rest.
+    const turn = this.turn;
+    const view = turn && turn.phase === 'input' && (turn.played > 0 || turn.cur >= 0)
+      ? Object.create(turn, { phase: { value: 'watch' } }) : turn;
+    const v = { W, H, gy: H * 0.82, kh: H * 0.24, t: this.time, turn: view };
     v.landAge = (i) => (this.landT[i] === undefined ? 99 : this.time - this.landT[i]);
     return v;
   },
@@ -590,7 +593,7 @@ export const tinyKnight = {
 
   // ---------- rooftop ----------
   _drawRoof(ctx, v) {
-    const { W, H, gy, kh, t } = v, turn = this.turn, R = ROOF, route = this.route;
+    const { W, H, gy, kh, t } = v, turn = v.turn, R = ROOF, route = this.route;
     R.back(ctx, v);
     const { i, k } = turn.play;
     const id = turn.id, ph = turn.phase;
@@ -821,7 +824,6 @@ export const tinyKnight = {
     // the cue, written as well as spoken (reading is optional: the pictures carry it)
     let text = null;
     if (turn.phase === 'input') text = turn.stars ? s.remind[turn.left] : s.cue;
-    else if (turn.phase === 'lock' || turn.phase === 'watch') text = 'Watch me!';
     if (text && this.engine.state !== 'grace') {
       ctx.font = `800 ${H / 17}px ui-rounded, system-ui, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

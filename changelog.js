@@ -3,6 +3,14 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-22T10:00:00-07:00',
+    title: 'Tiny Knight: the knight moves when you do',
+    items: [
+      'Every move you make, Tiny Knight does straight away: jump once and he jumps once.',
+      'At the broken bridge, flap your arms like wings to fly. Each flap is one wing beat.',
+    ],
+  },
+  {
     time: '2026-12-21T18:00:00-07:00',
     title: 'Tiny Knight: a castle map between rooms',
     items: [

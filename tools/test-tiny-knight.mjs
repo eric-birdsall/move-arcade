@@ -102,19 +102,23 @@ const REP = { rep: true, dir: 0 };
   ok(t.stars === 0 && t.phase === 'intro', 'moves during the fade-in earn nothing');
   ev = run(t, 1.0);
   ok(t.phase === 'input' && ev.some((e) => e.type === 'input' && e.text === 'Jump three times!'), 'the cue plays once the scene has faded in');
-  run(t, 0.1, once(() => REP)); run(t, 0.1, once(() => REP));
+  ev = run(t, 0.1, once(() => REP));
+  ok(t.stars === 1 && t.cur === 0 && ev.some((e) => e.type === 'step' && e.i === 0), 'the first jump starts the knight\'s first jump right away');
+  ev = run(t, 0.85);
+  ok(ev.filter((e) => e.type === 'land').map((e) => e.i).join() === '0' && t.played === 1 && t.cur === -1, 'one jump: exactly one landing, then he waits');
+  run(t, 0.1, once(() => REP));
   ok(t.stars === 2 && t.phase === 'input' && t.whose === 'child', 'two jumps: two stars, still the child\'s turn');
   ev = run(t, 30);
-  ok(t.phase === 'input' && t.stars === 2 && !ev.some((e) => e.type === 'land' || e.type === 'watch'), 'resting 30 s: the knight waits, stars kept');
+  ok(t.phase === 'input' && t.stars === 2 && t.played === 2 && ev.filter((e) => e.type === 'land').length === 1 && !ev.some((e) => e.type === 'watch'), 'resting 30 s: the knight did the second jump and waits, stars kept');
   const reminds = ev.filter((e) => e.type === 'remind');
   ok(reminds.length >= 2 && reminds.every((e) => e.text === 'One more jump!'), `reminders ask only for what remains (${reminds.length} × "${reminds[0]?.text}")`);
   ev = run(t, 0.05, once(() => REP));
-  ok(t.stars === 3 && t.phase === 'lock' && t.whose === 'knight', 'third jump fills the set and locks it');
-  ev = run(t, 10, () => REP); // jumping all through playback
+  ok(t.stars === 3 && t.phase === 'watch' && t.whose === 'knight', 'third jump fills the set: the knight finishes');
+  ev = run(t, 10, () => REP); // jumping all the while
   const lands = ev.filter((e) => e.type === 'land');
-  ok(lands.length === 3 && lands.map((e) => e.i).join() === '0,1,2', `exactly three landings, in order (${lands.map((e) => e.i)})`);
-  ok(t.stars === 3, 'extra jumps during playback earn nothing');
-  ok(types(ev, ['watch', 'outro', 'arrive', 'done']).join() === 'watch,outro,arrive,done', `then watch, outro, arrive, done (${types(ev, ['watch', 'outro', 'arrive', 'done'])})`);
+  ok(lands.length === 1 && lands[0].i === 2, `the third landing, once (${lands.map((e) => e.i)})`);
+  ok(t.stars === 3, 'extra jumps after the set is full earn nothing');
+  ok(types(ev, ['outro', 'arrive', 'done']).join() === 'outro,arrive,done', `then outro, arrive, done (${types(ev, ['outro', 'arrive', 'done'])})`);
   ev = run(t, 5);
   ok(!ev.some((e) => e.type === 'done'), 'done is reported once');
   const next = new Turn('crystal');
@@ -126,19 +130,20 @@ const REP = { rep: true, dir: 0 };
   run(t, 1.4); run(t, 0.05, once(() => REP));
   const ev = [];
   for (let f = 0; f < 600; f++) ev.push(...t.update(FPS, null, { away: true }));
-  ok(t.stars === 1 && t.phase === 'input' && !ev.length, 'out of view for 20 s: no reminders, the star stays');
+  ok(t.stars === 1 && t.phase === 'input' && !ev.some((e) => e.type === 'remind'), 'out of view for 20 s: no reminders, the star stays');
+  ok(ev.filter((e) => e.type === 'land').length === 1, 'the knight still finishes the jump he started');
   run(t, 0.1, (f) => (f < 2 ? REP : null));
   const ev2 = [];
   for (let f = 0; f < 300; f++) ev2.push(...t.update(FPS, null, { away: true }));
-  ok(ev2.filter((e) => e.type === 'land').length === 3, 'stepping away during playback doesn\'t stop the knight');
+  ok(ev2.filter((e) => e.type === 'land').length === 2, 'stepping away after the set is full doesn\'t stop the knight');
 }
 {
   // Pause mid-playback: no update calls. Nothing is skipped or repeated when play resumes.
   const t = new Turn('wall');
   run(t, 1.4);
   run(t, 0.2, (f) => (f % 2 ? null : REP));
-  ok(t.stars === 3, 'three punches');
-  let ev = run(t, 0.7 + 1.1 + 0.8 * 1.2); // into the second step
+  ok(t.stars === 3, 'three quick punches');
+  let ev = run(t, 0.8 * 1.2); // into the second step
   const before = ev.filter((e) => e.type === 'land').length;
   // (paused here for a long time: the game simply stops calling update)
   ev = run(t, 10);
@@ -161,17 +166,25 @@ const REP = { rep: true, dir: 0 };
   }
 }
 {
-  // Flight: one star per second of arms out; lowering pauses; flight only once all three fill.
+  // Flight: one star per flap, and the knight flies one beat per flap.
   const t = new Turn('bridge');
   run(t, 1.4);
-  run(t, 1.5, () => ({ holding: true }));
-  ok(t.stars === 1 && Math.abs(t.held - 1.5) < 0.05, `1.5 s of wings: one star (${t.stars}, ${t.held.toFixed(2)} s)`);
-  run(t, 6);
-  ok(t.stars === 1 && Math.abs(t.held - 1.5) < 0.05 && t.phase === 'input', 'arms down for a while: earned time stays, no flight yet');
-  run(t, 1.4, () => ({ holding: true }));
-  ok(t.stars === 2 && t.phase === 'input', 'more wings: two stars, still waiting');
-  const ev = run(t, 0.2, () => ({ holding: true }));
-  ok(t.stars === 3 && t.phase === 'lock' && ev.filter((e) => e.type === 'star').length === 1, 'third second fills the last star, then the flight');
+  let ev = run(t, 0.05, once(() => REP));
+  ok(t.stars === 1 && ev.some((e) => e.type === 'step'), 'one flap: one star, the knight takes off');
+  ev = run(t, 6);
+  ok(t.stars === 1 && t.played === 1 && t.phase === 'input', 'no flapping: he waits after one beat');
+  run(t, 0.05, once(() => REP)); run(t, 0.05, once(() => REP));
+  ok(t.stars === 3 && t.phase === 'watch', 'three flaps fill the set');
+  ev = run(t, 5);
+  ok(t.played === 3 && ev.some((e) => e.type === 'outro'), 'he flies the remaining beats, then lands');
+}
+{
+  // Quick moves queue: the knight plays each in order without skipping or overlapping.
+  const t = new Turn('moat');
+  run(t, 1.4);
+  const ev = run(t, 6, (f) => (f < 6 && f % 2 === 0 ? REP : null));
+  const order = ev.filter((e) => e.type === 'step' || e.type === 'land').map((e) => e.type[0] + e.i).join();
+  ok(order === 's0,l0,s1,l1,s2,l2', `three fast jumps: steps play one after another (${order})`);
 }
 {
   // Every stop can run on its own and finishes once.
@@ -282,6 +295,29 @@ const rep = (b, n) => Array(n).fill(b);
   ok(got.length === 2 && got.every((g) => g.holding), 'wings report a hold each frame they are out');
 }
 {
+  // Flapping: wide arms up above the shoulders, then down below them = one flap.
+  const up = body({ lwp: { x: -120, y: -60 }, rwp: { x: 120, y: -60 } });
+  const level = body({ lwp: { x: -140, y: 0 }, rwp: { x: 140, y: 0 } });
+  const down = body({ lwp: { x: -90, y: 50 }, rwp: { x: 90, y: 50 } });
+  let mv = new Moves();
+  let got = feed(mv, 'flap', [down, up, level, down, up, down, up, down], {});
+  ok(got.length === 3, `three wing beats: three flaps (${got.length})`);
+  mv = new Moves();
+  got = feed(mv, 'flap', [down, ...rep(level, 40), ...rep(up, 30)], {});
+  ok(got.length === 0, `arms held out, or held up: no flaps (${got.length})`);
+  mv = new Moves();
+  const narrowUp = body({ lwp: { x: 20, y: -150 }, rwp: { x: -20, y: -150 } });
+  got = feed(mv, 'flap', [down, narrowUp, down, narrowUp, down], {});
+  ok(got.length === 0, `hands straight up over the head, then down: not a flap (${got.length})`);
+  mv = new Moves();
+  const oneUp = body({ rwp: { x: 120, y: -60 } });
+  got = feed(mv, 'flap', [down, oneUp, down, oneUp, down], {});
+  ok(got.length === 0, `one arm only: not a flap (${got.length})`);
+  mv = new Moves();
+  feed(mv, 'flap', [down, up], {});
+  ok(mv.near >= 0.5, `arms up: the next star is half full (${mv.near.toFixed(2)})`);
+}
+{
   const mv = new Moves();
   const claps = feed(mv, 'clap', [body(), body({ lw: 'clap', rw: 'clap' }), ...rep(body({ lw: 'clap', rw: 'clap' }), 20), body(), body({ lw: 'clap', rw: 'clap' })], {});
   ok(claps.length === 2, `clap, hold the hands together, apart, clap: two (${claps.length})`);
@@ -318,7 +354,7 @@ const rep = (b, n) => Array(n).fill(b);
 }
 {
   // Near: zero while resting, for every move; climbs as an attempt gets close.
-  const rest = ['jump', 'squat', 'lean', 'punch', 'reach', 'march', 'clap', 'wings'].filter((move) => {
+  const rest = ['jump', 'squat', 'lean', 'punch', 'reach', 'march', 'clap', 'wings', 'flap'].filter((move) => {
     const mv = new Moves();
     feed(mv, move, rep(body({ jitter: 3 }), 40), {});
     return mv.near > 0.1;
@@ -397,9 +433,9 @@ const rep = (b, n) => Array(n).fill(b);
   run(t, 0.1);
   ok(t.stars === 2, 'two taps in one frame count once');
   run(t, 0.1, once(() => REP));
-  ok(t.phase === 'lock', 'then the set fills as usual');
+  ok(t.phase === 'watch', 'then the set fills as usual');
   t.help(); run(t, 5);
-  ok(t.stars === 2, 'help during playback does nothing');
+  ok(t.stars === 2, 'help after the set is full does nothing');
   const w = new Turn('wing');
   run(w, 1.4);
   w.help();
