@@ -219,6 +219,12 @@ export const tinyKnight = {
     loadThumbs(Object.keys(SCENES));
     this.kid = !!this.engine.input?.kidMode || !!settings.kidMode;
     ROUTE.newAdventure(null, { kid: this.kid });
+    // Playtest shortcut: ?room=moat opens the first adventure in that room.
+    const want = new URLSearchParams(location.search).get('room');
+    if (want && SCENES[want]?.kind === 'castle' && !this.roomForced) {
+      this.roomForced = true;
+      for (let q = 0; q < 500 && ROUTE.castle[0] !== want; q++) ROUTE.newAdventure(null, { kid: this.kid });
+    }
     this.route = ROUTE;
     this.engine.finish(null);
     this.time = 0;
