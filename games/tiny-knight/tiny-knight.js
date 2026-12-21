@@ -22,7 +22,7 @@ import { settings } from '../../engine/settings.js';
 import { Route } from './route.js';
 import { Turn } from './turn.js';
 import { Moves, readBody } from './sense.js';
-import { SCENES, ARRIVE } from './scenes.js';
+import { SCENES, ARRIVE, KID_CLIMB } from './scenes.js';
 import {
   ROOMS, ROOF, COLOUR, arriveKnight, knight, dragon, sun, icon, star, badge, child, castleMap, arch, pennant,
   clamp, lerp, ease, seg,
@@ -59,6 +59,28 @@ function tone(f, d, o = {}) {
   os.connect(g); g.connect(a.destination);
   os.start(t); os.stop(t + d + 0.03);
 }
+// A burst of filtered noise: splashes, swishes, crumbles, flaps.
+let NOISE = null;
+function noise(d, o = {}) {
+  const a = audio(); if (!a) return;
+  if (!NOISE) {
+    NOISE = a.createBuffer(1, a.sampleRate, a.sampleRate);
+    const ch = NOISE.getChannelData(0);
+    for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+  }
+  const t = a.currentTime + (o.delay || 0);
+  const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  src.buffer = NOISE;
+  f.type = o.type || 'bandpass';
+  f.Q.value = o.q || 1;
+  f.frequency.setValueAtTime(o.f || 800, t);
+  if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + d);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(o.vol || 0.1, t + (o.attack || 0.01));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  src.connect(f); f.connect(g); g.connect(a.destination);
+  src.start(t, Math.random() * 0.5); src.stop(t + d + 0.05);
+}
 const NOTES = [523, 659, 784, 1047, 1319];
 const sfx = {
   star: (n) => { tone(NOTES[(n - 1) % NOTES.length], 0.2, { type: 'triangle', vol: 0.12 }); tone(NOTES[(n - 1) % NOTES.length] * 2, 0.15, { vol: 0.04, delay: 0.05 }); },
@@ -70,10 +92,47 @@ const sfx = {
   pop: () => { tone(500, 0.12, { type: 'square', vol: 0.06, slide: 1500 }); [1047, 1319, 1568].forEach((f, i) => tone(f, 0.2, { type: 'triangle', vol: 0.07, delay: 0.08 + i * 0.06 })); },
   fanfare: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.24, { type: 'triangle', vol: 0.1, delay: i * 0.1 })),
   hic: () => { tone(700, 0.08, { type: 'square', vol: 0.06, slide: 1100 }); },
+  // room sounds for the knight's landings
+  splash: () => { noise(0.5, { f: 1800, to: 500, vol: 0.16, q: 0.7 }); tone(620, 0.12, { vol: 0.04, slide: 1200, delay: 0.05 }); },
+  stepUp: (i) => { tone(140, 0.1, { vol: 0.16, slide: 80 }); noise(0.35, { f: 600, to: 2400, vol: 0.05, delay: 0.08 }); tone(NOTES[i % 5], 0.2, { type: 'triangle', vol: 0.05, delay: 0.1 }); },
+  swish: () => noise(0.4, { f: 400, to: 2600, vol: 0.09, q: 2 }),
+  crumble: () => { for (let q = 0; q < 4; q++) noise(0.12, { f: 300 + q * 120, vol: 0.08, type: 'lowpass', delay: 0.05 + q * 0.07 }); },
+  chime: (i) => { tone([784, 988][i % 2], 0.7, { vol: 0.06 }); tone([1568, 1976][i % 2], 0.5, { vol: 0.03, delay: 0.02 }); noise(0.3, { f: 3000, vol: 0.03, delay: 0.1, q: 3 }); },
+  flap: () => { noise(0.14, { f: 500, vol: 0.09, type: 'lowpass' }); noise(0.14, { f: 500, vol: 0.07, type: 'lowpass', delay: 0.18 }); },
+  twinkle: (i) => [1047, 1319, 1568, 2093].forEach((f, q) => tone(f * (1 + i * 0.12), 0.25, { vol: 0.04, delay: q * 0.06 })),
+  tiptoe: () => { tone(880, 0.06, { type: 'triangle', vol: 0.05 }); tone(740, 0.06, { type: 'triangle', vol: 0.05, delay: 0.16 }); },
+  murmur: () => tone(330, 0.5, { type: 'triangle', vol: 0.05, slide: 260, delay: 0.1 }),
+  ding: (i) => { tone([1319, 1760][i % 2], 0.8, { vol: 0.07 }); tone([2637, 3520][i % 2], 0.4, { vol: 0.025 }); },
+  zap: () => { tone(1200, 0.18, { type: 'sawtooth', vol: 0.03, slide: 200 }); noise(0.2, { f: 2500, vol: 0.05, q: 4 }); },
+  crack: (i) => { noise(0.18, { f: 1500 + i * 500, vol: 0.12, q: 3 }); tone(220 + i * 80, 0.1, { type: 'square', vol: 0.04 }); },
+  shimmer: (i) => [784, 988, 1175, 1568, 1976].forEach((f, q) => tone(f * (i ? 1.5 : 1), 0.4, { vol: 0.035, delay: q * 0.05 })),
+  yay: () => [784, 1047, 1319].forEach((f, q) => tone(f, q === 2 ? 0.3 : 0.1, { type: 'square', vol: 0.03, delay: q * 0.09 })),
+  grumble: () => { tone(110, 0.35, { type: 'sawtooth', vol: 0.05, slide: 80 }); tone(140, 0.3, { type: 'sawtooth', vol: 0.04, slide: 95, delay: 0.25 }); },
+  oof: () => { tone(260, 0.25, { type: 'sawtooth', vol: 0.05, slide: 110 }); noise(0.25, { f: 300, vol: 0.06, type: 'lowpass' }); },
   almost: () => tone(392, 0.16, { type: 'triangle', vol: 0.05, slide: 330 }),
   morning: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3, { type: 'triangle', vol: 0.1, delay: i * 0.13 })),
 };
-const LAND_SFX = { clock: 'bell', wall: 'bonk', gatehouse: 'whoosh', stars: 'bonk', sparks: 'bonk', crystal: 'land' };
+// Each room's sound for a playback landing (i = which landing).
+const LAND_SFX = {
+  moat: (i) => { sfx.land(i); sfx.splash(); },
+  gatehouse: (i) => sfx.stepUp(i),
+  tunnel: (i) => { sfx.land(i); sfx.swish(); },
+  clock: () => { sfx.bell(); sfx.whoosh(); },
+  wall: () => { sfx.bonk(); sfx.crumble(); },
+  wing: (i) => sfx.chime(i),
+  bridge: () => sfx.flap(),
+  fireflies: (i) => sfx.twinkle(i),
+  nursery: () => { sfx.tiptoe(); sfx.murmur(); },
+  crystal: (i) => { sfx.land(i); sfx.ding(i); },
+  sparks: () => { sfx.zap(); sfx.bonk(); },
+  stars: (i) => sfx.crack(i),
+  sunbeam: (i) => sfx.shimmer(i),
+};
+// What the dragon says as each ring breaks (by how many were already gone).
+const DRAGON_SAYS = ['Hey! That was my shield!', 'Grr! Not another one!', 'Uh oh. Only the sun is left!'];
+const DRAGON_SAY_S = 1.9; // into a shield's arrive, after the knight's praise
+// The dragon peeks into every other castle room as the knight leaves.
+const PEEK = [0.4, 0.88]; // part of the castle arrive phase
 
 export const tinyKnight = {
   title: 'Tiny Knight',
@@ -123,7 +182,7 @@ export const tinyKnight = {
   // A new adventure: fresh shuffle, no pennants, every ring back.
   reset() {
     this.kid = !!this.engine.input?.kidMode || !!settings.kidMode;
-    ROUTE.newAdventure();
+    ROUTE.newAdventure(null, { kid: this.kid });
     this.route = ROUTE;
     this.engine.finish(null);
     this.time = 0;
@@ -162,6 +221,8 @@ export const tinyKnight = {
     this.turn = new Turn(id, { kid: this.kid });
     this.landT = [];
     this.moves.reset();
+    this.fx = {}; // one-off moments in this stop that already happened
+    this.flyPennant = null;
     this.entryT = SCENES[id].kind === 'shield' && this.route.ringsBroken === 0 ? ROOF_ENTRY_S : 0;
     if (this.entryT) { say('The rooftop door is open! Let\'s break the dragon\'s shield!', { force: true }); sfx.fanfare(); }
     this.mode = 'stop';
@@ -199,6 +260,7 @@ export const tinyKnight = {
       const open = turn.inputOpen;
       // How close the attempt is: shown in the next star (rises fast, falls slowly).
       this.nearShow = open ? Math.max(this.moves.near, this.nearShow - dt * 1.2) : 0;
+      this._moments(turn);
       const ev = turn.update(dt, open ? act : null, {
         away: !body.present && !key,
         near: open ? this.moves.near : 0,
@@ -218,6 +280,24 @@ export const tinyKnight = {
       if (this.finT >= FINALE_S) this._showEnd();
     }
   },
+
+  // One-off moments during a stop's arrive phase: the knight's cheer, the dragon peeking in,
+  // the dragon's reaction to a broken ring. Driven by turn time, so a pause just delays them.
+  _moments(turn) {
+    if (turn.phase !== 'arrive') return;
+    const once = (key, fn) => { if (!this.fx[key]) { this.fx[key] = true; fn(); } };
+    if (turn.s.kind === 'castle') {
+      const k = turn.t / ARRIVE.castle;
+      if (k >= 0.3) once('yay', () => sfx.yay());
+      if (this._peeks() && k >= PEEK[0] + 0.03) once('peek', () => sfx.grumble());
+    } else if (turn.s.kind === 'shield') {
+      once('oof', () => sfx.oof());
+      if (turn.t >= DRAGON_SAY_S) once('dragon', () => say(DRAGON_SAYS[Math.min(this.route.ringsBroken, 2)], { force: true }));
+    }
+  },
+
+  // Does the dragon peek into this castle room? Every other room, starting with the second.
+  _peeks() { return this.turn?.s.kind === 'castle' && this.route.pos % 2 === 1; },
 
   // Keyboard stand-in for this stop's move (simulator only).
   _keyAct() {
@@ -267,8 +347,7 @@ export const tinyKnight = {
         break;
       case 'land':
         this.landT[e.i] = this.time;
-        (sfx[LAND_SFX[turn.id]] || sfx.land)(e.i);
-        if (turn.id === 'clock') sfx.whoosh();
+        (LAND_SFX[turn.id] || sfx.land)(e.i);
         break;
       case 'outro':
         if (s.kind === 'shield') sfx.pop();
@@ -305,7 +384,8 @@ export const tinyKnight = {
     this.endT = 0;
     this.engine.finish({
       title: 'You brought back the sun!',
-      line: 'Seven pennants, three rings, one big sunbeam!',
+      // (written out, not built, so the voice script can record both; KID_CLIMB is 4)
+      line: this.route.castle.length === KID_CLIMB ? 'Four pennants, three rings, one big sunbeam!' : 'Seven pennants, three rings, one big sunbeam!',
       say: 'You brought back the sun! Hooray for Tiny Knight!',
       compact: true,
       again: { onClick: () => this.reset() },
@@ -368,6 +448,7 @@ export const tinyKnight = {
     }
     this.knightAt = { x: kpos.x / W, y: kpos.y };
     knight(ctx, kpos.x, kpos.y, v.kh, kpos.pose);
+    if (turn.phase === 'arrive' && this._peeks()) this._drawPeek(ctx, v, turn.t / ARRIVE.castle);
     this._drawHud(ctx, v, kpos);
     // Fades: in at the start of each stop, out at the end of a castle room.
     let dark = 0;
@@ -376,6 +457,26 @@ export const tinyKnight = {
     if (turn.phase === 'done' && s.kind === 'castle') dark = 1;
     if (this.entryT > 0) dark = clamp(this.entryT / ROOF_ENTRY_S - 0.55) * 2.2;
     if (dark > 0) { ctx.fillStyle = `rgba(5,7,13,${clamp(dark)})`; ctx.fillRect(0, 0, W, H); }
+  },
+
+  // The dragon peeks in from the left edge as the knight leaves a room, gasps, and ducks away.
+  _drawPeek(ctx, v, k) {
+    const { H, gy, t } = v, s = H * 0.26;
+    const p = ease(seg(k, PEEK[0], PEEK[0] + 0.1)) * (1 - ease(seg(k, PEEK[1] - 0.12, PEEK[1])));
+    if (p <= 0) return;
+    const x = lerp(-s * 0.55, s * 0.08, p), y = gy + s * 0.02;
+    dragon(ctx, x, y, s, { t, flip: true, look: -1, worried: true, blink: false, mouth: seg(k, PEEK[0] + 0.05, PEEK[0] + 0.12) * (1 - seg(k, PEEK[0] + 0.2, PEEK[0] + 0.3)) });
+    const bang = seg(k, PEEK[0] + 0.06, PEEK[0] + 0.1) * (1 - seg(k, PEEK[0] + 0.3, PEEK[0] + 0.36));
+    if (bang > 0) {
+      ctx.save();
+      ctx.globalAlpha *= bang;
+      ctx.font = `900 ${s * 0.32}px ui-rounded, system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = s * 0.04; ctx.strokeStyle = '#1e1b4b'; ctx.fillStyle = '#fde047';
+      const bx = x + s * 0.3, by = y - s * 1.05 - bang * s * 0.05;
+      ctx.strokeText('!', bx, by); ctx.fillText('!', bx, by);
+      ctx.restore();
+    }
   },
 
   // ---------- rooftop ----------
@@ -411,9 +512,16 @@ export const tinyKnight = {
 
     // the dragon waits patiently on its perch
     const sparkStep = id === 'sparks' && ph === 'watch' && i >= 0;
-    dragon(ctx, R.dragonX * W, gy - H * 0.13, H * 0.28, {
-      t, blink: (t % 4.2) < 0.15, mouth: sparkStep ? bump(seg(k, 0, 0.25)) : 0,
-      worried: route.ringsBroken >= 2 || id === 'sunbeam', look: -1,
+    // A ring just broke: the dragon jumps, flaps, then grumbles about it.
+    const hit = turn.s.kind === 'shield' && ph === 'arrive' ? turn.t : -1;
+    const talking = hit >= DRAGON_SAY_S && hit < DRAGON_SAY_S + 1.4;
+    let mouth = sparkStep ? bump(seg(k, 0, 0.25)) : 0;
+    if (hit >= 0 && hit < 0.7) mouth = 1;
+    if (talking) mouth = 0.5 + 0.5 * Math.sin(t * 18);
+    dragon(ctx, R.dragonX * W, gy - H * 0.13 - (hit >= 0 ? bump(seg(hit, 0, 0.7)) * H * 0.07 : 0), H * 0.28, {
+      t, blink: hit < 0 && (t % 4.2) < 0.15, mouth,
+      flap: hit >= 0 && hit < 1.5 ? t * 16 : undefined,
+      worried: route.ringsBroken >= 2 || id === 'sunbeam' || hit >= 0, look: -1,
     });
 
     // the golden wave of the sunbeam

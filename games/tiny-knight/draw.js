@@ -1106,10 +1106,15 @@ export const ROOMS = {
 export function arriveKnight(roomArt, v, k, colour) {
   const e = roomArt.end(v), a = roomArt.arch(v);
   if (k < 0.3) return { x: e.x, y: e.y, pose: { arm: 'plant', holdPennant: k < 0.22 ? colour : null, flap: v.t * 4, crouch: bump(seg(k, 0.05, 0.25)) * 0.3 } };
+  if (k < 0.5) {
+    // a happy hop with both arms up
+    const h = seg(k, 0.3, 0.46);
+    return { x: e.x, y: e.y - bump(h) * v.kh * 0.32, pose: { arm: 'cheer', armK: 1, air: bump(h), crouch: h >= 1 ? bump(seg(k, 0.46, 0.5)) * 0.25 : 0 } };
+  }
   const w = seg(k, 0.5, 0.86);
   return {
     x: lerp(e.x, a.x, ease(w)), y: lerp(e.y, a.y, ease(w)),
-    pose: { walk: w > 0 && w < 1 ? v.t * 11 : null, scale: 1 - seg(k, 0.78, 0.9) * 0.4, alpha: 1 - seg(k, 0.8, 0.9), arm: k < 0.5 ? 'wave' : 'rest', armK: v.t },
+    pose: { walk: w > 0 && w < 1 ? v.t * 11 : null, scale: 1 - seg(k, 0.78, 0.9) * 0.4, alpha: 1 - seg(k, 0.8, 0.9), arm: k < 0.56 ? 'wave' : 'rest', armK: v.t },
   };
 }
 

@@ -8,7 +8,7 @@
 import { Route, shuffle, varietyOk } from '../games/tiny-knight/route.js';
 import { Turn } from '../games/tiny-knight/turn.js';
 import { Moves, wingsOut } from '../games/tiny-knight/sense.js';
-import { SCENES, CASTLE, CLIMB, SHIELDS, FINAL } from '../games/tiny-knight/scenes.js';
+import { SCENES, CASTLE, CLIMB, KID_CLIMB, SHIELDS, FINAL } from '../games/tiny-knight/scenes.js';
 
 let fails = 0, passes = 0;
 const ok = (cond, msg) => { if (!cond) { fails++; console.log('FAIL', msg); } else { passes++; if (!process.env.QUIET) console.log('ok  ', msg); } };
@@ -77,6 +77,35 @@ function picks(a, k) {
   const rings = [];
   while (SCENES[r.current]?.kind === 'shield') { rings.push(r.activeRing); r.complete(r.current); }
   ok(rings.join() === '0,1,2' && r.current === FINAL && r.activeRing === -1, `rings break outside in, then the sunbeam (${rings})`);
+}
+{
+  // On the roof as soon as the climb is done, however many rooms it had.
+  const r = new Route().newAdventure({ castle: CASTLE.slice(0, CLIMB), shields: SHIELDS });
+  const roof = [];
+  while (!r.done) { roof.push(r.onRoof ? 1 : 0); r.complete(r.current); }
+  ok(roof.join('') === '0'.repeat(CLIMB) + '1111', `the rooftop door opens after the seventh room (${roof.join('')})`);
+}
+{
+  // Little kids: a shorter climb, same rules.
+  const orders = picks(CASTLE, KID_CLIMB);
+  const r = new Route();
+  let bad = 0;
+  for (const castle of orders) for (const shields of perms(SHIELDS)) {
+    r.newAdventure({ castle, shields });
+    let n = 0, roofAt = -1;
+    while (!r.done && n < 20) { if (r.onRoof && roofAt < 0) roofAt = n; r.complete(r.current); n++; }
+    if (!(n === KID_CLIMB + 4 && roofAt === KID_CLIMB && r.pennants === KID_CLIMB && r.ringsBroken === 3 && r.sunbeams === 1)) bad++;
+  }
+  ok(KID_CLIMB === 4 && orders.length * 6 === 18144 && bad === 0, `all ${(orders.length * 6).toLocaleString('en')} little-kid adventures: four pennants, three rings, one sunbeam (${bad} bad)`);
+  let same = 0, badRoute = 0;
+  for (let i = 0; i < 3000; i++) {
+    const prev = r.castle[0];
+    r.newAdventure(null, { kid: i % 3 > 0 });
+    if (r.castle[0] === prev) same++;
+    const want = i % 3 > 0 ? KID_CLIMB : CLIMB;
+    if (r.castle.length !== want || new Set(r.castle).size !== want || !varietyOk(r.castle)) badRoute++;
+  }
+  ok(same === 0 && badRoute === 0, `switching between big-kid and little-kid adventures: right length, variety kept, new opener (${same}, ${badRoute})`);
 }
 
 // ---------- turn ----------

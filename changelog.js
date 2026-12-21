@@ -3,6 +3,17 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-21T10:00:00-07:00',
+    title: 'Tiny Knight: shorter for little kids, and more fun to watch',
+    items: [
+      'Little kids mode climbs four castle rooms instead of seven, so the whole adventure fits a little attention span.',
+      'Every room has its own sounds: splashes, crumbling bricks, chimes, twinkles and tiptoes.',
+      'Tiny Knight hops for joy before leaving each room, and the dragon sometimes peeks in to see how close you are.',
+      'On the roof the dragon jumps and grumbles every time a shield ring breaks.',
+      'Fixed: the rooftop door on the map now opens as soon as you reach the roof.',
+    ],
+  },
+  {
     time: '2026-12-20T16:00:00-07:00',
     title: 'Tiny Knight: no getting stuck',
     items: [

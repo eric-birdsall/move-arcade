@@ -30,6 +30,7 @@ export const ALMOST = {
 };
 
 export const CLIMB = 7; // castle rooms per adventure = pennant slots on the map
+export const KID_CLIMB = 4; // little-kids mode: a shorter climb
 export const SHIELDS = ['crystal', 'sparks', 'stars'];
 export const FINAL = 'sunbeam';
 
@@ -130,6 +131,6 @@ export const SCENES = {
 
 // Seconds the knight spends arriving once a stop is done: planting a pennant and walking
 // through the arch (castle), or watching the ring break apart (shield).
-export const ARRIVE = { castle: 3.2, shield: 1.8, final: 0 };
+export const ARRIVE = { castle: 3.2, shield: 3.4, final: 0 }; // shield: the ring shatters, then the dragon reacts
 // Seconds the next scene takes to fade in before its cue plays.
 export const INTRO_S = 1.3;
