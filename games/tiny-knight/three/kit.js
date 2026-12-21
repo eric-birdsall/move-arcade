@@ -118,7 +118,8 @@ export class Stage {
 // ---------- cosy night: lights and backdrop ----------
 // Lights for a room: purple sky fill, a cool moon that casts the soft shadows, a warm key.
 export function nightLights(scene, { warm = 0xffb066, warmAt = [3, 2.2, 2.5] } = {}) {
-  scene.add(new THREE.HemisphereLight(0x9f8fe0, 0x2a2140, 1.25));
+  const hemi = new THREE.HemisphereLight(0x9f8fe0, 0x2a2140, 1.25);
+  scene.add(hemi);
   const moon = new THREE.DirectionalLight(0xc7d2fe, 1.6);
   moon.position.set(-3, 6, 5);
   moon.castShadow = true;
@@ -129,12 +130,12 @@ export function nightLights(scene, { warm = 0xffb066, warmAt = [3, 2.2, 2.5] } =
   const key = new THREE.PointLight(warm, 6, 9, 1.6);
   key.position.set(...warmAt);
   scene.add(key);
-  return { moon, key };
+  return { hemi, moon, key };
 }
 
 // A far night sky with twinkle-free stars and a soft glow low down. Big plane far behind.
 let SKY = null;
-export function nightSky(scene) {
+export function nightSky(scene, { land = true } = {}) {
   // The camera looks down 15°, so only a low band of the far sky shows: a wide strip, dark at the
   // top of the screen and warmer purple at the horizon.
   SKY ||= paint(2048, 256, (c, w, h) => {
@@ -152,9 +153,9 @@ export function nightSky(scene) {
   sky.rotation.x = 0.26;
   scene.add(sky);
   // the land beyond the room, fading into the night
-  const land = new THREE.Mesh(new THREE.PlaneGeometry(80, 20), toy(0x2f2a5a, { rough: 1 }));
-  land.rotation.x = -Math.PI / 2; land.position.set(0, -0.35, -13);
-  scene.add(land);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, land ? 20 : 40), toy(0x2f2a5a, { rough: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(0, land ? -0.35 : -7, land ? -13 : -10);
+  scene.add(ground);
   scene.background = new THREE.Color(0x0b1033);
   scene.fog = new THREE.Fog(0x2e2a55, 12, 30);
   return sky;
