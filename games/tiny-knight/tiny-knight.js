@@ -111,6 +111,11 @@ const sfx = {
   bubble: () => { for (let q = 0; q < 4; q++) tone(300 + q * 90, 0.09, { type: 'sine', vol: 0.06, slide: 700 + q * 120, delay: q * 0.11 }); },
   whirr: () => { tone(300, 0.5, { type: 'triangle', vol: 0.04, slide: 900 }); noise(0.4, { f: 1200, to: 3000, vol: 0.03, q: 3 }); },
   heave: () => { tone(150, 0.18, { type: 'square', vol: 0.05, slide: 90 }); noise(0.25, { f: 700, vol: 0.06, type: 'lowpass', delay: 0.05 }); },
+  boom: () => { tone(70, 0.6, { vol: 0.25, slide: 45 }); tone(140, 0.3, { vol: 0.08, slide: 90 }); },
+  clank: (i) => { tone(900 + i * 150, 0.25, { type: 'square', vol: 0.03 }); tone(1400 + i * 200, 0.2, { vol: 0.03, delay: 0.02 }); noise(0.1, { f: 4000, vol: 0.04, q: 4 }); },
+  slide: () => { noise(0.7, { f: 3000, to: 1200, vol: 0.05, q: 1.5 }); tone(1200, 0.5, { vol: 0.02, slide: 1800 }); },
+  gong: () => { [110, 165, 220, 277].forEach((f, q) => tone(f, 2.2, { vol: [0.12, 0.06, 0.05, 0.03][q], slide: f * 0.97 })); noise(0.2, { f: 500, vol: 0.08, type: 'lowpass' }); },
+  clop: (i) => { tone(i % 2 ? 520 : 440, 0.05, { type: 'square', vol: 0.05 }); tone(i % 2 ? 480 : 400, 0.05, { type: 'square', vol: 0.04, delay: 0.12 }); },
   thump: () => { tone(90, 0.35, { vol: 0.2, slide: 50 }); noise(0.3, { f: 400, vol: 0.08, type: 'lowpass' }); },
   yay: () => [784, 1047, 1319].forEach((f, q) => tone(f, q === 2 ? 0.3 : 0.1, { type: 'square', vol: 0.03, delay: q * 0.09 })),
   grumble: () => { tone(110, 0.35, { type: 'sawtooth', vol: 0.05, slide: 80 }); tone(140, 0.3, { type: 'sawtooth', vol: 0.04, slide: 95, delay: 0.25 }); },
@@ -139,6 +144,13 @@ const LAND_SFX = {
   cauldron: () => sfx.bubble(),
   spool: () => sfx.whirr(),
   tug: () => sfx.heave(),
+  library: (i) => { sfx.swish(); tone(200, 0.12, { vol: 0.1, slide: 120, delay: 0.25 }); sfx.chime(i); },
+  drum: () => sfx.boom(),
+  armory: (i) => sfx.clank(i),
+  ice: () => sfx.slide(),
+  gong: () => sfx.gong(),
+  stable: (i) => sfx.clop(i),
+  ledge: () => sfx.tiptoe(),
 };
 // What the dragon says as each ring breaks (by how many were already gone).
 const DRAGON_SAYS = ['Hey! That was my shield!', 'Grr! Not another one!', 'Uh oh. Only the sun is left!'];
@@ -462,6 +474,8 @@ export const tinyKnight = {
     }
     this.knightAt = { x: kpos.x / W, y: kpos.y };
     knight(ctx, kpos.x, kpos.y, v.kh, kpos.pose);
+    // things in a room that sit in front of the knight (pillars it slides behind, a hobby horse)
+    if (s.kind === 'castle' && ROOMS[turn.id].front) ROOMS[turn.id].front(ctx, v, kpos);
     if (turn.phase === 'arrive' && this._peeks()) this._drawPeek(ctx, v, turn.t / ARRIVE.castle);
     this._drawHud(ctx, v, kpos);
     // Fades: in at the start of each stop, out at the end of a castle room.

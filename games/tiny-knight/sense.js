@@ -44,6 +44,8 @@ const T = {
   pullDown: [0.4, 0.3], // a pull ends with the hand this far below the shoulder
   circleArc: [1.85, 1.7], // × π: how much of a turn makes a circle
   circleR: [0.5, 0.45], // smallest circle radius (wrist from shoulder)
+  sideStep: [0.5, 0.4], // a side step moves the hips this far from home ...
+  sideBack: [0.2, 0.22], // ... and back within this counts as home again
   still: [0.25, 0.35], // body units a still child may drift within the window
 };
 // Moves that fill stars by holding a pose (one star per second) rather than by repetitions.
@@ -75,6 +77,9 @@ export class Moves {
     this.clapArmed = false;
     this.pullUp = [false, false]; // a hand is up on the rope, ready to pull down
     this.arcs = [null, null]; // circling arms: { angle, arc, gap }
+    this.home = null; // side step: where the hips stand when at home (follows slow drift)
+    this.stepArmed = false;
+    this.awayT = 0;
     this.hist = []; // recent landmark positions, for freeze
     this.clock = 0;
     this.stillT = 0;
@@ -85,7 +90,7 @@ export class Moves {
     this.stillV = 9;
   }
 
-  // move: jump | march | squat | lean | punch | reach | clap | wings | freeze | pull | circle.  key: { rep, dir, holding } from the
+  // move: jump | march | squat | lean | punch | reach | clap | wings | freeze | pull | circle | step.  key: { rep, dir, holding } from the
   // keyboard (simulator only). Returns { rep: true, dir } | { holding: true } | null.
   // dt: seconds since the last frame (freeze needs it).
   update(body, move, { kid = false, key = null, dt = 1 / 30 } = {}) {
@@ -109,6 +114,7 @@ export class Moves {
       case 'freeze': out = this._freeze(body, kid, dt) ? { holding: true } : null; break;
       case 'pull': out = this._pull(body, kid); break;
       case 'circle': out = this._circle(body, kid, dt); break;
+      case 'step': out = this._step(body, kid, dt); break;
     }
     this._nearFor(body, move, kid);
     if (!HOLD_MOVES.has(move)) this._trackTry(!!out);
@@ -177,6 +183,9 @@ export class Moves {
         break;
       case 'circle':
         for (const a of this.arcs) if (a) n = Math.max(n, Math.abs(a.arc) / (pick('circleArc', kid) * Math.PI));
+        break;
+      case 'step':
+        if (this.stepArmed && this.home !== null && b.seen(L_HIP) && b.seen(R_HIP)) n = Math.abs((b.lm[L_HIP].x + b.lm[R_HIP].x) / 2 - this.home) / b.s / pick('sideStep', kid);
         break;
     }
     this.near = clamp01(n);
@@ -325,6 +334,26 @@ export class Moves {
     }
     if (hit) for (const a of this.arcs) if (a) a.arc = 0;
     return hit;
+  }
+
+  // A side step: the hips move half a shoulder width or more to either side of home, from home.
+  // Home is where the hips stand while still near it, following slow drift, so a child who
+  // wanders a little keeps counting; coming back near home re-arms. Leaning barely moves the
+  // hips, so it isn't a step.
+  _step(b, kid, dt) {
+    if (!b.seen(L_HIP) || !b.seen(R_HIP)) return null;
+    const x = (b.lm[L_HIP].x + b.lm[R_HIP].x) / 2;
+    if (this.home === null) this.home = x;
+    const off = (x - this.home) / b.s;
+    if (Math.abs(off) < pick('sideBack', kid)) {
+      this.stepArmed = true;
+      this.home += (x - this.home) * Math.min(1, dt / 1.5);
+    }
+    if (this.stepArmed && Math.abs(off) > pick('sideStep', kid)) { this.stepArmed = false; return { rep: true, dir: Math.sign(off) }; }
+    // Stepped out and stayed there: that's the new home, and the next step counts from it
+    // (so shuffling along one way counts each step).
+    if (!this.stepArmed) { this.awayT = (this.awayT || 0) + dt; if (this.awayT > 1.2) { this.home = x; this.awayT = 0; this.stepArmed = true; } } else this.awayT = 0;
+    return null;
   }
 
   // A reach: either hand up above the head, from hands down at the shoulders or lower.

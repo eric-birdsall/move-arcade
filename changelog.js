@@ -3,6 +3,16 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-21T15:00:00-07:00',
+    title: 'Tiny Knight: eleven new rooms and two new shield rings',
+    items: [
+      'Three new moves: pull a rope, make big arm circles, and step to the side.',
+      'New rooms: the drawbridge, the castle well, the crank tower, the cauldron kitchen, the secret library, the giant drum, the armory, the ice hall, the gong room, the stable and a narrow ledge outside the castle wall.',
+      'On the roof, unwind a shield ring like a spool or pull one off in a tug-of-war.',
+      'Every adventure now picks its rooms from twenty, so it’s different almost every time.',
+    ],
+  },
+  {
     time: '2026-12-21T10:00:00-07:00',
     title: 'Tiny Knight: shorter for little kids, and more fun to watch',
     items: [

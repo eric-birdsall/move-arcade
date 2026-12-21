@@ -450,6 +450,24 @@ const rep = (b, n) => Array(n).fill(b);
   for (const b of [...circle(0.6), ...circle(0.3, { dirn: -1, from: TAU * 0.6 })]) { mv.update(b, 'circle', opts); if (mv.miss) miss++; }
   ok(miss === 1, `most of a circle, then turning back, is a near miss (${miss})`);
 }
+{
+  // Side step: the hips move half a shoulder width or more from home, then count again from home.
+  const opts = { dt: 1 / 30 };
+  const go = (mv, dxs) => feed(mv, 'step', dxs.map((dx) => body({ dx, jitter: 3 })), opts);
+  const mv = new Moves();
+  const a = go(mv, [...rep(0, 15), ...rep(60, 10)]);
+  ok(a.length === 1 && a[0].dir === 1, `a step to the side: one, to that side (${a.map((e) => e.dir)})`);
+  ok(go(mv, rep(60, 20)).length === 0, 'standing there a moment: nothing more');
+  ok(go(mv, [...rep(0, 15), ...rep(-60, 10)]).length === 1, 'back home, then a step the other way: one more');
+  const sh = new Moves();
+  ok(go(sh, [...rep(0, 15), ...rep(60, 45), ...rep(120, 45), ...rep(180, 45), ...rep(240, 10)]).length === 4, 'shuffling along one way, pausing on each step: each step counts');
+  const lean = new Moves();
+  ok(feed(lean, 'step', Array.from({ length: 90 }, (_, f) => body({ lean: Math.sin(f / 5) * 0.6, jitter: 4 })), opts).length === 0, 'leaning side to side is not a side step');
+  const tiny = new Moves();
+  let misses = 0;
+  for (const b of [...rep(0, 15), ...rep(15, 3), ...rep(32, 8), ...rep(10, 4), ...rep(0, 10)].map((dx) => body({ dx }))) { tiny.update(b, 'step', opts); if (tiny.miss) misses++; }
+  ok(misses === 1 && tiny.near < 0.3, `a little shuffle that isn't quite a step is a near miss (${misses})`);
+}
 
 console.log(fails ? `\n${fails} FAILED, ${passes} passed` : `\nall ${passes} passed`);
 process.exit(fails ? 1 : 0);

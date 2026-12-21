@@ -2,7 +2,7 @@
 
 The spec for five new moves and fifteen new scenes. Each scene works like the existing ones: **first you move, then the knight moves.** No clock, lives or score, and earned stars are never cleared.
 
-**Built so far:** the **Clap** and **Freeze** moves, the **Firefly hall** and the **Baby dragon nursery**. The rest is proposed. Thresholds for the unbuilt moves are starting points for a webcam playtest.
+**Everything here is built:** all five moves and all fifteen scenes are in the game. Only Clap and Freeze have been tuned beyond the simulator; the thresholds for Pull, Arm circles and Side step are starting points for a webcam playtest.
 
 Body units (`s`) are the shoulder width from `readBody()`. Where a threshold has two values, the first is for big kids and the second for little kids, as in `sense.js`.
 
@@ -26,11 +26,11 @@ fireflies: {
 
 ## Route with more than seven rooms
 
-- Each adventure plays **7 rooms** picked from the castle pool, then the three shield rings, then the sunbeam.
+- Each adventure plays **7 rooms** (4 in little-kids mode) picked from the 20-room castle pool, then three of the five shield rings, then the sunbeam.
 - **Variety rule** (`varietyOk` in `route.js`): never the same move twice in a row, and no move more than twice per run.
+- **Shield rings** (`noRepeats`): three of the five, shuffled, never the same move twice in a row from the last castle room through the sunbeam.
 - A replay still opens in a different room from the previous run.
-- With 9 rooms there are 9!/2! × 3! = **1,088,640** possible adventures. `tools/test-tiny-knight.mjs` checks every forced order and that every room can open, close and appear.
-- **Shield rings:** new shield scenes would join `SHIELDS`. With more than three, pick three per run, using the same "no move twice in a row" rule across the three rings.
+- There are about 299 million castle orders (about 100,000 for little kids), each followed by one of up to 60 ring orders. `tools/test-tiny-knight.mjs` samples thousands of climbs against every ring order, and checks that every room and ring appears and that the replay opener changes.
 
 ---
 
@@ -59,30 +59,30 @@ Every move needs a **reset** before it counts again, so holding a pose never rep
 - **Simulator:** stand still (the simulated body is still by default); hold Space / M.
 - **Webcam risk:** medium. Noisy cameras in dim rooms jitter more. If a still child fails to earn stars, raise `still`.
 
-### 3. Pull a rope (proposed)
+### 3. Pull a rope (built)
 
 - **Cue:** "Pull the rope three times!" **Demo:** a child reaches up and pulls down hand over hand.
-- **Detector:** either wrist goes above the nose, then comes down to chest height (shoulder + 0.4 `s`) within 1.5 s.
-  - Either hand counts, so hand-over-hand pulling gives one rep per pull.
+- **Detector (`_pull`):** either wrist goes above the nose, then comes down to chest height (shoulder + 0.4 `s`).
+  - Either hand counts, so hand-over-hand pulling gives one rep per pull. Both hands pulling together count once.
   - Not the same as Reach, which counts on the way up. Pull counts on the way down.
 - **Reset:** that hand has to go up again.
 - **Thresholds:** up = nose − 0.1 `s`; down = shoulder + 0.4 / 0.3 `s`.
 - **Webcam risk:** medium. A fast pull blurs; allow a short tracking gap (≤ 0.3 s) between the up and the down.
 
-### 4. Big arm circles (proposed)
+### 4. Big arm circles (built)
 
 - **Cue:** "Make big circles with your arms!" **Demo:** one arm sweeping a big circle.
-- **Detector:** track the angle of either wrist around its shoulder. One rep = a full 360° in either direction, with a radius of at least 0.6 `s` (so small wrist wiggles don't count).
-  - Reuse Fire & Ice's reload-circle detector, which already handles short wrist dropouts (up to 0.45 s).
+- **Detector (`_circle`):** track the angle of either wrist around its shoulder, the way Fire & Ice's reload circle does. One rep = 1.85π (little kids 1.7π) of turning in one direction, with a radius of at least 0.5 / 0.45 `s` (so small wrist wiggles don't count).
+  - Short wrist dropouts (up to 0.45 s) keep the arc. A counted circle clears both arms' arcs.
 - **Reset:** built in: each circle needs a new full turn.
 - **Webcam risk:** low to medium. The arm crosses the face; keep the dropout allowance.
 
-### 5. Side step (proposed)
+### 5. Side step (built)
 
 - **Cue:** "Step to the side four times!" **Demo:** a child steps left, then back to the middle.
-- **Detector:** the hip midpoint moves more than 0.5 / 0.4 `s` sideways from the position where the set began, then returns to within 0.2 `s`. One rep per out-and-back.
-  - Either side counts. Unlike Lean, the shoulders and hips move together (check that the shoulder tilt stays small).
-- **Reset:** back near the start position.
+- **Detector (`_step`):** the hip midpoint moves more than 0.5 / 0.4 `s` sideways from home, then comes back within 0.2 / 0.22 `s`. One rep per out-and-back. Either side counts.
+  - Home follows slow drift while the child stands near it.
+- **Reset:** back near home. A child who steps out and stays there for 1.2 s gets that spot as the new home, so they're never stuck waiting to step back.
 - **Webcam risk:** high. A small room may push the child out of the frame. Test at Far view first and consider "step and back" only.
 
 ---
@@ -105,83 +105,83 @@ Castle scenes join `CASTLE` in `scenes.js`; shield scenes join `SHIELDS`. Every 
 - **Playback:** the knight tiptoes past in three steps. On each step the baby stirs ("?" bubble) and the knight freezes like a statue until it settles.
 - **Timing:** step 1.5, land 0.6, lead 1.1, outro 0.6.
 
-### Drawbridge
+### Drawbridge (built)
 
 - **Move:** Pull ×3. **Cue:** "Pull the rope three times!"
 - **Scene:** the knight stands at the end of a raised drawbridge beside a big rope wheel.
 - **Playback:** each pull lowers the bridge one notch, with a creak and a chain rattle. After the third, the bridge thumps down and the knight walks across.
 - **Reminders:** "One more pull!" / "Two more pulls!"
 
-### Castle well
+### Castle well (built)
 
 - **Move:** Pull ×2. **Cue:** "Pull the rope two times!"
 - **Scene:** a well with a rope and bucket. The exit key glints at the bottom.
 - **Playback:** the bucket rises halfway, then all the way up with the key inside. The knight unlocks the exit.
 
-### Crank tower
+### Crank tower (built)
 
 - **Move:** Arm circles ×3. **Cue:** "Make three big circles with your arms!"
 - **Scene:** a lift platform at the bottom of a tall shaft, with a big crank handle.
 - **Playback:** each circle turns the crank once and the lift climbs one floor. It reaches the exit on the third.
 
-### Cauldron kitchen
+### Cauldron kitchen (built)
 
 - **Move:** Arm circles ×2. **Cue:** "Stir the pot! Make two big circles!"
 - **Scene:** a bubbling cauldron in front of a locked door with a potion-shaped keyhole.
 - **Playback:** the knight stirs twice; the potion goes from green to gold with a puff of sparkles. A drop on the keyhole opens the door.
 
-### Narrow ledge
+### Narrow ledge (built)
 
 - **Move:** Side step ×4. **Cue:** "Step to the side four times!"
 - **Scene:** a window ledge on the outside of the castle wall.
 - **Playback:** the knight shuffles along the ledge. Each step lights the stone underfoot, and the fourth reaches the exit window.
-- **Note:** build only after the side-step detector passes a webcam playtest.
+- **Note:** needs room to step sideways. Check at a webcam playtest that a child stays in frame.
 
-### Secret library
+### Secret library (built)
 
 - **Move:** Reach ×3. **Cue:** "Reach up high three times!"
 - **Scene:** a tall bookshelf with three glowing books on the top shelf.
 - **Playback:** the knight jumps up and tips one book per reach. After the third, the bookcase swings open.
 
-### Giant drum room
+### Giant drum room (built)
 
 - **Move:** Jump ×2. **Cue:** "Jump two times!"
 - **Scene:** a huge drum below a balcony with the exit.
 - **Playback:** the first bounce goes halfway up; the second, higher, lands on the balcony. A deep boom on each landing.
 
-### Armory
+### Armory (built)
 
 - **Move:** Squat ×3. **Cue:** "Squat down and stand up three times!"
 - **Scene:** three shield pieces on the floor below a high exit.
 - **Playback:** one piece per squat; the knight stacks them into steps and climbs to the exit.
 - **Tone:** calm, like the nursery. Good after a big-move room.
 
-### Ice hall
+### Ice hall (built)
 
 - **Move:** Lean ×2 (either side first, then the other). **Cue:** "Lean to one side, then the other!"
 - **Scene:** a polished ice floor with two ice pillars in a zig-zag.
 - **Playback:** the knight slides, swerving around the pillars in the order the child leaned.
 - **Note:** same lean rule as the clock tower ("Now lean the other way!" if the same side repeats).
 
-### Gong room
+### Gong room (built)
 
 - **Move:** Punch ×2. **Cue:** "Punch the air two times!"
 - **Scene:** a giant gong beside a stuck door.
 - **Playback:** the first bong wobbles the door; the second boom shakes it open.
 
-### Stable
+### Stable (built)
 
 - **Move:** March ×4. **Cue:** "March four steps!"
 - **Scene:** a wooden hobby horse in a courtyard. The exit gate is at the far side.
 - **Playback:** one clip-clop per step, and the knight rides across.
 - **Variety:** shares March with the gatehouse; the variety rule allows both in one run, but not back to back.
 
-### Rooftop: Sun spool (shield ring)
+### Rooftop: Sun spool (shield ring) (built)
 
 - **Move:** Arm circles ×2. **Cue:** "Make two big circles with your arms!"
 - **Playback:** the ring unwinds off the sun like thread from a spool; it's gone after the second circle.
 
-### Rooftop: Tug-of-war (shield ring)
+### Rooftop: Tug-of-war (shield ring) (built)
 
 - **Move:** Pull ×3. **Cue:** "Pull the rope three times!"
 - **Playback:** the knight lassos the ring and drags it off the sun, one heave per pull. It pops on the third.
@@ -190,10 +190,9 @@ Castle scenes join `CASTLE` in `scenes.js`; shield scenes join `SHIELDS`. Every 
 
 ## Build order
 
-1. **Done:** Clap and Freeze; Firefly hall and Nursery; picking 7 rooms from the pool under the variety rule.
-2. **Next:** Pull (Drawbridge, Castle well, Tug-of-war) and Arm circles (Crank tower, Cauldron kitchen, Sun spool), reusing the Fire & Ice circle detector. Both need a webcam playtest before release.
-3. **Reuse scenes** with existing moves (Secret library, Giant drum room, Armory, Ice hall, Gong room, Stable): art and data only, no new detector.
-4. **Last:** Side step and the Narrow ledge, after checking the room space it needs.
+All done: Clap and Freeze with their two rooms; picking 7 rooms from the pool; Pull and Arm circles with their six scenes; the six scenes that reuse existing moves; Side step and the Narrow ledge.
+
+**Before release, check at a webcam:** Pull, Arm circles and Side step (thresholds above are simulator guesses), and whether the Narrow ledge keeps a child in frame.
 
 ## Checks for each new scene or move
 

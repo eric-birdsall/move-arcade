@@ -5,7 +5,7 @@
 // back afterwards (step, land, outro). Scenes never pick what comes next: route.js does.
 //
 //   move    which detector counts it (sense.js): jump | march | squat | lean | punch | reach | clap
-//           | wings | freeze | pull | circle  (wings and freeze are held: one star per second)
+//           | wings | freeze | pull | circle | step  (wings and freeze are held: one star per second)
 //   target  how many stars (repetitions, or seconds held)
 //   step    seconds of knight playback per accepted action
 //   land    fraction of a step at which it lands (a star flashes, a chime plays)
@@ -16,7 +16,7 @@
 
 // Every castle scene. Each adventure plays CLIMB of them (route.js picks which).
 export const CASTLE = ['moat', 'gatehouse', 'tunnel', 'clock', 'wall', 'wing', 'bridge', 'fireflies', 'nursery',
-  'drawbridge', 'well', 'crank', 'cauldron'];
+  'drawbridge', 'well', 'crank', 'cauldron', 'library', 'drum', 'armory', 'ice', 'gong', 'stable', 'ledge'];
 // What to say after near misses: the move almost counted. One line per move.
 export const ALMOST = {
   jump: 'So close! Jump a little higher!',
@@ -30,6 +30,7 @@ export const ALMOST = {
   freeze: 'So close! Stay very, very still!',
   pull: 'So close! Pull all the way down!',
   circle: 'So close! Make a big, round circle!',
+  step: 'So close! Take a bigger step to the side!',
 };
 
 export const CLIMB = 7; // castle rooms per adventure = pennant slots on the map
@@ -130,6 +131,55 @@ export const SCENES = {
     remind: { 1: 'One more circle!', 2: 'Stir the pot! Make two big circles!' },
     step: 1.5, land: 0.7, lead: 1.1, outro: 1.3,
     praise: 'Magic potion! The door is open!',
+  },
+  library: {
+    kind: 'castle', move: 'reach', target: 3,
+    cue: 'Reach up high three times!',
+    remind: { 1: 'One more reach!', 2: 'Two more reaches!', 3: 'Reach up high three times!' },
+    step: 1.1, land: 0.55, lead: 1.1, outro: 1.2,
+    praise: 'A secret door! Books are magic!',
+  },
+  drum: {
+    kind: 'castle', move: 'jump', target: 2,
+    cue: 'Jump two times!',
+    remind: { 1: 'One more jump!', 2: 'Jump two times!' },
+    step: 1.1, land: 0.85, lead: 1.1, outro: 0.5,
+    praise: 'Boom, boom! What a bounce!',
+  },
+  armory: {
+    kind: 'castle', move: 'squat', target: 3,
+    cue: 'Squat down and stand up three times!',
+    remind: { 1: 'One more squat!', 2: 'Two more squats!', 3: 'Squat down and stand up three times!' },
+    step: 1.2, land: 0.6, lead: 1.1, outro: 1.3,
+    praise: 'Shield steps! Up we go!',
+  },
+  ice: {
+    kind: 'castle', move: 'lean', target: 2,
+    cue: 'Lean to one side, then the other!',
+    remind: { 1: 'Now lean the other way!', 2: 'Lean to one side, then the other!' },
+    step: 1.4, land: 0.5, lead: 1.1, outro: 0.7,
+    praise: 'Wheee! Slippery slide!',
+  },
+  gong: {
+    kind: 'castle', move: 'punch', target: 2,
+    cue: 'Punch the air two times!',
+    remind: { 1: 'One more punch!', 2: 'Punch the air two times!' },
+    step: 1.3, land: 0.4, lead: 1.1, outro: 1.0,
+    praise: 'Bong! The door shook open!',
+  },
+  stable: {
+    kind: 'castle', move: 'march', target: 4,
+    cue: 'March four steps!',
+    remind: { 1: 'One more step!', 2: 'Two more steps!', 3: 'Three more steps!', 4: 'March four steps!' },
+    step: 0.75, land: 0.6, lead: 1.1, outro: 0.5,
+    praise: 'Giddy up! Clip clop!',
+  },
+  ledge: {
+    kind: 'castle', move: 'step', target: 4,
+    cue: 'Step to the side four times!',
+    remind: { 1: 'One more step to the side!', 2: 'Two more steps to the side!', 3: 'Three more steps to the side!', 4: 'Step to the side four times!' },
+    step: 0.9, land: 0.7, lead: 1.1, outro: 0.5,
+    praise: 'Steady, steady! We made it!',
   },
 
   // ---------- the rooftop: three shield rings, then the sunbeam ----------
