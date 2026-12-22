@@ -32,7 +32,7 @@ const HOLD_TRYING = 0.4;
 const ALMOST_GAP_S = 6; // "So close!" is said at most this often
 const ALMOST_HOLD_S = 2.5; // hold moves: almost holding this long, then "So close!"
 export const HELP_AFTER_S = 15; // no star for this long: the grown-up help button shows
-export const SKIP_AFTER_S = 10; // this long into the child's turn: the grown-up skip button shows
+export const SKIP_AFTER_S = 10; // this long into the child's turn: the Skip Scene button shows
 
 export class Turn {
   // opts: { kid, firstRemind (s), nextRemind (s) }
@@ -116,10 +116,10 @@ export class Turn {
   // Whether the grown-up help button should show: the child's turn, and no star for a while.
   get helpOpen() { return this.phase === 'input' && this.stall >= HELP_AFTER_S; }
 
-  // Whether the grown-up skip button should show: this long into the child's turn.
+  // Whether the Skip Scene button should show: this long into the child's turn.
   get skipOpen() { return this.phase === 'input' && this.t >= SKIP_AFTER_S; }
 
-  // A grown-up skips the rest of this scene (the skip button): every star left fills at once and
+  // Skips the rest of this scene (the Skip Scene button): every star left fills at once and
   // the knight plays his steps as usual, so the route, pennant and rings carry on as normal.
   // Ignored outside the child's turn and before the button shows.
   skip() {

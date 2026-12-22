@@ -168,8 +168,11 @@ export const tinyKnight = {
 
   get drawsHands() {
     const s = this.engine?.state;
-    return (s === 'running' || s === 'grace') && this.mode !== 'end';
+    // While Skip Scene shows, the engine draws the hand cursors so the child can aim at it.
+    return (s === 'running' || s === 'grace') && this.mode !== 'end' && !this.skipShown;
   },
+
+  get skipShown() { return this.mode === 'stop' && !(this.entryT > 0) && !!this.turn?.skipOpen; },
 
   start(engine) {
     this.engine = engine;
@@ -189,18 +192,18 @@ export const tinyKnight = {
       if (this.mode === 'stop' && this.turn?.helpOpen) this.turn.help();
     });
     engine.ui.gameLayer.appendChild(this.helpBtn);
-    // Grown-up skip: 10 s into the child's turn in any scene, a real tap or click finishes the
-    // scene (for playtesting a move that doesn't read well yet). Same no-hover rule.
+    // Skip Scene: 10 s into the child's turn in any scene. The child holds a hand over it (the
+    // arcade's usual dwell), or anyone clicks or taps it. Dwell only: a punch or a clap crossing
+    // it never skips. Absolute, not fixed: hover.js can't see fixed elements.
     this.skipBtn = document.createElement('button');
     this.skipBtn.type = 'button';
-    this.skipBtn.className = 'tk-skip';
-    this.skipBtn.textContent = 'Grown-ups: skip this scene ⏭';
-    this.skipBtn.style.cssText = this.helpBtn.style.cssText;
-    this.skipBtn.style.right = 'auto';
-    this.skipBtn.style.left = '16px'; // the other corner from the help button
-    this.skipBtn.addEventListener('pointerdown', (e) => {
-      if (!e.isTrusted) return;
-      e.preventDefault();
+    this.skipBtn.className = 'ma-btn tk-skip';
+    this.skipBtn.dataset.hover = '';
+    this.skipBtn.dataset.dwellOnly = '';
+    this.skipBtn.dataset.say = 'Skip Scene';
+    this.skipBtn.innerHTML = '<span>Skip Scene</span>';
+    this.skipBtn.style.cssText = 'position:absolute;left:16px;bottom:16px;display:none;min-width:0;min-height:96px;padding:14px 28px;font-size:28px';
+    this.skipBtn.addEventListener('click', () => {
       if (this.mode === 'stop' && this.turn?.skipOpen) this.turn.skip();
     });
     engine.ui.gameLayer.appendChild(this.skipBtn);
@@ -301,7 +304,7 @@ export const tinyKnight = {
     this.demoPulse = Math.max(0, this.demoPulse - dt);
     this.wiggle = Math.max(0, this.wiggle - dt);
     if (this.helpBtn) this.helpBtn.style.display = this.mode === 'stop' && !(this.entryT > 0) && this.turn?.helpOpen ? 'block' : 'none';
-    if (this.skipBtn) this.skipBtn.style.display = this.mode === 'stop' && !(this.entryT > 0) && this.turn?.skipOpen ? 'block' : 'none';
+    if (this.skipBtn) this.skipBtn.style.display = this.skipShown ? '' : 'none';
     this._updateParts(dt);
 
     if (this.mode === 'opening') {

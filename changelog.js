@@ -6,7 +6,7 @@ export const CHANGELOG = [
     time: '2026-12-23T14:00:00-07:00',
     title: 'Tiny Knight: skip a scene',
     items: [
-      'Ten seconds into a turn, a "skip this scene" button for grown-ups shows at the bottom left. The knight finishes the scene and the adventure carries on.',
+      'Ten seconds into a turn, a "Skip Scene" button shows at the bottom left. Hold a hand over it, or tap it. The knight finishes the scene and the adventure carries on.',
       'Fixed: the "count a move" button for grown-ups now also shows in the first rooftop scene.',
     ],
   },

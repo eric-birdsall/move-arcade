@@ -448,7 +448,7 @@ const rep = (b, n) => Array(n).fill(b);
   ok(w.stars === 1, 'a grown-up can help while the child is out of view');
 }
 {
-  // Grown-up skip: shows 10 s into the child's turn, in every scene, and finishes it as usual.
+  // Skip Scene: shows 10 s into the child's turn, in every scene, and finishes it as usual.
   const t = new Turn('moat');
   run(t, 1.4);
   run(t, 2, once(() => REP));
