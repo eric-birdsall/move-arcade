@@ -178,8 +178,11 @@ export const tinyKnight = {
 
   get drawsHands() {
     const s = this.engine?.state;
-    return (s === 'running' || s === 'grace') && this.mode !== 'end';
+    // While Skip Scene shows, the engine draws the hand cursors so the child can aim at it.
+    return (s === 'running' || s === 'grace') && this.mode !== 'end' && !this.skipShown;
   },
+
+  get skipShown() { return this.mode === 'stop' && !(this.entryT > 0) && !!this.turn?.skipOpen; },
 
   start(engine) {
     this.engine = engine;
@@ -199,6 +202,21 @@ export const tinyKnight = {
       if (this.mode === 'stop' && this.turn?.helpOpen) this.turn.help();
     });
     engine.ui.gameLayer.appendChild(this.helpBtn);
+    // Skip Scene: 10 s into the child's turn in any scene. The child holds a hand over it (the
+    // arcade's usual dwell), or anyone clicks or taps it. Dwell only: a punch or a clap crossing
+    // it never skips. Absolute, not fixed: hover.js can't see fixed elements.
+    this.skipBtn = document.createElement('button');
+    this.skipBtn.type = 'button';
+    this.skipBtn.className = 'ma-btn tk-skip';
+    this.skipBtn.dataset.hover = '';
+    this.skipBtn.dataset.dwellOnly = '';
+    this.skipBtn.dataset.say = 'Skip Scene';
+    this.skipBtn.innerHTML = '<span>Skip Scene</span>';
+    this.skipBtn.style.cssText = 'position:absolute;left:16px;bottom:16px;display:none;min-width:0;min-height:96px;padding:14px 28px;font-size:28px';
+    this.skipBtn.addEventListener('click', () => {
+      if (this.mode === 'stop' && this.turn?.skipOpen) this.turn.skip();
+    });
+    engine.ui.gameLayer.appendChild(this.skipBtn);
     // The 3D rooms (loading since the module loaded). The opening waits up to WORLD_WAIT_S for
     // them; if this computer can't do WebGL, or with ?flat=1, the 2D drawings are used.
     this.world = null;
@@ -216,6 +234,7 @@ export const tinyKnight = {
 
   stop() {
     this.helpBtn?.remove();
+    this.skipBtn?.remove();
     removeEventListener('keydown', this._onKey);
     removeEventListener('keyup', this._onKey);
   },
@@ -295,7 +314,8 @@ export const tinyKnight = {
     this.badgePop = Math.max(0, this.badgePop - dt * 2.5);
     this.demoPulse = Math.max(0, this.demoPulse - dt);
     this.wiggle = Math.max(0, this.wiggle - dt);
-    if (this.helpBtn) this.helpBtn.style.display = this.mode === 'stop' && !this.entryT && this.turn?.helpOpen ? 'block' : 'none';
+    if (this.helpBtn) this.helpBtn.style.display = this.mode === 'stop' && !(this.entryT > 0) && this.turn?.helpOpen ? 'block' : 'none';
+    if (this.skipBtn) this.skipBtn.style.display = this.skipShown ? '' : 'none';
     this._updateParts(dt);
 
     if (this.mode === 'opening') {
@@ -387,8 +407,9 @@ export const tinyKnight = {
         sfx.star(e.n);
         this._sparkle(this.starPos?.[e.n - 1]);
         this.nearShow = 0;
-        // The safety net counted it: praise the effort (a grown-up's tap just counts).
-        say(e.helped === 'trying' ? 'Great try! That counts!' : NUM[e.n], { force: true });
+        // The safety net counted it: praise the effort (a grown-up's tap just counts). A skip
+        // fills every star at once without counting them out loud.
+        if (e.helped !== 'skip') say(e.helped === 'trying' ? 'Great try! That counts!' : NUM[e.n], { force: true });
         break;
       case 'miss':
         this.wiggle = 0.6;

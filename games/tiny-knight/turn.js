@@ -32,6 +32,7 @@ const HOLD_TRYING = 0.4;
 const ALMOST_GAP_S = 6; // "So close!" is said at most this often
 const ALMOST_HOLD_S = 2.5; // hold moves: almost holding this long, then "So close!"
 export const HELP_AFTER_S = 15; // no star for this long: the grown-up help button shows
+export const SKIP_AFTER_S = 10; // this long into the child's turn: the Skip Scene button shows
 
 export class Turn {
   // opts: { kid, firstRemind (s), nextRemind (s) }
@@ -62,6 +63,7 @@ export class Turn {
     this.almostAt = -99;
     this.stall = 0; // seconds of input since the last star (resting included)
     this.helpAsk = false;
+    this.skipAsk = false;
   }
 
   get target() { return this.s.target; }
@@ -114,6 +116,16 @@ export class Turn {
   // Whether the grown-up help button should show: the child's turn, and no star for a while.
   get helpOpen() { return this.phase === 'input' && this.stall >= HELP_AFTER_S; }
 
+  // Whether the Skip Scene button should show: this long into the child's turn.
+  get skipOpen() { return this.phase === 'input' && this.t >= SKIP_AFTER_S; }
+
+  // Skips the rest of this scene (the Skip Scene button): every star left fills at once and
+  // the knight plays his steps as usual, so the route, pennant and rings carry on as normal.
+  // Ignored outside the child's turn and before the button shows.
+  skip() {
+    if (this.skipOpen) this.skipAsk = true;
+  }
+
   // A grown-up counts one move for the child (the help button). Ignored outside the child's turn.
   help() {
     if (this.phase === 'input') this.helpAsk = true;
@@ -137,7 +149,7 @@ export class Turn {
     this.clock += dt;
     const s = this.s;
     if (this.phase === 'input' || this.phase === 'watch') this._steps(dt, ev);
-    if (away && this.phase === 'input' && !this.helpAsk) return ev;
+    if (away && this.phase === 'input' && !this.helpAsk && !this.skipAsk) return ev;
     switch (this.phase) {
       case 'intro':
         if (this.t >= INTRO_S) this._go('input', ev, { text: s.cue });
@@ -173,9 +185,16 @@ export class Turn {
             ev.push({ type: 'star', n: this.stars, dir });
           }
         }
+        if (this.skipAsk) {
+          this.skipAsk = false;
+          while (this.stars < this.target) this._give(ev, 'skip');
+          ev.push({ type: 'skip' });
+          progress = true;
+        }
         const starred = ev.some((e) => e.type === 'star');
         const k = this.kid ? 1 : 0;
-        if (this.helpAsk && !starred) { this._give(ev, 'grown-up'); progress = true; }
+        if (this.stars >= this.target) { /* full: nothing more to give */ }
+        else if (this.helpAsk && !starred) { this._give(ev, 'grown-up'); progress = true; }
         else if (!starred && !away) {
           // The safety net: count the move for a child who keeps trying.
           if (s.hold) {

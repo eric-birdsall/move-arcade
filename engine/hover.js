@@ -3,6 +3,7 @@
 // Closing an open hand into a fist over a button selects it straight away (when the hand tracker is on).
 // A hand that is already a fist doesn't dwell, so painting or swiping with a fist never picks a button by accident.
 // Open-hand dwell remains available alongside fist selection.
+// A [data-dwell-only] button ignores the fist shortcut (for a button on screen during play, where a punch may cross it).
 // Mouse clicks and taps still work normally because these are ordinary buttons.
 
 const PAD = 14; // forgiving hit area around buttons (px)
@@ -43,7 +44,7 @@ export class HoverSelect {
     const el = hit?.el || null;
     // A fist closing over a button: select now, no waiting.
     const grab = points.find((p) => p.grab && hit && this._over(el, p));
-    if (grab && this.cooldown <= 0) {
+    if (grab && this.cooldown <= 0 && !('dwellOnly' in el.dataset)) {
       if (el !== this.current) { this._clear(); this.current = el; el.classList.add('ma-hover'); }
       return this._select(el);
     }
