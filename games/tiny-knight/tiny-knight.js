@@ -189,6 +189,21 @@ export const tinyKnight = {
       if (this.mode === 'stop' && this.turn?.helpOpen) this.turn.help();
     });
     engine.ui.gameLayer.appendChild(this.helpBtn);
+    // Grown-up skip: 10 s into the child's turn in any scene, a real tap or click finishes the
+    // scene (for playtesting a move that doesn't read well yet). Same no-hover rule.
+    this.skipBtn = document.createElement('button');
+    this.skipBtn.type = 'button';
+    this.skipBtn.className = 'tk-skip';
+    this.skipBtn.textContent = 'Grown-ups: skip this scene ⏭';
+    this.skipBtn.style.cssText = this.helpBtn.style.cssText;
+    this.skipBtn.style.right = 'auto';
+    this.skipBtn.style.left = '16px'; // the other corner from the help button
+    this.skipBtn.addEventListener('pointerdown', (e) => {
+      if (!e.isTrusted) return;
+      e.preventDefault();
+      if (this.mode === 'stop' && this.turn?.skipOpen) this.turn.skip();
+    });
+    engine.ui.gameLayer.appendChild(this.skipBtn);
     // The 3D rooms load in the background; until they're ready (or if this computer can't do
     // WebGL, or ?flat=1) the 2D drawings are used.
     this.world = null;
@@ -205,6 +220,7 @@ export const tinyKnight = {
 
   stop() {
     this.helpBtn?.remove();
+    this.skipBtn?.remove();
     removeEventListener('keydown', this._onKey);
     removeEventListener('keyup', this._onKey);
   },
@@ -284,7 +300,8 @@ export const tinyKnight = {
     this.badgePop = Math.max(0, this.badgePop - dt * 2.5);
     this.demoPulse = Math.max(0, this.demoPulse - dt);
     this.wiggle = Math.max(0, this.wiggle - dt);
-    if (this.helpBtn) this.helpBtn.style.display = this.mode === 'stop' && !this.entryT && this.turn?.helpOpen ? 'block' : 'none';
+    if (this.helpBtn) this.helpBtn.style.display = this.mode === 'stop' && !(this.entryT > 0) && this.turn?.helpOpen ? 'block' : 'none';
+    if (this.skipBtn) this.skipBtn.style.display = this.mode === 'stop' && !(this.entryT > 0) && this.turn?.skipOpen ? 'block' : 'none';
     this._updateParts(dt);
 
     if (this.mode === 'opening') {
@@ -373,8 +390,9 @@ export const tinyKnight = {
         sfx.star(e.n);
         this._sparkle(this.starPos?.[e.n - 1]);
         this.nearShow = 0;
-        // The safety net counted it: praise the effort (a grown-up's tap just counts).
-        say(e.helped === 'trying' ? 'Great try! That counts!' : NUM[e.n], { force: true });
+        // The safety net counted it: praise the effort (a grown-up's tap just counts). A skip
+        // fills every star at once without counting them out loud.
+        if (e.helped !== 'skip') say(e.helped === 'trying' ? 'Great try! That counts!' : NUM[e.n], { force: true });
         break;
       case 'miss':
         this.wiggle = 0.6;

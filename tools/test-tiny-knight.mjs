@@ -448,6 +448,35 @@ const rep = (b, n) => Array(n).fill(b);
   ok(w.stars === 1, 'a grown-up can help while the child is out of view');
 }
 {
+  // Grown-up skip: shows 10 s into the child's turn, in every scene, and finishes it as usual.
+  const t = new Turn('moat');
+  run(t, 1.4);
+  run(t, 2, once(() => REP));
+  run(t, 7);
+  t.skip(); run(t, 0.1);
+  ok(!t.skipOpen && t.stars === 1, 'no skip button, and skip() does nothing, before 10 s');
+  run(t, 1.2);
+  ok(t.skipOpen, 'the skip button shows 10 s into the child\'s turn, even after a star');
+  t.skip();
+  let ev = run(t, 0.05);
+  ok(t.stars === 3 && t.phase === 'watch' && ev.filter((e) => e.type === 'star' && e.helped === 'skip').length === 2 && !t.skipOpen, 'a skip fills the stars left and the knight takes over');
+  ev = [...ev, ...run(t, 30)];
+  ok(t.landed === 3 && ev.filter((e) => e.type === 'done').length === 1, 'the knight still makes each landing once, and the scene reports done once');
+  let bad = [];
+  for (const id of Object.keys(SCENES)) {
+    const u = new Turn(id, { kid: true });
+    run(u, 1.4 + 10.1);
+    u.skip();
+    u.update(FPS, null, { away: true }); // works with the child out of view too
+    const e = run(u, 40);
+    if (e.filter((x) => x.type === 'done').length !== 1 || u.landed !== u.target) bad.push(id);
+  }
+  ok(!bad.length, `every scene can be skipped and finishes normally ${bad}`);
+  const l = new Turn('clock');
+  run(l, 11.5); l.skip(); run(l, 0.05);
+  ok(l.actions.map((a) => a.dir).join() === '-1,1', `a skipped lean scene leans one way, then the other (${l.actions.map((a) => a.dir)})`);
+}
+{
   // Pull: a hand up on the rope, then down to the chest. Either hand; both together count once.
   const mv = new Moves();
   const one = feed(mv, 'pull', [body(), body({ rw: 'up' }), body({ rw: 'up' }), body({ rw: 'down' })], {});
