@@ -18,6 +18,7 @@ import { say } from '../../engine/voice.js';
 import { saveResult, topScores } from '../../engine/storage.js';
 import { readLimbs, limbLift, CrossCrawl, ARM, KNEE } from './sense.js';
 import * as D from './draw.js';
+import { drawCameraPreview, cameraPreviewHeight } from '../../engine/camera-preview.js';
 
 const ID = 'robot-walker';
 const STEP = 120; // picture px per step
@@ -25,6 +26,8 @@ const BEAT = 0.85; // marching-band drum, seconds per beat
 const WARM = 4;
 const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const words = (n) => ONES[n] ?? String(n);
+// Limbs on the camera preview, in Bolt's colours: pair 0 orange (right arm + left leg), pair 1 blue.
+const CAM_TRACES = [[[12, 14, 16], D.ORANGE], [[23, 25, 27], D.ORANGE], [[11, 13, 15], D.BLUE], [[24, 26, 28], D.BLUE]];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -440,6 +443,9 @@ export const robotWalker = {
     const lifted = this.L ? { arm: this.tracker.armUp, knee: this.tracker.kneeUp } : null;
     D.mirrorFigure(c, VW - fw - 20, 650 - fh - 20, fw, fh, p?.lm, p?.metrics, this.phase === 'warm' || this.phase === 'walk' || this.phase === 'intro' ? this._want : -1, now, lifted);
     if (this.armsOnly) D.label(c, 'arms only', VW - fw / 2 - 20, 650 - 38, 18, '#fff'); // lowercase, not spoken
+    // Above it, the real camera picture, so the player can see if their knees are in view.
+    const ph = cameraPreviewHeight(this.engine, input, fw);
+    if (ph) drawCameraPreview(c, this.engine, input, VW - fw - 20, 650 - fh - 20 - ph - 12, fw, { ok: !this.armsOnly, traces: CAM_TRACES });
 
     // Marching band beat.
     if (this._band) {

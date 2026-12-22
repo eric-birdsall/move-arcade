@@ -3,7 +3,7 @@
 
 export const CHANGELOG = [
   {
-    time: '2026-12-23T14:00:00-07:00',
+    time: '2026-12-22T16:36:00-07:00',
     title: 'Tiny Knight: skip a scene',
     items: [
       'Ten seconds into a turn, a "Skip Scene" button shows at the bottom left. Hold a hand over it, or tap it. The knight finishes the scene and the adventure carries on.',
@@ -11,7 +11,16 @@ export const CHANGELOG = [
     ],
   },
   {
-    time: '2026-12-23T10:00:00-07:00',
+    time: '2026-12-21T13:45:00-07:00',
+    title: 'Tiny Knight: a natural voice on the menu, and 3D from the start',
+    items: [
+      'On the menu, Tiny Knight’s name and how to play are spoken in the same friendly voice as the game.',
+      'The castle loads while the How to play card is up, so the dragon’s opening is in 3D from the first moment.',
+      'A new menu picture shows the 3D knight jumping across the moat.',
+    ],
+  },
+  {
+    time: '2026-12-21T10:37:00-07:00',
     title: 'Tiny Knight: star jumps and toe touches',
     items: [
       'Two new moves: star jumps and touching your toes.',
@@ -20,7 +29,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    time: '2026-12-22T20:00:00-07:00',
+    time: '2026-12-21T09:46:00-07:00',
     title: 'Tiny Knight: the map, opening and finale in 3D',
     items: [
       'The castle map is a 3D keep: Tiny Knight walks along stone floors and up the stairs outside, past framed pictures of the rooms.',
@@ -29,7 +38,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    time: '2026-12-22T16:00:00-07:00',
+    time: '2026-12-21T09:19:00-07:00',
     title: 'Tiny Knight: every room in 3D',
     items: [
       'All twenty castle rooms and the rooftop are now little 3D toy dioramas, lit by torches and magic arches.',
@@ -38,7 +47,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    time: '2026-12-22T10:00:00-07:00',
+    time: '2026-12-21T08:41:00-07:00',
     title: 'Tiny Knight: the knight moves when you do',
     items: [
       'Every move you make, Tiny Knight does straight away: jump once and he jumps once.',
@@ -46,7 +55,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    time: '2026-12-21T18:00:00-07:00',
+    time: '2026-12-20T20:17:00-07:00',
     title: 'Tiny Knight: a castle map between rooms',
     items: [
       'Between rooms, Tiny Knight walks along a winding path up the castle to the next room.',
@@ -55,7 +64,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    time: '2026-12-21T15:00:00-07:00',
+    time: '2026-12-20T19:41:00-07:00',
     title: 'Tiny Knight: eleven new rooms and two new shield rings',
     items: [
       'Three new moves: pull a rope, make big arm circles, and step to the side.',
@@ -65,7 +74,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    time: '2026-12-21T10:00:00-07:00',
+    time: '2026-12-20T19:09:00-07:00',
     title: 'Tiny Knight: shorter for little kids, and more fun to watch',
     items: [
       'Little kids mode climbs four castle rooms instead of seven, so the whole adventure fits a little attention span.',
@@ -100,6 +109,24 @@ export const CHANGELOG = [
       'First you move, then the knight moves! Fill the stars with jumps, marches, squats, leans, punches, reaches or wings, then watch Tiny Knight use your moves.',
       'Seven castle rooms in a different order every time, a pennant for each, then break the dragon\'s three shield rings and bring back the sun.',
       'No clock and nothing to lose: if you stop, the knight waits and shows the move again.',
+    ],
+  },
+  {
+    time: '2026-12-14T12:42:00-07:00',
+    title: 'Number Hop: see what the camera sees',
+    items: [
+      'A small camera picture sits in the bottom-left corner, so you can see if you\'ve hopped out of view.',
+      'Its border is green while the camera can see you and turns amber when it loses you.',
+      'Up close, when a lily pad sits in that corner, the picture moves to the top-left instead.',
+    ],
+  },
+  {
+    time: '2026-12-14T12:39:00-07:00',
+    title: 'Robot Walker: see what the camera sees',
+    items: [
+      'A small camera picture sits above your stick figure in the corner, with your arms and legs traced in orange and blue.',
+      'Its border is green when the camera can see your knees and turns amber when it can\'t, so you know to step back.',
+      'It stays hidden when the Camera picture setting is Hidden.',
     ],
   },
   {
