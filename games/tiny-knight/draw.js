@@ -2205,3 +2205,65 @@ export const ROOF = {
     return out;
   },
 };
+
+// ---------- the sticker book ----------
+// An open book, flat over the scene: a place for every castle room, 11 to a page. Rooms not
+// visited yet show a faint picture of what's there; a sticker is that picture in full colour, on
+// the room's own colour.
+// o: { ids: every room, have: rooms with a sticker (old ones), fresh: [{ id, k }] new ones and how
+//      far each has popped in (0..1), full: 0..1 the gold cover, k: 0..1 the book opening }
+// Returns the centre of each place, by room id.
+export function stickerBook(ctx, W, H, o) {
+  const { ids, have, fresh = [], full = 0, k = 1 } = o;
+  const bw = Math.min(W * 0.86, H * 1.5), bh = Math.min(H * 0.8, bw * 0.56), cx = W / 2, cy = H * 0.53;
+  const at = {}, newK = Object.fromEntries(fresh.map((f) => [f.id, f.k]));
+  const half = Math.ceil(ids.length / 2), cols = 3, rows = Math.ceil(half / cols);
+  ctx.save();
+  ctx.translate(cx, cy); ctx.scale(lerp(0.6, 1, ease(k)), lerp(0.6, 1, ease(k))); ctx.globalAlpha = clamp(k * 2);
+  // cover, pages, spine
+  ctx.shadowColor = full ? `rgba(253,224,71,${full})` : 'rgba(0,0,0,0.5)'; ctx.shadowBlur = H * 0.05;
+  ctx.fillStyle = full > 0.5 ? '#f59e0b' : '#6d28d9';
+  ctx.beginPath(); ctx.roundRect(-bw / 2 - H * 0.02, -bh / 2 - H * 0.02, bw + H * 0.04, bh + H * 0.04, H * 0.035); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#fef3c7';
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.roundRect(s < 0 ? -bw / 2 : 0, -bh / 2, bw / 2, bh, H * 0.02); ctx.fill(); }
+  const g = ctx.createLinearGradient(-bw * 0.05, 0, bw * 0.05, 0);
+  g.addColorStop(0, 'rgba(120,80,20,0)'); g.addColorStop(0.5, 'rgba(120,80,20,0.35)'); g.addColorStop(1, 'rgba(120,80,20,0)');
+  ctx.fillStyle = g; ctx.fillRect(-bw * 0.05, -bh / 2, bw * 0.1, bh);
+  const pw = bw / 2 - H * 0.05, cw = pw / cols, ch = (bh - H * 0.03) / rows, rad = Math.min(cw * 0.42, ch * 0.43);
+  const place = (i) => {
+    const page = i < half ? 0 : 1, j = page ? i - half : i, n = page ? ids.length - half : half;
+    const r = Math.floor(j / cols), inRow = Math.min(cols, n - r * cols), c = j % cols;
+    return { x: (page ? 0.25 : -0.25) * bw + (c - (inRow - 1) / 2) * cw, y: -bh / 2 + H * 0.015 + (r + 0.5) * ch };
+  };
+  ids.forEach((id, i) => {
+    const p = place(i);
+    at[id] = { x: cx + p.x, y: cy + p.y };
+    ctx.save(); ctx.translate(p.x, p.y);
+    ctx.fillStyle = 'rgba(146,107,45,0.14)'; ctx.strokeStyle = 'rgba(146,107,45,0.45)';
+    ctx.lineWidth = Math.max(1.5, H * 0.003); ctx.setLineDash([H * 0.01, H * 0.008]);
+    ctx.beginPath(); ctx.arc(0, 0, rad, 0, TAU); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha *= 0.25; icon(ctx, id, 0, 0, rad * 0.62);
+    ctx.restore();
+  });
+  // stickers go on top of every place, the newest last
+  const stuck = [...ids.filter((id) => have.includes(id) && newK[id] === undefined).map((id) => [id, 1, false]),
+    ...fresh.filter((f) => f.k > 0).map((f) => [f.id, f.k, true])];
+  for (const [id, sk, isNew] of stuck) {
+    const i = ids.indexOf(id), p = place(i), s = lerp(2.2, 1, ease(sk));
+    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(s, s); ctx.globalAlpha *= clamp(sk * 3);
+    ctx.rotate(((i * 7) % 5 - 2) * 0.05);
+    ctx.shadowColor = isNew ? '#facc15' : 'rgba(80,50,10,0.45)'; ctx.shadowBlur = isNew ? rad * 0.55 : rad * 0.12;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, rad * 1.02, 0, TAU); ctx.fill();
+    ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+    ctx.fillStyle = COLOUR[id]; ctx.beginPath(); ctx.arc(0, 0, rad * 0.9, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(15,12,50,0.72)'; ctx.beginPath(); ctx.arc(0, 0, rad * 0.76, 0, TAU); ctx.fill();
+    icon(ctx, id, 0, 0, rad * 0.62);
+    // a shine, like a real sticker
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = rad * 0.07; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, 0, rad * 0.83, -2.6, -1.9); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+  return at;
+}

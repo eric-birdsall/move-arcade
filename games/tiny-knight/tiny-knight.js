@@ -22,10 +22,11 @@ import { settings } from '../../engine/settings.js';
 import { Route } from './route.js';
 import { Turn } from './turn.js';
 import { Moves, readBody } from './sense.js';
-import { SCENES, ARRIVE, KID_CLIMB } from './scenes.js';
+import { SCENES, CASTLE, ARRIVE, KID_CLIMB } from './scenes.js';
+import { stickers, addSticker } from './stickers.js';
 import {
   ROOMS, ROOF, COLOUR, arriveKnight, walkMap, mapPoints, loadThumbs, knight, dragon, sun, icon, star, badge, child, castleMap, arch, pennant,
-  clamp, lerp, ease, seg,
+  stickerBook, clamp, lerp, ease, seg,
 } from './draw.js';
 
 const NUM = ['zero', 'one', 'two', 'three', 'four', 'five'];
@@ -36,6 +37,9 @@ const OPEN_S = 5.6;
 const WALK = { fade: 0.35, pop: [0.35, 0.9], walk: 0.9, stairs: 2.3, flat: 1.6, hop: 0.45, close: 0.55 };
 const ROOF_ENTRY_S = 2.8;
 const FINALE_S = 11;
+// The sticker book after the finale: it opens, each new sticker pops in, then a moment to look.
+const BOOK = { open: 0.6, first: 1.1, each: 0.6, pop: 0.35, look: 2.6 };
+const BOOK_ICON = '<svg class="ma-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 5c3.5-1.5 7-1.5 9.2.5v14C9 17.8 5.5 17.8 2 19zM22 5c-3.5-1.5-7-1.5-9.2.5v14c2.2-1.7 5.7-1.7 9.2-.5z"/></svg>';
 const bump = (k) => Math.sin(Math.PI * clamp(k));
 // How long the opening waits for the 3D rooms before it plays in 2D.
 const WORLD_WAIT_S = 4;
@@ -250,7 +254,8 @@ export const tinyKnight = {
   reset() {
     loadThumbs(Object.keys(SCENES));
     this.kid = !!this.engine.input?.kidMode || !!settings.kidMode;
-    ROUTE.newAdventure(null, { kid: this.kid });
+    ROUTE.newAdventure(null, { kid: this.kid, seen: stickers() });
+    this.newStickers = []; // rooms that earned their sticker in this adventure
     // Playtest shortcut: ?room=moat opens the first adventure in that room.
     const want = new URLSearchParams(location.search).get('room');
     if (want && SCENES[want] && !this.roomForced) {
@@ -355,6 +360,8 @@ export const tinyKnight = {
 
     if (this.mode === 'walk') { this._updateWalk(dt); return; }
 
+    if (this.mode === 'book') { this._updateBook(dt); return; }
+
     if (this.mode === 'finale') {
       this.finT += dt;
       const at = (s, fn) => { if (this.finT >= s && !this.saidOpen['f' + s]) { this.saidOpen['f' + s] = true; fn(); } };
@@ -362,7 +369,7 @@ export const tinyKnight = {
       at(1.5, () => { sfx.hic(); say('Hic!', { force: true }); });
       at(2.3, () => { sfx.morning(); say('Good morning, sun!', { force: true }); });
       at(3.2, () => sfx.hic());
-      if (this.finT >= FINALE_S) this._showEnd();
+      if (this.finT >= FINALE_S) { if (this.newStickers.length) this._startBook(this.newStickers); else this._showEnd(); }
     }
   },
 
@@ -443,6 +450,7 @@ export const tinyKnight = {
       case 'arrive':
         say(s.praise, { force: true });
         if (s.kind === 'castle') {
+          if (addSticker(turn.id)) this.newStickers.push(turn.id);
           sfx.fanfare();
           this.flyPennant = { id: turn.id, slot: this.route.pennants };
         }
@@ -527,6 +535,43 @@ export const tinyKnight = {
     this.lastKnight = this.knightAt;
   },
 
+  // The sticker book, over the daylight castle: `fresh` stickers pop in one by one. Then the end
+  // card, which can open the book again.
+  _startBook(fresh = []) {
+    this.engine.finish(null);
+    this.mode = 'book';
+    this.book = { t: 0, fresh, have: stickers(), popped: 0, at: null, said: false };
+    if (fresh.length) say('New stickers for your sticker book!', { force: true });
+  },
+
+  _updateBook(dt) {
+    const b = this.book, last = BOOK.first + b.fresh.length * BOOK.each;
+    b.t += dt;
+    while (b.popped < b.fresh.length && b.t >= BOOK.first + b.popped * BOOK.each + BOOK.pop) {
+      sfx.star(b.popped + 1);
+      this._sparkle(b.at?.[b.fresh[b.popped]], 14);
+      b.popped++;
+    }
+    const full = b.have.length === CASTLE.length;
+    if (full && !b.said && b.t >= last) {
+      b.said = true;
+      sfx.fanfare();
+      say('Your sticker book is full! You found every room in the castle!', { force: true });
+    }
+    if (b.t >= last + BOOK.look + (full ? 2.4 : 0)) this._showEnd();
+  },
+
+  _drawBook(ctx, input) {
+    this._drawFinale(ctx, input);
+    const { W, H } = input, b = this.book;
+    ctx.fillStyle = `rgba(5,7,13,${0.45 * clamp(b.t / BOOK.open)})`; ctx.fillRect(0, 0, W, H);
+    const full = b.have.length === CASTLE.length ? seg(b.t, BOOK.first + b.fresh.length * BOOK.each, BOOK.first + b.fresh.length * BOOK.each + 0.4) : 0;
+    b.at = stickerBook(ctx, W, H, {
+      ids: CASTLE, have: b.have, full, k: clamp(b.t / BOOK.open),
+      fresh: b.fresh.map((id, i) => ({ id, k: clamp((b.t - BOOK.first - i * BOOK.each) / BOOK.pop) })),
+    });
+  },
+
   _showEnd() {
     if (this.mode === 'end') return;
     this.mode = 'end';
@@ -538,6 +583,7 @@ export const tinyKnight = {
       say: 'You brought back the sun! Hooray for Tiny Knight!',
       compact: true,
       again: { onClick: () => this.reset() },
+      extra: [{ label: 'Sticker book', say: 'Sticker book', icon: BOOK_ICON, onClick: () => this._startBook() }],
     });
   },
 
@@ -574,6 +620,7 @@ export const tinyKnight = {
     if (this.mode === 'opening') this._drawOpening(ctx, input);
     else if (this.mode === 'stop') this._drawStop(ctx, input);
     else if (this.mode === 'walk') this._drawWalk(ctx, input);
+    else if (this.mode === 'book') this._drawBook(ctx, input);
     else this._drawFinale(ctx, input);
     for (const p of this.parts) {
       ctx.globalAlpha = Math.max(0, 1 - p.t / p.life);
@@ -955,7 +1002,7 @@ export const tinyKnight = {
 
   // ---------- finale: the dragon tumbles, morning returns, pan down the castle ----------
   _drawFinale(ctx, input) {
-    const { W, H } = input, t = this.time, f = this.mode === 'end' ? FINALE_S : this.finT, gy = H * 0.82;
+    const { W, H } = input, t = this.time, f = this.mode === 'end' || this.mode === 'book' ? FINALE_S : this.finT, gy = H * 0.82;
     const v = { W, H, gy, kh: H * 0.24, t };
     const floorH = H * 0.42, floors = this.route.castle.length;
     const panK = ease(seg(f, 3.8, 10.2)), pan = panK * (floors * floorH + H * 0.42);

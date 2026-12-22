@@ -36,6 +36,10 @@ export const ALMOST = {
   toes: 'So close! Reach all the way down to your toes!',
 };
 
+// The tiring moves. The rest (lean, punch, reach, clap, freeze, pull, circle, step) are a breather.
+// route.js never puts two energetic stops in a row.
+export const ENERGETIC = new Set(['jump', 'star', 'squat', 'march', 'flap', 'toes']);
+
 export const CLIMB = 7; // castle rooms per adventure = pennant slots on the map
 export const KID_CLIMB = 4; // little-kids mode: a shorter climb
 // Every shield ring scene; each adventure breaks RINGS of them (route.js picks which).

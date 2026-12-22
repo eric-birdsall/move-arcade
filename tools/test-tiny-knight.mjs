@@ -6,8 +6,9 @@
 // Sense: held punches and crouches don't repeat, either lean side can start, flight time keeps,
 // claps need the hands apart again, freeze needs real stillness, star jumps and toe touches
 // need arms down / standing tall again.
-import { Route, shuffle, varietyOk, noRepeats } from '../games/tiny-knight/route.js';
+import { Route, shuffle, varietyOk, noRepeats, paced, energetic, newRooms } from '../games/tiny-knight/route.js';
 import { Turn } from '../games/tiny-knight/turn.js';
+import { stickers, addSticker } from '../games/tiny-knight/stickers.js';
 import { Moves, wingsOut } from '../games/tiny-knight/sense.js';
 import { SCENES, CASTLE, CLIMB, KID_CLIMB, SHIELDS, RINGS, FINAL } from '../games/tiny-knight/scenes.js';
 
@@ -76,6 +77,52 @@ function picks(a, k) {
   ok(opened.size === n && last.size === n && played.size === n, `any of the ${n} rooms can open, close or appear (${opened.size}, ${last.size}, ${played.size})`);
   ok(rings.size === SHIELDS.length, `all ${SHIELDS.length} shield scenes turn up on the roof (${rings.size})`);
   ok(shuffle([1, 2, 3]).length === 3, 'shuffle keeps every item');
+}
+{
+  // Pacing: never two energetic stops in a row, from the first room to the sunbeam.
+  ok(paced(['moat', 'wall', 'tunnel']) && !paced(['moat', 'tunnel']), 'two energetic rooms in a row are not paced, apart they are');
+  const r = new Route();
+  let bad = 0;
+  for (let i = 0; i < 4000; i++) {
+    const kid = i % 2 === 1, seen = i % 4 < 2 ? null : shuffle(CASTLE).slice(0, i % (CASTLE.length + 1));
+    r.newAdventure(null, { kid, seen });
+    if (!paced(r.stops) || !varietyOk(r.castle) || !noRepeats(r.stops) || r.castle.filter(energetic).length < (kid ? 1 : 2)) bad++;
+  }
+  ok(!bad, `every adventure mixes energetic and calm stops (${bad} bad)`);
+}
+{
+  // Sticker book: new rooms are favoured, so it fills in a sensible number of adventures.
+  for (const kid of [true, false]) {
+    const climb = kid ? KID_CLIMB : CLIMB, r = new Route();
+    let worst = 0, sum = 0, short = 0;
+    for (let n = 0; n < 300; n++) {
+      let seen = [], runs = 0;
+      while (seen.length < CASTLE.length && runs < 100) {
+        r.newAdventure(null, { kid, seen });
+        const got = r.castle.filter((id) => !seen.includes(id));
+        if (!runs && got.length !== climb) short++;
+        seen = [...seen, ...got]; runs++;
+      }
+      worst = Math.max(worst, runs); sum += runs;
+    }
+    ok(!short && worst <= (kid ? 12 : 8), `${kid ? 'little' : 'big'} kids fill the book in about ${(sum / 300).toFixed(1)} adventures, ${worst} at most`);
+  }
+  const r = new Route(), seen = CASTLE.slice(0, 10);
+  let few = 0;
+  for (let i = 0; i < 500; i++) { r.newAdventure(null, { seen }); if (r.castle.filter((id) => !seen.includes(id)).length < newRooms(CLIMB)) few++; }
+  ok(!few, `with 12 rooms to find, every climb has at least ${newRooms(CLIMB)} new ones (${few})`);
+
+  ok(stickers().length === 0 && addSticker('moat') && !addSticker('moat') && stickers().join() === 'moat', 'a room gives its sticker once');
+  ok(!addSticker('crystal') && !addSticker('nope') && stickers().length === 1, 'only castle rooms have stickers');
+  const store = {};
+  globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+  addSticker('wall');
+  ok(Object.values(store).some((v) => v.includes('wall')), 'stickers are saved on this device');
+  store['moveArcade.tinyKnight.stickers'] = '["gone","ice"]';
+  ok(stickers().join() === 'ice', 'a saved room that no longer exists is left out');
+  store['moveArcade.tinyKnight.stickers'] = '{broken';
+  ok(Array.isArray(stickers()), 'a damaged save does not break the game');
+  delete globalThis.localStorage;
 }
 {
   // Shield rings: the active ring works from the outside in.
