@@ -1,0 +1,105 @@
+You saved three of six shots!
+
+...
+
+You saved three of ten shots!
+
+...
+
+You saved three of three shots!
+
+...
+
+You saved three of twelve shots!
+
+...
+
+You saved twelve of twelve shots!
+
+...
+
+You saved two of eight shots!
+
+...
+
+You saved two of eleven shots!
+
+...
+
+You saved two of five shots!
+
+...
+
+You saved two of four shots!
+
+...
+
+You saved two of nine shots!
+
+...
+
+You saved two of seven shots!
+
+...
+
+You saved two of six shots!
+
+...
+
+You saved two of ten shots!
+
+...
+
+You saved two of three shots!
+
+...
+
+You saved two of twelve shots!
+
+...
+
+You saved two of two shots!
+
+...
+
+You saved zero of eight shots!
+
+...
+
+You saved zero of eleven shots!
+
+...
+
+You saved zero of five shots!
+
+...
+
+You saved zero of four shots!
+
+...
+
+You saved zero of nine shots!
+
+...
+
+You saved zero of one shots!
+
+...
+
+You saved zero of seven shots!
+
+...
+
+You saved zero of six shots!
+
+...
+
+You saved zero of ten shots!
+
+...
+
+You saved zero of three shots!
+
+...
+
+You saved zero of twelve shots!

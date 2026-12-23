@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Move Arcade recording scripts</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 0 20px 80px; }
+  header { position: sticky; top: 0; z-index: 1; background: Canvas; padding: 16px 0 12px; border-bottom: 1px solid #8886; }
+  h1 { font-size: 22px; margin: 0; } h2 { font-size: 17px; margin: 28px 0 6px; }
+  progress { width: 100%; margin-top: 8px; }
+  .head { display: flex; align-items: center; justify-content: space-between; margin-top: 28px; } .head h2 { margin: 0; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #8883; }
+  .row label { flex: 1; } .row.done label { opacity: .55; }
+  code { font-size: 14px; } small { opacity: .7; }
+  button { font: inherit; padding: 6px 16px; min-width: 100px; cursor: pointer; }
+  textarea { font: inherit; width: 100%; box-sizing: border-box; }
+  .note { flex-basis: 100%; font-size: 14px; } .note:empty { display: none; } .bad { color: #d33; }
+  details { max-width: 340px; } pre { white-space: pre-wrap; font-size: 13px; }
+</style>
+<header>
+  <h1>Recording scripts</h1>
+  <div id="count"></div><progress id="bar"></progress>
+</header>
+<p>Copy a script, paste it into openai.fm, listen, download, and save it with the name shown. Use the same voice and Vibe every time. Save the files in <code>move-arcade/voice</code>.</p>
+<p id="status"></p>
+<p><button id="vibe">Copy Vibe</button> <small>The style text for the Vibe box</small></p>
+<section id="recorder" hidden>
+  <h2>Record with your OpenAI key</h2>
+  <p id="keyStatus"></p>
+  <p><label>Voice <select id="voice"><option value="">Pick one</option></select></label></p>
+  <p><label>Vibe<br><textarea id="vibeText" rows="5"></textarea></label></p>
+  <p><button id="all">Record everything left</button> <button id="stop" disabled>Stop</button></p>
+  <p id="progress" role="status"></p>
+</section>
+<main></main>
+<script>
+const ITEMS = /*ITEMS*/[];
+const VIBE = 'Warm, playful preschool teacher talking to a 4-year-old. Friendly and excited, never shouting. Slightly slow, very clear words. Say only the script, exactly as written. Each line is a separate recording: stay completely silent for one full second between lines.';
+const KEY = 'recording-scripts-done';
+const FOLDER = '../../'; // move-arcade/voice, as listed by the local server (tools/serve.py)
+const OTHER_NAMES = { 'batch1.wav': 'scratch-magic-1' }; // recorded before the files had set names
+const done = new Set(JSON.parse(localStorage.getItem(KEY) || '[]'));
+let uncut = new Set(); // recordings that had something missing, so they were never cut into clips
+let found = new Set(); // scripts whose recording is in the folder
+const isDone = (name) => found.has(name) || done.has(name);
+const rows = [];
+const games = []; // the button beside each game's name
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+async function copy(text, button) {
+  try { await navigator.clipboard.writeText(text); } catch {
+    const t = el('textarea', { value: text });
+    document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
+  }
+  const was = button.textContent;
+  button.textContent = 'Copied';
+  setTimeout(() => { button.textContent = was; }, 1200);
+}
+function count() {
+  const n = ITEMS.filter((i) => isDone(i.name)).length;
+  document.getElementById('count').textContent = `${n} of ${ITEMS.length} recorded`;
+  Object.assign(document.getElementById('bar'), { max: ITEMS.length, value: n });
+}
+document.getElementById('vibe').onclick = (e) => copy(VIBE, e.target);
+const main = document.querySelector('main');
+let group = '';
+for (const item of ITEMS) {
+  if (item.group !== group) {
+    group = item.group;
+    const title = group === 'common' ? 'Menu, numbers and shared lines' : group.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    const game = group;
+    const button = el('button', { className: 'game', hidden: true, onclick: () => {
+      const all = rows.filter(({ item }) => item.group === game), left = all.filter(({ item }) => !isDone(item.name));
+      recordMany(left.length ? left : all, left.length ? title : `all of ${title} again`);
+    } });
+    games.push({ game, button });
+    main.append(el('div', { className: 'head' }, el('h2', { textContent: title }), button));
+  }
+  const box = el('input', { type: 'checkbox', checked: false });
+  const row = el('div', { className: 'row' },
+    el('label', {}, box, ' ', el('code', { textContent: `${item.name}.wav` }), ' ', el('small', { textContent: `${item.n} of ${item.of}` })),
+    el('button', { textContent: 'Copy WAV name', onclick: (e) => copy(`${item.name}.wav`, e.target) }),
+    el('details', {}, el('summary', { textContent: 'Show' }), el('pre', { textContent: item.text })),
+    el('button', { textContent: 'Copy script', onclick: (e) => copy(item.text, e.target) }));
+  box.onchange = () => {
+    done[box.checked ? 'add' : 'delete'](item.name);
+    localStorage.setItem(KEY, JSON.stringify([...done]));
+    refresh();
+  };
+  const rec = el('button', { className: 'rec', hidden: true, textContent: 'Record' });
+  const note = el('div', { className: 'note' });
+  rec.onclick = () => recordOne(entry, found.has(item.name) || uncut.has(item.name));
+  row.append(rec, note);
+  const entry = { item, box, row, rec, note };
+  rows.push(entry);
+  main.append(row);
+}
+
+function refresh() {
+  for (const { item, box, row, rec } of rows) {
+    box.checked = isDone(item.name);
+    box.disabled = found.has(item.name); // the file is there: nothing to tick by hand
+    row.classList.toggle('done', box.checked);
+    rec.textContent = found.has(item.name) || uncut.has(item.name) ? 'Record again' : 'Record';
+  }
+  for (const { game, button } of games) {
+    const all = rows.filter(({ item }) => item.group === game), left = all.filter(({ item }) => !isDone(item.name)).length;
+    button.textContent = !left ? 'Record game again' : left === all.length ? 'Record whole game' : `Record the ${left} left`;
+  }
+  count();
+}
+
+// Ticks the scripts whose recordings are in the folder, by reading the server's folder listing.
+async function checkFolder() {
+  const status = document.getElementById('status');
+  try {
+    const reply = await fetch(FOLDER, { cache: 'no-store' });
+    if (!reply.ok) throw new Error(reply.status);
+    const page = new DOMParser().parseFromString(await reply.text(), 'text/html');
+    const files = [...page.querySelectorAll('a')].map((a) => decodeURIComponent(a.getAttribute('href')));
+    const names = new Set(ITEMS.map((i) => i.name));
+    found = new Set();
+    const strange = [];
+    for (const file of files.filter((f) => /\.wav$/i.test(f))) {
+      const name = OTHER_NAMES[file] || file.replace(/\.wav$/i, '');
+      if (uncut.has(name)) continue;
+      if (names.has(name)) found.add(name); else strange.push(file);
+    }
+    status.textContent = 'Ticks update by themselves as files appear in the folder.'
+      + (strange.length ? ` These file names match no script: ${strange.join(', ')}` : '');
+  } catch {
+    status.textContent = "Can't see the voice folder, so ticks won't update by themselves. Start the local server and open this page through it. Until then, tick by hand.";
+  }
+  refresh();
+}
+
+// Recording through tools/record_server.py. On the plain server these controls stay hidden.
+const VOICES = ['alloy', 'ash', 'ballad', 'cedar', 'coral', 'echo', 'fable', 'marin', 'nova', 'onyx', 'sage', 'shimmer', 'verse'];
+const CENTS_PER_MINUTE = 1.5; // a rough figure from other users; OpenAI bills by audio token
+const $ = (id) => document.getElementById(id);
+let working = false, stopping = false, seconds = 0;
+
+$('voice').append(...VOICES.map((v) => el('option', { value: v, textContent: v[0].toUpperCase() + v.slice(1) })));
+$('voice').value = localStorage.getItem('recording-voice') || 'marin';
+$('voice').onchange = () => localStorage.setItem('recording-voice', $('voice').value);
+$('vibeText').value = localStorage.getItem('recording-vibe') || VIBE;
+$('vibeText').onchange = () => localStorage.setItem('recording-vibe', $('vibeText').value);
+
+function setWorking(on) {
+  working = on;
+  $('all').disabled = on;
+  $('stop').disabled = !on;
+  $('voice').disabled = $('vibeText').disabled = on;
+  for (const { rec } of rows) rec.disabled = on;
+  for (const { button } of games) button.disabled = on;
+}
+function say(note, text, bad = false) { note.textContent = text; note.classList.toggle('bad', bad); }
+
+// Returns false when there's no point carrying on (no key, no credit, no voice picked).
+async function send({ item, note }, redo) {
+  say(note, 'Recording and checking, a few phrases at a time…');
+  let data, ok = false;
+  try {
+    const reply = await fetch('/api/record', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: item.name, voice: $('voice').value, vibe: $('vibeText').value, redo }) });
+    ok = reply.ok;
+    data = await reply.json();
+  } catch { data = { error: "The recording server isn't answering." }; }
+  if (!ok) { say(note, data.error, true); return false; }
+  seconds += data.seconds;
+  if (data.check) uncut.add(item.name); else uncut.delete(item.name);
+  $('progress').textContent = `${(seconds / 60).toFixed(1)} minutes recorded since you opened the page, very roughly $${(seconds / 60 * CENTS_PER_MINUTE / 100).toFixed(2)}.`;
+  say(note, data.check ? `Recorded, but not cut. Listen, then record it again if needed: ${data.check}` : `Recorded and cut (${Math.round(data.seconds)} s).${data.listen?.length ? ` Unusual length, worth a listen: ${data.listen.join(' ')}` : ''}`, !!data.check);
+  note.append(el('br'), el('audio', { controls: true, preload: 'none', src: `${FOLDER}${item.name}.wav?${Date.now()}` }));
+  await checkFolder();
+  return true;
+}
+function ready() {
+  if ($('voice').value) return true;
+  $('progress').textContent = 'Pick a voice first.';
+  $('voice').focus();
+  return false;
+}
+async function recordOne(entry, redo) {
+  if (working || !ready()) return;
+  setWorking(true);
+  try { await send(entry, redo); } finally { setWorking(false); }
+}
+// Records the entries one after another. A recording that's already there is replaced.
+async function recordMany(entries, what) {
+  if (working || !ready() || !entries.length) return;
+  const n = entries.length === 1 ? '1 script' : `${entries.length} scripts`;
+  if (!confirm(`Record ${what} (${n}) with the ${$('voice').value} voice? This uses your OpenAI credit.`)) return;
+  setWorking(true);
+  stopping = false;
+  try {
+    for (const entry of entries) if (stopping || !(await send(entry, found.has(entry.item.name) || uncut.has(entry.item.name)))) break;
+  } finally { setWorking(false); }
+}
+$('all').onclick = () => recordMany(rows.filter(({ item }) => !isDone(item.name)), 'everything left');
+$('stop').onclick = () => { stopping = true; $('stop').disabled = true; };
+
+async function checkRecorder() {
+  let status = null;
+  try {
+    const reply = await fetch('/api/status');
+    if (reply.ok) status = await reply.json();
+  } catch {}
+  $('recorder').hidden = !status;
+  for (const { rec } of rows) rec.hidden = !status;
+  for (const { button } of games) button.hidden = !status;
+  uncut = new Set(status?.uncut);
+  for (const { item, note } of rows) if (uncut.has(item.name)) say(note, 'This recording had something missing, so it needs recording again.', true);
+  await checkFolder();
+  if (status) $('keyStatus').textContent = status.key ? 'API key found.' : 'No API key saved yet. Save it in the Keychain, then reload this page.';
+}
+
+refresh();
+checkFolder();
+checkRecorder();
+setInterval(checkFolder, 4000);
+addEventListener('focus', checkFolder);
+</script>
+</html>

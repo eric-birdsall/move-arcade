@@ -1,0 +1,37 @@
+You got six bananas!
+
+...
+
+You got sixteen bananas!
+
+...
+
+You got ten bananas!
+
+...
+
+You got thirteen bananas!
+
+...
+
+You got three bananas!
+
+...
+
+You got twelve bananas!
+
+...
+
+You got twenty bananas!
+
+...
+
+You got two bananas!
+
+...
+
+You got zero bananas!
+
+...
+
+You won the race!

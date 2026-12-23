@@ -1,0 +1,105 @@
+nine is to your left!
+
+...
+
+nine is to your right!
+
+...
+
+nine is up high!
+
+...
+
+nineteen hops!
+
+...
+
+nineteen is.
+
+...
+
+Now hop to one less than eight!
+
+...
+
+Now hop to one less than eighteen!
+
+...
+
+Now hop to one less than eleven!
+
+...
+
+Now hop to one less than fifteen!
+
+...
+
+Now hop to one less than five!
+
+...
+
+Now hop to one less than four!
+
+...
+
+Now hop to one less than fourteen!
+
+...
+
+Now hop to one less than nine!
+
+...
+
+Now hop to one less than nineteen!
+
+...
+
+Now hop to one less than one!
+
+...
+
+Now hop to one less than seven!
+
+...
+
+Now hop to one less than seventeen!
+
+...
+
+Now hop to one less than six!
+
+...
+
+Now hop to one less than sixteen!
+
+...
+
+Now hop to one less than ten!
+
+...
+
+Now hop to one less than thirteen!
+
+...
+
+Now hop to one less than three!
+
+...
+
+Now hop to one less than twelve!
+
+...
+
+Now hop to one less than twenty!
+
+...
+
+Now hop to one less than two!
+
+...
+
+Now hop to one less than zero!
+
+...
+
+Now hop to one more than eight!

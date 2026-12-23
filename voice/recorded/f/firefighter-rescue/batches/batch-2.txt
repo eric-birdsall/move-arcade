@@ -1,0 +1,9 @@
+You rescued two cats!
+
+...
+
+You rescued zero cats!
+
+...
+
+Your move.

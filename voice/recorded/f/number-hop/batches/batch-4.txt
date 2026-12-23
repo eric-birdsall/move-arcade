@@ -1,0 +1,157 @@
+Hop to six plus three!
+
+...
+
+Hop to six plus two!
+
+...
+
+Hop to six!
+
+...
+
+Hop to sixteen!
+
+...
+
+Hop to ten!
+
+...
+
+Hop to thirteen!
+
+...
+
+Hop to three plus five!
+
+...
+
+Hop to three plus four!
+
+...
+
+Hop to three plus one!
+
+...
+
+Hop to three plus six!
+
+...
+
+Hop to three plus three!
+
+...
+
+Hop to three plus two!
+
+...
+
+Hop to three!
+
+...
+
+Hop to twelve!
+
+...
+
+Hop to twenty!
+
+...
+
+Hop to two plus five!
+
+...
+
+Hop to two plus four!
+
+...
+
+Hop to two plus one!
+
+...
+
+Hop to two plus seven!
+
+...
+
+Hop to two plus six!
+
+...
+
+Hop to two plus three!
+
+...
+
+Hop to two plus two!
+
+...
+
+Hop to two!
+
+...
+
+Hop to zero!
+
+...
+
+It's.
+
+...
+
+It's behind you!
+
+...
+
+It's down low!
+
+...
+
+It's in front of you!
+
+...
+
+It's on your left!
+
+...
+
+It's on your right!
+
+...
+
+It's to your left!
+
+...
+
+It's to your right!
+
+...
+
+It's up high!
+
+...
+
+nine hops!
+
+...
+
+nine is.
+
+...
+
+nine is behind you!
+
+...
+
+nine is down low!
+
+...
+
+nine is in front of you!
+
+...
+
+nine is on your left!
+
+...
+
+nine is on your right!

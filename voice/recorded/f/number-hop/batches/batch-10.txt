@@ -1,0 +1,169 @@
+six is on your left!
+
+...
+
+six is on your right!
+
+...
+
+six is to your left!
+
+...
+
+six is to your right!
+
+...
+
+six is up high!
+
+...
+
+six plus one is seven!
+
+...
+
+six plus three is nine!
+
+...
+
+six plus two is eight!
+
+...
+
+sixteen hops!
+
+...
+
+sixteen is.
+
+...
+
+Stand still on the middle lily pad!
+
+...
+
+Super hop!
+
+...
+
+ten hops!
+
+...
+
+ten is.
+
+...
+
+ten is behind you!
+
+...
+
+ten is down low!
+
+...
+
+ten is in front of you!
+
+...
+
+ten is on your left!
+
+...
+
+ten is on your right!
+
+...
+
+ten is to your left!
+
+...
+
+ten is to your right!
+
+...
+
+ten is up high!
+
+...
+
+That's eight.
+
+...
+
+That's eighteen.
+
+...
+
+That's eleven.
+
+...
+
+That's fifteen.
+
+...
+
+That's five.
+
+...
+
+That's four.
+
+...
+
+That's fourteen.
+
+...
+
+That's nine.
+
+...
+
+That's nineteen.
+
+...
+
+That's one.
+
+...
+
+That's seven.
+
+...
+
+That's seventeen.
+
+...
+
+That's six.
+
+...
+
+That's sixteen.
+
+...
+
+That's ten.
+
+...
+
+That's thirteen.
+
+...
+
+That's three.
+
+...
+
+That's twelve.
+
+...
+
+That's twenty.
+
+...
+
+That's two.
+
+...
+
+That's zero.

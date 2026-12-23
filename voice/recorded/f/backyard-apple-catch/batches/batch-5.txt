@@ -1,0 +1,33 @@
+You finished with twenty-nine apples!
+
+...
+
+You finished with twenty-one apples!
+
+...
+
+You finished with twenty-seven apples!
+
+...
+
+You finished with twenty-six apples!
+
+...
+
+You finished with twenty-three apples!
+
+...
+
+You finished with twenty-two apples!
+
+...
+
+You finished with two apples!
+
+...
+
+You finished with zero apples!
+
+...
+
+zero apples!

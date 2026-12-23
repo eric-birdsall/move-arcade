@@ -2,3 +2,7 @@
 __pycache__/
 *.pyc
 tools/.voice-cache/
+# Voice recordings: large, and only needed to rebuild the sprites (voice/recorded/README.md)
+voice/*.wav
+voice/recorded/**/*.wav
+voice/replaced/
