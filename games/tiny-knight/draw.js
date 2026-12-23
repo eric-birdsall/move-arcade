@@ -205,6 +205,8 @@ export function knight(ctx, x, y, s, pose = {}) {
   const armTo = (side) => {
     const k = ease(p.armK);
     if (p.arm === 'star') return { x: sh.x + (side ? lerp(s * 0.07, s * 0.4, k) : lerp(-s * 0.04, -s * 0.36, k)), y: sh.y + lerp(s * 0.17, -s * 0.3, k) };
+    if (p.arm === 'flap') { const a = lerp(-1.1, 1.1, p.armK), d = side ? 1 : -1; return { x: sh.x + d * Math.cos(a) * s * 0.38, y: sh.y - Math.sin(a) * s * 0.32 }; }
+    if (p.arm === 'circle') { const a = p.armK * TAU + Math.PI / 2, d = side ? 1 : -1; return { x: sh.x + d * (s * 0.14 + Math.cos(a) * s * 0.26), y: sh.y + Math.sin(a) * s * 0.28 }; }
     if (p.arm === 'toes') {
       // hands hang straight down in the world, toward the toes: undo the bend
       const wx = side ? s * 0.12 : s * 0.06, wy = -s * 0.03 - drop, c = Math.cos(bend), sn = Math.sin(bend);
@@ -577,7 +579,29 @@ export function icon(ctx, id, x, y, r) {
 // ---------- turn badges and the move demonstration ----------
 // A little child figure, for the "your turn" badge and the looping demonstration.
 // m: move name; k: 0..1 loop; side: lean side to show (0 = both), hiLeft/hiRight highlight
+// A toe touch, seen from the side (facing right): from the front the fold can't be read.
+function childToes(ctx, x, y, s, k, colour) {
+  const b = ease(clamp((1 - Math.cos(k * TAU)) * 0.65)); // a short hold at the bottom
+  const a = b * 2.05, up = (d) => ({ x: Math.sin(a) * d, y: -Math.cos(a) * d }); // along the back
+  ctx.save();
+  ctx.translate(x - s * 0.13, y);
+  ctx.strokeStyle = colour; ctx.fillStyle = colour; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.lineWidth = s * 0.075;
+  const hip = { x: -b * s * 0.07, y: -s * 0.42 }, toe = { x: s * 0.12, y: 0 };
+  const at = (d) => { const u = up(d); return { x: hip.x + u.x, y: hip.y + u.y }; };
+  const neck = at(s * 0.36), sh = at(s * 0.3), head = at(s * 0.47);
+  // leg and foot, back
+  ctx.beginPath(); ctx.moveTo(toe.x, toe.y); ctx.lineTo(0, 0); ctx.lineTo(hip.x, hip.y); ctx.lineTo(neck.x, neck.y); ctx.stroke();
+  ctx.beginPath(); ctx.arc(head.x, head.y, s * 0.1, 0, TAU); ctx.fill();
+  // arm: hanging at the side, then down to the toes
+  const hand = { x: lerp(sh.x + s * 0.07, toe.x + s * 0.02, b), y: lerp(sh.y + s * 0.26, toe.y - s * 0.06, b) };
+  ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(hand.x, hand.y); ctx.stroke();
+  ctx.beginPath(); ctx.arc(hand.x, hand.y, s * 0.05, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
 export function child(ctx, x, y, s, m = 'stand', k = 0, { side = 0, colour = '#fef3c7' } = {}) {
+  if (m === 'toes') { childToes(ctx, x, y, s, k, colour); return; }
   const e = Math.sin(k * TAU);
   let lift = 0, crouch = 0, lean = 0, arms = 'down', kneeL = 0, kneeR = 0, punchL = 0, punchR = 0;
   switch (m) {
@@ -595,13 +619,12 @@ export function child(ctx, x, y, s, m = 'stand', k = 0, { side = 0, colour = '#f
     case 'circle': arms = 'circle'; break;
     case 'step': arms = 'wings'; break;
     case 'star': lift = Math.max(0, e) * 0.12; arms = 'star'; break;
-    case 'toes': arms = 'toes'; break;
   }
   ctx.save();
   // a side step: out to one side and back, then the other
   const stepX = m === 'step' ? Math.sin(k * TAU) * s * 0.18 : 0;
-  // a star jump opens arms and legs together; a toe touch bends right over
-  const open = m === 'star' ? Math.max(0, e) : m === 'toes' ? 0.45 : 0, bend = m === 'toes' ? (1 - Math.cos(k * TAU)) / 2 : 0;
+  // a star jump opens arms and legs together
+  const open = m === 'star' ? Math.max(0, e) : 0;
   ctx.translate(x + stepX, y - lift * s);
   ctx.strokeStyle = colour; ctx.fillStyle = colour; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.lineWidth = s * 0.075;
@@ -613,8 +636,6 @@ export function child(ctx, x, y, s, m = 'stand', k = 0, { side = 0, colour = '#f
   }
   ctx.translate(0, hipY);
   ctx.rotate(lean * 0.4);
-  // bending over: seen from the front, the body folds down toward the camera, so it shortens
-  if (bend) ctx.scale(1, 1 - bend * 0.6);
   const neck = -s * 0.36, sh = -s * 0.3;
   ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, neck); ctx.stroke();
   ctx.beginPath(); ctx.arc(0, neck - s * 0.1, s * 0.1, 0, TAU); ctx.fill();
@@ -630,12 +651,6 @@ export function child(ctx, x, y, s, m = 'stand', k = 0, { side = 0, colour = '#f
       hx = d * s * 0.08; hy = sh + lerp(-s * 0.36, s * 0.12, down);
     } else if (arms === 'circle') { const a = k * TAU - Math.PI / 2; hx = d * (s * 0.06 + Math.cos(a) * s * 0.28); hy = sh + Math.sin(a) * s * 0.28; }
     else if (arms === 'star') { hx = d * s * lerp(0.2, 0.34, open); hy = sh + lerp(s * 0.12, -s * 0.3, open); }
-    else if (arms === 'toes') {
-      hx = d * s * lerp(0.13, 0.2, bend); hy = lerp(sh + s * 0.25, (-hipY * 0.95) / (1 - bend * 0.6), bend);
-      ctx.beginPath(); ctx.moveTo(d * s * 0.06, sh); ctx.lineTo(hx, hy); ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(hx, hy, s * 0.045, s * 0.045 / (1 - bend * 0.6), 0, 0, TAU); ctx.fill();
-      continue;
-    }
     else if (arms === 'statue') { hx = d * s * (d < 0 ? 0.3 : 0.2); hy = sh + (d < 0 ? s * 0.12 : -s * 0.22); }
     else if (arms === 'wings') { hx = d * s * 0.36; hy = sh + Math.sin(k * TAU) * s * 0.015; }
     else if (arms === 'flap') { const a = Math.sin(k * TAU * 2) * 0.75; hx = d * s * 0.34 * Math.cos(a); hy = sh - Math.sin(a) * s * 0.3; }
@@ -2122,6 +2137,32 @@ export const ROOMS = {
     arch(v) { return { x: 0.9 * v.W, y: v.gy }; },
   },
 };
+
+// The knight's one example of a harder move before the child's turn (k 0..1): his place and pose
+// with the move added. He turns to face the child, does it once, and turns back.
+export function showMove(kpos, move, k, v) {
+  const { kh } = v, m = seg(k, 0.16, 0.86), front = ease(seg(k, 0, 0.14)) * (1 - ease(seg(k, 0.88, 1)));
+  const pose = { ...kpos.pose };
+  let { x, y } = kpos;
+  if (move === 'star') {
+    const open = bump(m); y -= open * kh * 0.22;
+    Object.assign(pose, { arm: 'star', armK: open, spread: open, air: open * 0.4, front });
+  } else if (move === 'toes') {
+    const b = ease(clamp(bump(m) * 1.4)); // from the side, like the demo picture
+    Object.assign(pose, { arm: 'toes', armK: b, bend: b });
+  } else if (move === 'flap') {
+    // up, down, up, down: two flaps
+    Object.assign(pose, { arm: 'flap', armK: (1 - Math.cos(m * TAU * 2)) / 2, front });
+  } else if (move === 'circle') {
+    Object.assign(pose, m > 0 && m < 1 ? { arm: 'circle', armK: ease(m) } : {}, { front });
+  } else if (move === 'step') {
+    // out to the side and back
+    const out = ease(seg(m, 0, 0.4)) * (1 - ease(seg(m, 0.6, 1))), stepping = m > 0 && m < 0.4 ? bump(m / 0.4) : m > 0.6 && m < 1 ? bump((m - 0.6) / 0.4) : 0;
+    x += out * kh * 0.42;
+    Object.assign(pose, { arm: 'rest', step: stepping, stepSide: m < 0.5 ? 1 : -1, front });
+  }
+  return { x, y, pose };
+}
 
 // The shared "arrive" phase in a castle room: plant a pennant, walk through the arch.
 // k = 0..1 through the arrive phase.

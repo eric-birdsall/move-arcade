@@ -2,6 +2,7 @@
 //
 // One Turn runs one stop (a castle scene, a shield ring or the sunbeam):
 //   intro   the scene fades in; nothing counts yet
+//   show    harder moves only (SHOW_MOVES): the knight does the move once; nothing counts yet
 //   input   the child's turn: each accepted move fills a star and the knight plays that step
 //           right away (moves made while he's still moving queue up and play in order)
 //   watch   the stars are full: no more input; the knight finishes any queued steps
@@ -20,7 +21,7 @@
 // (a star with `helped: true`). A grown-up can also call help() to count one move. Resting
 // earns nothing: only trying counts toward the safety net.
 
-import { SCENES, ARRIVE, INTRO_S, ALMOST } from './scenes.js';
+import { SCENES, ARRIVE, INTRO_S, SHOW_S, SHOW_MOVES, ALMOST } from './scenes.js';
 
 const OTHER_GAP_S = 3; // "the other way" is said at most this often
 // Safety net. [big kids, little kids]
@@ -107,6 +108,9 @@ export class Turn {
     }
   }
 
+  // 0..1 through the knight's one example of the move, or -1.
+  get showing() { return this.phase === 'show' ? Math.min(1, this.t / SHOW_S) : -1; }
+
   _go(phase, ev, extra = {}) {
     this.phase = phase;
     this.t = 0;
@@ -152,7 +156,14 @@ export class Turn {
     if (away && this.phase === 'input' && !this.helpAsk && !this.skipAsk) return ev;
     switch (this.phase) {
       case 'intro':
-        if (this.t >= INTRO_S) this._go('input', ev, { text: s.cue });
+        if (this.t >= INTRO_S) {
+          if (SHOW_MOVES.has(s.move)) this._go('show', ev);
+          else this._go('input', ev, { text: s.cue });
+        }
+        break;
+
+      case 'show':
+        if (this.t >= SHOW_S) this._go('input', ev, { text: s.cue });
         break;
 
       case 'input': {

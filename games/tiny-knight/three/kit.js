@@ -437,12 +437,15 @@ export function makeKnight() {
         const kk = ease(p.armK);
         tx = lerp(tx, lx, kk); ty = lerp(ty, ly, kk);
       }
+      // facing the child: straight arms going up and down (flap), or hands circling in front
+      const swing = p.arm === 'flap' ? lerp(0.35, 2.6, p.armK) : p.arm === 'circle' ? p.armK * TAU : null;
+      if (swing !== null) { tx = p.arm === 'circle' ? (side ? 0.2 : 0.13) : 0.02; ty = p.arm === 'circle' ? -0.37 : -(A1 + A2) * 0.99; }
       ik(A.sh, A.el, A1, A2, tx, ty, -1);
       // swing the arm out to the side so raised hands don't cover the visor (rotating about the
       // forward axis: which way is "out" depends on whether the hand is up or down), and bring
       // clapping hands together in front
       const abd = ABDUCT[p.arm] ?? 0.12;
-      A.sh.rotation.x = A.d * abd * Math.sin(Math.atan2(-hy, hx));
+      A.sh.rotation.x = swing !== null ? -A.d * swing : A.d * abd * Math.sin(Math.atan2(-hy, hx));
       A.sh.rotation.y = p.arm === 'clap' ? A.d * 0.55 * ease(p.armK) : 0;
       A.hand.rotation.z = -(A.sh.rotation.z + A.el.rotation.z);
     }

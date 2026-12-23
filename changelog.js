@@ -3,6 +3,14 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-23T07:51:00-07:00',
+    title: 'Tiny Knight: watch me first',
+    items: [
+      'Before a harder move (star jumps, toe touches, flapping, arm circles and side steps), Tiny Knight says "Watch me!" and does it once. Then it is your turn.',
+      'The toe touch picture is now drawn from the side, so it is easier to copy.',
+    ],
+  },
+  {
     time: '2026-12-22T16:46:00-07:00',
     title: 'Tiny Knight: a sticker book, and better-paced adventures',
     items: [

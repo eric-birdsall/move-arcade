@@ -25,7 +25,7 @@ import { Moves, readBody } from './sense.js';
 import { SCENES, CASTLE, ARRIVE, KID_CLIMB } from './scenes.js';
 import { stickers, addSticker } from './stickers.js';
 import {
-  ROOMS, ROOF, COLOUR, arriveKnight, walkMap, mapPoints, loadThumbs, knight, dragon, sun, icon, star, badge, child, castleMap, arch, pennant,
+  ROOMS, ROOF, COLOUR, arriveKnight, showMove, walkMap, mapPoints, loadThumbs, knight, dragon, sun, icon, star, badge, child, castleMap, arch, pennant,
   stickerBook, clamp, lerp, ease, seg,
 } from './draw.js';
 
@@ -404,6 +404,9 @@ export const tinyKnight = {
   _event(e) {
     const turn = this.turn, s = turn.s;
     switch (e.type) {
+      case 'show':
+        say('Watch me!', { force: true });
+        break;
       case 'input':
         // A new set: forget anything half-done during the transition.
         this.moves.reset();
@@ -606,8 +609,9 @@ export const tinyKnight = {
     // The rooms see the knight's side of the turn: once he's started moving, the room shows his
     // steps (landings lit, the path he's taken), even while the child is still earning the rest.
     const turn = this.turn;
-    const view = turn && turn.phase === 'input' && (turn.played > 0 || turn.cur >= 0)
-      ? Object.create(turn, { phase: { value: 'watch' } }) : turn;
+    // While he shows the move, the room still looks as it did when it faded in.
+    const phase = !turn ? null : turn.phase === 'show' ? 'intro' : turn.phase === 'input' && (turn.played > 0 || turn.cur >= 0) ? 'watch' : null;
+    const view = phase ? Object.create(turn, { phase: { value: phase } }) : turn;
     const v = { W, H, gy: H * 0.82, kh: H * 0.24, t: this.time, turn: view };
     v.landAge = (i) => (this.landT[i] === undefined ? 99 : this.time - this.landT[i]);
     return v;
@@ -634,12 +638,13 @@ export const tinyKnight = {
 
   _drawStop(ctx, input) {
     const v = this._view(input), { W, H } = v, turn = this.turn, s = turn.s;
+    const placed = (art) => (turn.showing >= 0 ? showMove(art.knight(v), s.move, turn.showing, v) : art.knight(v));
     let kpos, in3d = s.kind === 'castle' && this.world?.has(turn.id);
     const peek = turn.phase === 'arrive' && this._peeks() ? this._peekState(v, turn.t / ARRIVE.castle) : null;
     if (in3d) {
       const art = ROOMS[turn.id];
       if (turn.phase === 'arrive' || turn.phase === 'done') kpos = arriveKnight(art, v, turn.phase === 'done' ? 1 : turn.t / ARRIVE.castle, COLOUR[turn.id]);
-      else kpos = art.knight(v);
+      else kpos = placed(art);
       try { kpos = this.world.drawRoom(ctx, turn.id, v, kpos, { peek }); } catch (err) {
         console.warn('Tiny Knight: 3D room failed, using 2D', err); this.world = null; in3d = false; art.draw(ctx, v);
       }
@@ -652,7 +657,7 @@ export const tinyKnight = {
         // planted pennant stays in the ground until it flies up to the map
         const e = art.end(v);
         if (k >= 0.22 && k < 0.3) pennant(ctx, e.x + v.kh * 0.25, e.y, v.kh * 0.62, COLOUR[turn.id], v.t * 4);
-      } else kpos = art.knight(v);
+      } else kpos = placed(art);
     } else {
       kpos = this._drawRoof(ctx, v);
       in3d = !!kpos.in3d;
@@ -805,6 +810,7 @@ export const tinyKnight = {
     if (id === 'sunbeam' && ph === 'watch' && i >= 0) pose = { arm: 'reach', armK: ease(seg(k, 0.1, 0.35)) * (1 - ease(seg(k, 0.85, 1))) };
     if (id === 'sunbeam' && (ph === 'outro' || ph === 'done')) pose = { arm: 'cheer', armK: 1 };
     S.knight = { x, y, pose };
+    if (this.turn.showing >= 0) S.knight = showMove({ x: home, y: gy, pose: {} }, this.turn.s.move, this.turn.showing, v);
     return S;
   },
 
@@ -891,7 +897,7 @@ export const tinyKnight = {
     badge(ctx, br + H * 0.04, br + H * 0.025, br, whose, t, this.badgePop);
 
     // stars above the knight
-    const showStars = ['input', 'lock', 'watch', 'outro'].includes(turn.phase) || (turn.phase === 'intro' && turn.t > 0.6);
+    const showStars = ['show', 'input', 'lock', 'watch', 'outro'].includes(turn.phase) || (turn.phase === 'intro' && turn.t > 0.6);
     this.starPos = [];
     if (showStars) {
       const n = turn.target, r = H * 0.034, gap = r * 2.7;
@@ -931,7 +937,7 @@ export const tinyKnight = {
         }
       }
       // the looping demonstration beside the stars, while it's the child's turn
-      if (turn.phase === 'input' || turn.phase === 'intro') {
+      if (turn.phase === 'input' || turn.phase === 'intro' || turn.phase === 'show') {
         const pulse = this.demoPulse > 0 ? 1 + 0.12 * Math.sin(this.demoPulse * 10) + 0.15 : 1;
         const cs = H * 0.17 * pulse;
         let cx = kx + gap * n / 2 + cs * 0.7;
