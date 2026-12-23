@@ -10,7 +10,7 @@ import { Route, shuffle, varietyOk, noRepeats, paced, energetic, newRooms } from
 import { Turn } from '../games/tiny-knight/turn.js';
 import { stickers, addSticker } from '../games/tiny-knight/stickers.js';
 import { Moves, wingsOut } from '../games/tiny-knight/sense.js';
-import { SCENES, CASTLE, CLIMB, KID_CLIMB, SHIELDS, RINGS, FINAL } from '../games/tiny-knight/scenes.js';
+import { SHOW_MOVES, SHOW_S, SCENES, CASTLE, CLIMB, KID_CLIMB, SHIELDS, RINGS, FINAL } from '../games/tiny-knight/scenes.js';
 
 let fails = 0, passes = 0;
 const ok = (cond, msg) => { if (!cond) { fails++; console.log('FAIL', msg); } else { passes++; if (!process.env.QUIET) console.log('ok  ', msg); } };
@@ -216,7 +216,7 @@ const REP = { rep: true, dir: 0 };
 {
   // Flight: one star per flap, and the knight flies one beat per flap.
   const t = new Turn('bridge');
-  run(t, 1.4);
+  run(t, 1.4 + SHOW_S);
   let ev = run(t, 0.05, once(() => REP));
   ok(t.stars === 1 && ev.some((e) => e.type === 'step'), 'one flap: one star, the knight takes off');
   ev = run(t, 6);
@@ -495,6 +495,21 @@ const rep = (b, n) => Array(n).fill(b);
   ok(w.stars === 1, 'a grown-up can help while the child is out of view');
 }
 {
+  // Harder moves: the knight shows the move once before the cue; nothing counts until then.
+  for (const id of Object.keys(SCENES)) {
+    const t = new Turn(id), hard = SHOW_MOVES.has(SCENES[id].move);
+    const ev = run(t, 1.4 + SHOW_S + 0.2);
+    const order = types(ev, ['show', 'input']).join();
+    if (order !== (hard ? 'show,input' : 'input')) ok(false, `${id}: ${order}`);
+  }
+  ok(['star', 'toes', 'flap', 'circle', 'step'].every((m) => SHOW_MOVES.has(m)), 'every harder move is shown once, then the cue; easy ones go straight to the cue');
+  const t = new Turn('net');
+  run(t, 2.5, () => REP);
+  ok(t.phase === 'show' && t.whose === 'knight' && t.stars === 0 && t.showing > 0 && t.showing < 1 && !t.skipOpen, 'while he shows it, it is the knight\'s turn and moves earn nothing');
+  run(t, SHOW_S); run(t, 0.05, once(() => REP));
+  ok(t.stars === 1 && t.showing === -1, 'then the child\'s moves count');
+}
+{
   // Skip Scene: shows 10 s into the child's turn, in every scene, and finishes it as usual.
   const t = new Turn('moat');
   run(t, 1.4);
@@ -512,7 +527,7 @@ const rep = (b, n) => Array(n).fill(b);
   let bad = [];
   for (const id of Object.keys(SCENES)) {
     const u = new Turn(id, { kid: true });
-    run(u, 1.4 + 10.1);
+    run(u, 1.4 + (SHOW_MOVES.has(SCENES[id].move) ? SHOW_S : 0) + 10.1);
     u.skip();
     u.update(FPS, null, { away: true }); // works with the child out of view too
     const e = run(u, 40);

@@ -251,4 +251,7 @@ export const SCENES = {
 // through the arch (castle), or watching the ring break apart (shield).
 export const ARRIVE = { castle: 3.2, shield: 3.4, final: 0 }; // shield: the ring shatters, then the dragon reacts
 // Seconds the next scene takes to fade in before its cue plays.
+// Moves a child may not know by name: the knight shows one, once, before the cue ("Watch me!").
+export const SHOW_MOVES = new Set(['star', 'toes', 'flap', 'circle', 'step']);
+export const SHOW_S = 2.5;
 export const INTRO_S = 1.3;
