@@ -22,10 +22,11 @@ import { settings } from '../../engine/settings.js';
 import { Route } from './route.js';
 import { Turn } from './turn.js';
 import { Moves, readBody } from './sense.js';
-import { SCENES, ARRIVE, KID_CLIMB } from './scenes.js';
+import { SCENES, CASTLE, ARRIVE, KID_CLIMB } from './scenes.js';
+import { stickers, addSticker } from './stickers.js';
 import {
-  ROOMS, ROOF, COLOUR, arriveKnight, walkMap, mapPoints, loadThumbs, knight, dragon, sun, icon, star, badge, child, castleMap, arch, pennant,
-  clamp, lerp, ease, seg,
+  ROOMS, ROOF, COLOUR, arriveKnight, showMove, walkMap, mapPoints, loadThumbs, knight, dragon, sun, icon, star, badge, child, castleMap, arch, pennant,
+  stickerBook, clamp, lerp, ease, seg,
 } from './draw.js';
 
 const NUM = ['zero', 'one', 'two', 'three', 'four', 'five'];
@@ -36,6 +37,9 @@ const OPEN_S = 5.6;
 const WALK = { fade: 0.35, pop: [0.35, 0.9], walk: 0.9, stairs: 2.3, flat: 1.6, hop: 0.45, close: 0.55 };
 const ROOF_ENTRY_S = 2.8;
 const FINALE_S = 11;
+// The sticker book after the finale: it opens, each new sticker pops in, then a moment to look.
+const BOOK = { open: 0.6, first: 1.1, each: 0.6, pop: 0.35, look: 2.6 };
+const BOOK_ICON = '<svg class="ma-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 5c3.5-1.5 7-1.5 9.2.5v14C9 17.8 5.5 17.8 2 19zM22 5c-3.5-1.5-7-1.5-9.2.5v14c2.2-1.7 5.7-1.7 9.2-.5z"/></svg>';
 const bump = (k) => Math.sin(Math.PI * clamp(k));
 // How long the opening waits for the 3D rooms before it plays in 2D.
 const WORLD_WAIT_S = 4;
@@ -178,8 +182,11 @@ export const tinyKnight = {
 
   get drawsHands() {
     const s = this.engine?.state;
-    return (s === 'running' || s === 'grace') && this.mode !== 'end';
+    // While Skip Scene shows, the engine draws the hand cursors so the child can aim at it.
+    return (s === 'running' || s === 'grace') && this.mode !== 'end' && !this.skipShown;
   },
+
+  get skipShown() { return this.mode === 'stop' && !(this.entryT > 0) && !!this.turn?.skipOpen; },
 
   start(engine) {
     this.engine = engine;
@@ -199,6 +206,21 @@ export const tinyKnight = {
       if (this.mode === 'stop' && this.turn?.helpOpen) this.turn.help();
     });
     engine.ui.gameLayer.appendChild(this.helpBtn);
+    // Skip Scene: 10 s into the child's turn in any scene. The child holds a hand over it (the
+    // arcade's usual dwell), or anyone clicks or taps it. Dwell only: a punch or a clap crossing
+    // it never skips. Absolute, not fixed: hover.js can't see fixed elements.
+    this.skipBtn = document.createElement('button');
+    this.skipBtn.type = 'button';
+    this.skipBtn.className = 'ma-btn tk-skip';
+    this.skipBtn.dataset.hover = '';
+    this.skipBtn.dataset.dwellOnly = '';
+    this.skipBtn.dataset.say = 'Skip Scene';
+    this.skipBtn.innerHTML = '<span>Skip Scene</span>';
+    this.skipBtn.style.cssText = 'position:absolute;left:16px;bottom:16px;display:none;min-width:0;min-height:96px;padding:14px 28px;font-size:28px';
+    this.skipBtn.addEventListener('click', () => {
+      if (this.mode === 'stop' && this.turn?.skipOpen) this.turn.skip();
+    });
+    engine.ui.gameLayer.appendChild(this.skipBtn);
     // The 3D rooms (loading since the module loaded). The opening waits up to WORLD_WAIT_S for
     // them; if this computer can't do WebGL, or with ?flat=1, the 2D drawings are used.
     this.world = null;
@@ -216,6 +238,7 @@ export const tinyKnight = {
 
   stop() {
     this.helpBtn?.remove();
+    this.skipBtn?.remove();
     removeEventListener('keydown', this._onKey);
     removeEventListener('keyup', this._onKey);
   },
@@ -231,7 +254,8 @@ export const tinyKnight = {
   reset() {
     loadThumbs(Object.keys(SCENES));
     this.kid = !!this.engine.input?.kidMode || !!settings.kidMode;
-    ROUTE.newAdventure(null, { kid: this.kid });
+    ROUTE.newAdventure(null, { kid: this.kid, seen: stickers() });
+    this.newStickers = []; // rooms that earned their sticker in this adventure
     // Playtest shortcut: ?room=moat opens the first adventure in that room.
     const want = new URLSearchParams(location.search).get('room');
     if (want && SCENES[want] && !this.roomForced) {
@@ -295,7 +319,8 @@ export const tinyKnight = {
     this.badgePop = Math.max(0, this.badgePop - dt * 2.5);
     this.demoPulse = Math.max(0, this.demoPulse - dt);
     this.wiggle = Math.max(0, this.wiggle - dt);
-    if (this.helpBtn) this.helpBtn.style.display = this.mode === 'stop' && !this.entryT && this.turn?.helpOpen ? 'block' : 'none';
+    if (this.helpBtn) this.helpBtn.style.display = this.mode === 'stop' && !(this.entryT > 0) && this.turn?.helpOpen ? 'block' : 'none';
+    if (this.skipBtn) this.skipBtn.style.display = this.skipShown ? '' : 'none';
     this._updateParts(dt);
 
     if (this.mode === 'opening') {
@@ -335,6 +360,8 @@ export const tinyKnight = {
 
     if (this.mode === 'walk') { this._updateWalk(dt); return; }
 
+    if (this.mode === 'book') { this._updateBook(dt); return; }
+
     if (this.mode === 'finale') {
       this.finT += dt;
       const at = (s, fn) => { if (this.finT >= s && !this.saidOpen['f' + s]) { this.saidOpen['f' + s] = true; fn(); } };
@@ -342,7 +369,7 @@ export const tinyKnight = {
       at(1.5, () => { sfx.hic(); say('Hic!', { force: true }); });
       at(2.3, () => { sfx.morning(); say('Good morning, sun!', { force: true }); });
       at(3.2, () => sfx.hic());
-      if (this.finT >= FINALE_S) this._showEnd();
+      if (this.finT >= FINALE_S) { if (this.newStickers.length) this._startBook(this.newStickers); else this._showEnd(); }
     }
   },
 
@@ -377,6 +404,9 @@ export const tinyKnight = {
   _event(e) {
     const turn = this.turn, s = turn.s;
     switch (e.type) {
+      case 'show':
+        say('Watch me!', { force: true });
+        break;
       case 'input':
         // A new set: forget anything half-done during the transition.
         this.moves.reset();
@@ -387,8 +417,9 @@ export const tinyKnight = {
         sfx.star(e.n);
         this._sparkle(this.starPos?.[e.n - 1]);
         this.nearShow = 0;
-        // The safety net counted it: praise the effort (a grown-up's tap just counts).
-        say(e.helped === 'trying' ? 'Great try! That counts!' : NUM[e.n], { force: true });
+        // The safety net counted it: praise the effort (a grown-up's tap just counts). A skip
+        // fills every star at once without counting them out loud.
+        if (e.helped !== 'skip') say(e.helped === 'trying' ? 'Great try! That counts!' : NUM[e.n], { force: true });
         break;
       case 'miss':
         this.wiggle = 0.6;
@@ -422,6 +453,7 @@ export const tinyKnight = {
       case 'arrive':
         say(s.praise, { force: true });
         if (s.kind === 'castle') {
+          if (addSticker(turn.id)) this.newStickers.push(turn.id);
           sfx.fanfare();
           this.flyPennant = { id: turn.id, slot: this.route.pennants };
         }
@@ -506,6 +538,43 @@ export const tinyKnight = {
     this.lastKnight = this.knightAt;
   },
 
+  // The sticker book, over the daylight castle: `fresh` stickers pop in one by one. Then the end
+  // card, which can open the book again.
+  _startBook(fresh = []) {
+    this.engine.finish(null);
+    this.mode = 'book';
+    this.book = { t: 0, fresh, have: stickers(), popped: 0, at: null, said: false };
+    if (fresh.length) say('New stickers for your sticker book!', { force: true });
+  },
+
+  _updateBook(dt) {
+    const b = this.book, last = BOOK.first + b.fresh.length * BOOK.each;
+    b.t += dt;
+    while (b.popped < b.fresh.length && b.t >= BOOK.first + b.popped * BOOK.each + BOOK.pop) {
+      sfx.star(b.popped + 1);
+      this._sparkle(b.at?.[b.fresh[b.popped]], 14);
+      b.popped++;
+    }
+    const full = b.have.length === CASTLE.length;
+    if (full && !b.said && b.t >= last) {
+      b.said = true;
+      sfx.fanfare();
+      say('Your sticker book is full! You found every room in the castle!', { force: true });
+    }
+    if (b.t >= last + BOOK.look + (full ? 2.4 : 0)) this._showEnd();
+  },
+
+  _drawBook(ctx, input) {
+    this._drawFinale(ctx, input);
+    const { W, H } = input, b = this.book;
+    ctx.fillStyle = `rgba(5,7,13,${0.45 * clamp(b.t / BOOK.open)})`; ctx.fillRect(0, 0, W, H);
+    const full = b.have.length === CASTLE.length ? seg(b.t, BOOK.first + b.fresh.length * BOOK.each, BOOK.first + b.fresh.length * BOOK.each + 0.4) : 0;
+    b.at = stickerBook(ctx, W, H, {
+      ids: CASTLE, have: b.have, full, k: clamp(b.t / BOOK.open),
+      fresh: b.fresh.map((id, i) => ({ id, k: clamp((b.t - BOOK.first - i * BOOK.each) / BOOK.pop) })),
+    });
+  },
+
   _showEnd() {
     if (this.mode === 'end') return;
     this.mode = 'end';
@@ -517,6 +586,7 @@ export const tinyKnight = {
       say: 'You brought back the sun! Hooray for Tiny Knight!',
       compact: true,
       again: { onClick: () => this.reset() },
+      extra: [{ label: 'Sticker book', say: 'Sticker book', icon: BOOK_ICON, onClick: () => this._startBook() }],
     });
   },
 
@@ -539,8 +609,9 @@ export const tinyKnight = {
     // The rooms see the knight's side of the turn: once he's started moving, the room shows his
     // steps (landings lit, the path he's taken), even while the child is still earning the rest.
     const turn = this.turn;
-    const view = turn && turn.phase === 'input' && (turn.played > 0 || turn.cur >= 0)
-      ? Object.create(turn, { phase: { value: 'watch' } }) : turn;
+    // While he shows the move, the room still looks as it did when it faded in.
+    const phase = !turn ? null : turn.phase === 'show' ? 'intro' : turn.phase === 'input' && (turn.played > 0 || turn.cur >= 0) ? 'watch' : null;
+    const view = phase ? Object.create(turn, { phase: { value: phase } }) : turn;
     const v = { W, H, gy: H * 0.82, kh: H * 0.24, t: this.time, turn: view };
     v.landAge = (i) => (this.landT[i] === undefined ? 99 : this.time - this.landT[i]);
     return v;
@@ -553,6 +624,7 @@ export const tinyKnight = {
     if (this.mode === 'opening') this._drawOpening(ctx, input);
     else if (this.mode === 'stop') this._drawStop(ctx, input);
     else if (this.mode === 'walk') this._drawWalk(ctx, input);
+    else if (this.mode === 'book') this._drawBook(ctx, input);
     else this._drawFinale(ctx, input);
     for (const p of this.parts) {
       ctx.globalAlpha = Math.max(0, 1 - p.t / p.life);
@@ -566,12 +638,13 @@ export const tinyKnight = {
 
   _drawStop(ctx, input) {
     const v = this._view(input), { W, H } = v, turn = this.turn, s = turn.s;
+    const placed = (art) => (turn.showing >= 0 ? showMove(art.knight(v), s.move, turn.showing, v) : art.knight(v));
     let kpos, in3d = s.kind === 'castle' && this.world?.has(turn.id);
     const peek = turn.phase === 'arrive' && this._peeks() ? this._peekState(v, turn.t / ARRIVE.castle) : null;
     if (in3d) {
       const art = ROOMS[turn.id];
       if (turn.phase === 'arrive' || turn.phase === 'done') kpos = arriveKnight(art, v, turn.phase === 'done' ? 1 : turn.t / ARRIVE.castle, COLOUR[turn.id]);
-      else kpos = art.knight(v);
+      else kpos = placed(art);
       try { kpos = this.world.drawRoom(ctx, turn.id, v, kpos, { peek }); } catch (err) {
         console.warn('Tiny Knight: 3D room failed, using 2D', err); this.world = null; in3d = false; art.draw(ctx, v);
       }
@@ -584,7 +657,7 @@ export const tinyKnight = {
         // planted pennant stays in the ground until it flies up to the map
         const e = art.end(v);
         if (k >= 0.22 && k < 0.3) pennant(ctx, e.x + v.kh * 0.25, e.y, v.kh * 0.62, COLOUR[turn.id], v.t * 4);
-      } else kpos = art.knight(v);
+      } else kpos = placed(art);
     } else {
       kpos = this._drawRoof(ctx, v);
       in3d = !!kpos.in3d;
@@ -737,6 +810,7 @@ export const tinyKnight = {
     if (id === 'sunbeam' && ph === 'watch' && i >= 0) pose = { arm: 'reach', armK: ease(seg(k, 0.1, 0.35)) * (1 - ease(seg(k, 0.85, 1))) };
     if (id === 'sunbeam' && (ph === 'outro' || ph === 'done')) pose = { arm: 'cheer', armK: 1 };
     S.knight = { x, y, pose };
+    if (this.turn.showing >= 0) S.knight = showMove({ x: home, y: gy, pose: {} }, this.turn.s.move, this.turn.showing, v);
     return S;
   },
 
@@ -823,7 +897,7 @@ export const tinyKnight = {
     badge(ctx, br + H * 0.04, br + H * 0.025, br, whose, t, this.badgePop);
 
     // stars above the knight
-    const showStars = ['input', 'lock', 'watch', 'outro'].includes(turn.phase) || (turn.phase === 'intro' && turn.t > 0.6);
+    const showStars = ['show', 'input', 'lock', 'watch', 'outro'].includes(turn.phase) || (turn.phase === 'intro' && turn.t > 0.6);
     this.starPos = [];
     if (showStars) {
       const n = turn.target, r = H * 0.034, gap = r * 2.7;
@@ -863,7 +937,7 @@ export const tinyKnight = {
         }
       }
       // the looping demonstration beside the stars, while it's the child's turn
-      if (turn.phase === 'input' || turn.phase === 'intro') {
+      if (turn.phase === 'input' || turn.phase === 'intro' || turn.phase === 'show') {
         const pulse = this.demoPulse > 0 ? 1 + 0.12 * Math.sin(this.demoPulse * 10) + 0.15 : 1;
         const cs = H * 0.17 * pulse;
         let cx = kx + gap * n / 2 + cs * 0.7;
@@ -934,7 +1008,7 @@ export const tinyKnight = {
 
   // ---------- finale: the dragon tumbles, morning returns, pan down the castle ----------
   _drawFinale(ctx, input) {
-    const { W, H } = input, t = this.time, f = this.mode === 'end' ? FINALE_S : this.finT, gy = H * 0.82;
+    const { W, H } = input, t = this.time, f = this.mode === 'end' || this.mode === 'book' ? FINALE_S : this.finT, gy = H * 0.82;
     const v = { W, H, gy, kh: H * 0.24, t };
     const floorH = H * 0.42, floors = this.route.castle.length;
     const panK = ease(seg(f, 3.8, 10.2)), pan = panK * (floors * floorH + H * 0.42);

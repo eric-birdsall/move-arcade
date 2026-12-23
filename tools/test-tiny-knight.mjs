@@ -6,10 +6,11 @@
 // Sense: held punches and crouches don't repeat, either lean side can start, flight time keeps,
 // claps need the hands apart again, freeze needs real stillness, star jumps and toe touches
 // need arms down / standing tall again.
-import { Route, shuffle, varietyOk, noRepeats } from '../games/tiny-knight/route.js';
+import { Route, shuffle, varietyOk, noRepeats, paced, energetic, newRooms } from '../games/tiny-knight/route.js';
 import { Turn } from '../games/tiny-knight/turn.js';
+import { stickers, addSticker } from '../games/tiny-knight/stickers.js';
 import { Moves, wingsOut } from '../games/tiny-knight/sense.js';
-import { SCENES, CASTLE, CLIMB, KID_CLIMB, SHIELDS, RINGS, FINAL } from '../games/tiny-knight/scenes.js';
+import { SHOW_MOVES, SHOW_S, SCENES, CASTLE, CLIMB, KID_CLIMB, SHIELDS, RINGS, FINAL } from '../games/tiny-knight/scenes.js';
 
 let fails = 0, passes = 0;
 const ok = (cond, msg) => { if (!cond) { fails++; console.log('FAIL', msg); } else { passes++; if (!process.env.QUIET) console.log('ok  ', msg); } };
@@ -76,6 +77,52 @@ function picks(a, k) {
   ok(opened.size === n && last.size === n && played.size === n, `any of the ${n} rooms can open, close or appear (${opened.size}, ${last.size}, ${played.size})`);
   ok(rings.size === SHIELDS.length, `all ${SHIELDS.length} shield scenes turn up on the roof (${rings.size})`);
   ok(shuffle([1, 2, 3]).length === 3, 'shuffle keeps every item');
+}
+{
+  // Pacing: never two energetic stops in a row, from the first room to the sunbeam.
+  ok(paced(['moat', 'wall', 'tunnel']) && !paced(['moat', 'tunnel']), 'two energetic rooms in a row are not paced, apart they are');
+  const r = new Route();
+  let bad = 0;
+  for (let i = 0; i < 4000; i++) {
+    const kid = i % 2 === 1, seen = i % 4 < 2 ? null : shuffle(CASTLE).slice(0, i % (CASTLE.length + 1));
+    r.newAdventure(null, { kid, seen });
+    if (!paced(r.stops) || !varietyOk(r.castle) || !noRepeats(r.stops) || r.castle.filter(energetic).length < (kid ? 1 : 2)) bad++;
+  }
+  ok(!bad, `every adventure mixes energetic and calm stops (${bad} bad)`);
+}
+{
+  // Sticker book: new rooms are favoured, so it fills in a sensible number of adventures.
+  for (const kid of [true, false]) {
+    const climb = kid ? KID_CLIMB : CLIMB, r = new Route();
+    let worst = 0, sum = 0, short = 0;
+    for (let n = 0; n < 300; n++) {
+      let seen = [], runs = 0;
+      while (seen.length < CASTLE.length && runs < 100) {
+        r.newAdventure(null, { kid, seen });
+        const got = r.castle.filter((id) => !seen.includes(id));
+        if (!runs && got.length !== climb) short++;
+        seen = [...seen, ...got]; runs++;
+      }
+      worst = Math.max(worst, runs); sum += runs;
+    }
+    ok(!short && worst <= (kid ? 12 : 8), `${kid ? 'little' : 'big'} kids fill the book in about ${(sum / 300).toFixed(1)} adventures, ${worst} at most`);
+  }
+  const r = new Route(), seen = CASTLE.slice(0, 10);
+  let few = 0;
+  for (let i = 0; i < 500; i++) { r.newAdventure(null, { seen }); if (r.castle.filter((id) => !seen.includes(id)).length < newRooms(CLIMB)) few++; }
+  ok(!few, `with 12 rooms to find, every climb has at least ${newRooms(CLIMB)} new ones (${few})`);
+
+  ok(stickers().length === 0 && addSticker('moat') && !addSticker('moat') && stickers().join() === 'moat', 'a room gives its sticker once');
+  ok(!addSticker('crystal') && !addSticker('nope') && stickers().length === 1, 'only castle rooms have stickers');
+  const store = {};
+  globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+  addSticker('wall');
+  ok(Object.values(store).some((v) => v.includes('wall')), 'stickers are saved on this device');
+  store['moveArcade.tinyKnight.stickers'] = '["gone","ice"]';
+  ok(stickers().join() === 'ice', 'a saved room that no longer exists is left out');
+  store['moveArcade.tinyKnight.stickers'] = '{broken';
+  ok(Array.isArray(stickers()), 'a damaged save does not break the game');
+  delete globalThis.localStorage;
 }
 {
   // Shield rings: the active ring works from the outside in.
@@ -169,7 +216,7 @@ const REP = { rep: true, dir: 0 };
 {
   // Flight: one star per flap, and the knight flies one beat per flap.
   const t = new Turn('bridge');
-  run(t, 1.4);
+  run(t, 1.4 + SHOW_S);
   let ev = run(t, 0.05, once(() => REP));
   ok(t.stars === 1 && ev.some((e) => e.type === 'step'), 'one flap: one star, the knight takes off');
   ev = run(t, 6);
@@ -446,6 +493,50 @@ const rep = (b, n) => Array(n).fill(b);
   w.help();
   w.update(FPS, null, { away: true });
   ok(w.stars === 1, 'a grown-up can help while the child is out of view');
+}
+{
+  // Harder moves: the knight shows the move once before the cue; nothing counts until then.
+  for (const id of Object.keys(SCENES)) {
+    const t = new Turn(id), hard = SHOW_MOVES.has(SCENES[id].move);
+    const ev = run(t, 1.4 + SHOW_S + 0.2);
+    const order = types(ev, ['show', 'input']).join();
+    if (order !== (hard ? 'show,input' : 'input')) ok(false, `${id}: ${order}`);
+  }
+  ok(['star', 'toes', 'flap', 'circle', 'step'].every((m) => SHOW_MOVES.has(m)), 'every harder move is shown once, then the cue; easy ones go straight to the cue');
+  const t = new Turn('net');
+  run(t, 2.5, () => REP);
+  ok(t.phase === 'show' && t.whose === 'knight' && t.stars === 0 && t.showing > 0 && t.showing < 1 && !t.skipOpen, 'while he shows it, it is the knight\'s turn and moves earn nothing');
+  run(t, SHOW_S); run(t, 0.05, once(() => REP));
+  ok(t.stars === 1 && t.showing === -1, 'then the child\'s moves count');
+}
+{
+  // Skip Scene: shows 10 s into the child's turn, in every scene, and finishes it as usual.
+  const t = new Turn('moat');
+  run(t, 1.4);
+  run(t, 2, once(() => REP));
+  run(t, 7);
+  t.skip(); run(t, 0.1);
+  ok(!t.skipOpen && t.stars === 1, 'no skip button, and skip() does nothing, before 10 s');
+  run(t, 1.2);
+  ok(t.skipOpen, 'the skip button shows 10 s into the child\'s turn, even after a star');
+  t.skip();
+  let ev = run(t, 0.05);
+  ok(t.stars === 3 && t.phase === 'watch' && ev.filter((e) => e.type === 'star' && e.helped === 'skip').length === 2 && !t.skipOpen, 'a skip fills the stars left and the knight takes over');
+  ev = [...ev, ...run(t, 30)];
+  ok(t.landed === 3 && ev.filter((e) => e.type === 'done').length === 1, 'the knight still makes each landing once, and the scene reports done once');
+  let bad = [];
+  for (const id of Object.keys(SCENES)) {
+    const u = new Turn(id, { kid: true });
+    run(u, 1.4 + (SHOW_MOVES.has(SCENES[id].move) ? SHOW_S : 0) + 10.1);
+    u.skip();
+    u.update(FPS, null, { away: true }); // works with the child out of view too
+    const e = run(u, 40);
+    if (e.filter((x) => x.type === 'done').length !== 1 || u.landed !== u.target) bad.push(id);
+  }
+  ok(!bad.length, `every scene can be skipped and finishes normally ${bad}`);
+  const l = new Turn('clock');
+  run(l, 11.5); l.skip(); run(l, 0.05);
+  ok(l.actions.map((a) => a.dir).join() === '-1,1', `a skipped lean scene leans one way, then the other (${l.actions.map((a) => a.dir)})`);
 }
 {
   // Pull: a hand up on the rope, then down to the chest. Either hand; both together count once.

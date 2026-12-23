@@ -3,6 +3,31 @@
 
 export const CHANGELOG = [
   {
+    time: '2026-12-23T07:51:00-07:00',
+    title: 'Tiny Knight: watch me first',
+    items: [
+      'Before a harder move (star jumps, toe touches, flapping, arm circles and side steps), Tiny Knight says "Watch me!" and does it once. Then it is your turn.',
+      'The toe touch picture is now drawn from the side, so it is easier to copy.',
+    ],
+  },
+  {
+    time: '2026-12-22T16:46:00-07:00',
+    title: 'Tiny Knight: a sticker book, and better-paced adventures',
+    items: [
+      'Every castle room you visit gives a sticker. The new ones pop into your sticker book at the end, and there are twenty-two to find.',
+      'New adventures lead to rooms you have no sticker for yet. A full book turns gold.',
+      'Tiring moves like jumps and squats never come twice in a row: a calmer move always follows.',
+    ],
+  },
+  {
+    time: '2026-12-22T16:36:00-07:00',
+    title: 'Tiny Knight: skip a scene',
+    items: [
+      'Ten seconds into a turn, a "Skip Scene" button shows at the bottom left. Hold a hand over it, or tap it. The knight finishes the scene and the adventure carries on.',
+      'Fixed: the "count a move" button for grown-ups now also shows in the first rooftop scene.',
+    ],
+  },
+  {
     time: '2026-12-21T13:45:00-07:00',
     title: 'Tiny Knight: a natural voice on the menu, and 3D from the start',
     items: [
